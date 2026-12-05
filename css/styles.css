@@ -701,6 +701,14 @@ a {
   color: var(--ink-soft);
 }
 
+.app-version {
+  margin: 0.5rem 0 1.5rem;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
 .time-list {
   margin: 0.4rem 0 0;
   padding: 0;
