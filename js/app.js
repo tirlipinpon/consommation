@@ -17,6 +17,7 @@ import { bindAuthUi } from './auth.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
+import { paintDayTimeline, renderDayTimeline } from './timeline.js?v=25';
 
 const Chart = window.Chart;
 
@@ -56,6 +57,10 @@ let selectedDayKey = null;
 let periodAverage = null;
 /** @type {Chart|null} */
 let chart = null;
+/** @type {Chart|null} */
+let dayTimeline = null;
+/** @type {Chart|null} */
+let detailTimeline = null;
 /**
  * @type {{
  *   mode: 'day' | 'hour',
@@ -362,6 +367,10 @@ function timeSelectOptions(max, selected) {
 async function showDay(date) {
   dayAddGeneration += 1;
   clearTimeout(dayAddTimer);
+  if (dayTimeline) {
+    dayTimeline.destroy();
+    dayTimeline = null;
+  }
   markSelectedDay(dayKey(date));
   const { start, end } = dayBounds(date);
   const rows = (await getSmokesBetween(start, end))
@@ -379,16 +388,7 @@ async function showDay(date) {
     nSmoke || nVerre
       ? `<p class="counts-line">${countsWithIcons(nSmoke, nVerre, 'track-ico-md')}</p>`
       : `<p class="muted">Rien enregistré ce jour-là.</p>`;
-  const times = rows
-    .map((r) => {
-      const t = formatHour(r.ts);
-      const pillClass = r.type === TYPE_VERRE ? 'time-pill-verre' : 'time-pill-smoke';
-      const mark = typeMark(r.type);
-      const kindWord = typeLabel(r.type, 1);
-      return `<li class="${pillClass}"><span class="time-event">${t}<span class="time-event-sep" aria-hidden="true">·</span>${mark}<span class="visually-hidden">${kindWord}</span></span><button class="time-remove" type="button" data-id="${r.id}" aria-label="Retirer ${kindWord} ${t}">Retirer</button></li>`;
-    })
-    .join('');
-  const list = rows.length ? `<ul class="time-list">${times}</ul>` : '';
+  const timelineHost = rows.length ? `<div id="day-timeline-host"></div>` : '';
   const dayKeyStr = dayKey(date);
   if (dayAddTimeMemory.key !== dayKeyStr) {
     dayAddTimeMemory = { key: dayKeyStr, value: '' };
@@ -409,25 +409,30 @@ async function showDay(date) {
         <button class="btn btn-verre btn-with-ico" id="day-add-verre" type="button" data-type="${TYPE_VERRE}" aria-label="+ verre" disabled>+ ${trackIcon(TYPE_VERRE, 'track-ico-md')}</button>
         <p class="day-add-hint" id="day-add-hint" hidden>Cette heure n’est pas encore passée.</p>
       </form>`;
-  dayDetailEl.innerHTML = `<h3>${label}</h3>${countLine}${list}${form}`;
-
-  dayDetailEl.querySelectorAll('.time-remove').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        const id = Number(btn.dataset.id);
-        const snapshot = await getEventById(id);
-        await deleteSmoke(id);
-        if (snapshot) deleteRemoteEventBackground(snapshot);
-        toast('Retiré');
-        await refreshViews();
-      } catch (err) {
-        console.error(err);
-        toast('Impossible de retirer');
-        btn.disabled = false;
-      }
-    });
-  });
+  dayDetailEl.innerHTML = `<h3>${label}</h3>${countLine}${timelineHost}${form}`;
+  const host = dayDetailEl.querySelector('#day-timeline-host');
+  if (host instanceof HTMLElement) {
+    dayTimeline = renderDayTimeline(
+      host,
+      rows.map((r) => ({ at: r.ts, type: r.type, label: formatHour(r.ts), id: r.id })),
+      {
+        mark: typeMark,
+        onRemove: async (id) => {
+          try {
+            const snapshot = await getEventById(id);
+            await deleteSmoke(id);
+            if (snapshot) deleteRemoteEventBackground(snapshot);
+            toast('Retiré');
+            await refreshViews();
+          } catch (err) {
+            console.error(err);
+            toast('Impossible de retirer');
+            throw err;
+          }
+        },
+      },
+    );
+  }
 
   const addForm = dayDetailEl.querySelector('#day-add');
   if (!addForm) return;
@@ -682,6 +687,10 @@ function formatHour(ts) {
  * @param {string} label
  */
 function renderHoursDetail(hours, label) {
+  if (detailTimeline) {
+    detailTimeline.destroy();
+    detailTimeline = null;
+  }
   const nSmoke = hours.cigarette.length;
   const nVerre = hours.verre.length;
   if (!nSmoke && !nVerre) {
@@ -691,21 +700,18 @@ function renderHoursDetail(hours, label) {
     return;
   }
 
-  const times = [
-    ...hours.cigarette.map((t) => ({ t, type: TYPE_CIGARETTE, pill: 'time-pill-smoke' })),
-    ...hours.verre.map((t) => ({ t, type: TYPE_VERRE, pill: 'time-pill-verre' })),
-  ]
-    .sort((a, b) => a.t.localeCompare(b.t))
-    .map(
-      (item) =>
-        `<li class="${item.pill}"><span class="time-event">${item.t}<span class="time-event-sep" aria-hidden="true">·</span>${typeMark(item.type)}<span class="visually-hidden">${typeLabel(item.type, 1)}</span></span></li>`,
-    )
-    .join('');
   chartDetailEl.innerHTML = `
     <h3>${label}</h3>
     <p class="counts-line">${countsWithIcons(nSmoke, nVerre, 'track-ico-md')}</p>
-    <ul class="time-list">${times}</ul>
+    <div id="detail-timeline-host"></div>
   `;
+  const host = chartDetailEl.querySelector('#detail-timeline-host');
+  if (!(host instanceof HTMLElement)) return;
+  const events = [
+    ...hours.cigarette.map((t) => ({ at: t, type: TYPE_CIGARETTE, label: t })),
+    ...hours.verre.map((t) => ({ at: t, type: TYPE_VERRE, label: t })),
+  ];
+  detailTimeline = renderDayTimeline(host, events);
 }
 
 /**
@@ -857,6 +863,10 @@ async function renderChart() {
   periodAverage = smokeStats.average;
   renderAnalysis(smokeStats, verreStats, chartRange);
   drawChart(labels, smokeValues, verreValues);
+  if (detailTimeline) {
+    detailTimeline.destroy();
+    detailTimeline = null;
+  }
   chartDetailEl.innerHTML =
     '<p class="muted">Touche un point de la courbe pour voir les heures.</p>';
   await renderCalendar();
@@ -880,17 +890,20 @@ function chartTheme() {
 }
 
 function applyChartTheme() {
-  if (!chart) return;
   const t = chartTheme();
-  chart.options.plugins.legend.labels.color = t.legend;
-  chart.options.plugins.tooltip.backgroundColor = t.tooltip;
-  chart.options.scales.x.ticks.color = t.ink;
-  chart.options.scales.y.ticks.color = t.ink;
-  chart.options.scales.y.grid.color = t.grid;
-  for (const ds of chart.data.datasets) {
-    ds.pointBorderColor = t.pointBorder;
+  if (chart) {
+    chart.options.plugins.legend.labels.color = t.legend;
+    chart.options.plugins.tooltip.backgroundColor = t.tooltip;
+    chart.options.scales.x.ticks.color = t.ink;
+    chart.options.scales.y.ticks.color = t.ink;
+    chart.options.scales.y.grid.color = t.grid;
+    for (const ds of chart.data.datasets) {
+      ds.pointBorderColor = t.pointBorder;
+    }
+    chart.update('none');
   }
-  chart.update('none');
+  paintDayTimeline(dayTimeline);
+  paintDayTimeline(detailTimeline);
 }
 
 /**

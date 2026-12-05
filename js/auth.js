@@ -8,6 +8,9 @@ import { fullSync } from './sync.js';
 export function bindAuthUi({ toast }) {
   const signedOutEl = document.getElementById('auth-signed-out');
   const signedInEl = document.getElementById('auth-signed-in');
+  const authSection = signedInEl?.closest('section');
+  const authTitle = document.getElementById('auth-title');
+  const authBlurb = document.getElementById('auth-blurb');
   const emailInput = /** @type {HTMLInputElement | null} */ (
     document.getElementById('auth-email')
   );
@@ -46,6 +49,9 @@ export function bindAuthUi({ toast }) {
     const signedIn = Boolean(user);
     signedOutEl.hidden = signedIn;
     signedInEl.hidden = !signedIn;
+    if (authTitle) authTitle.hidden = signedIn;
+    if (authBlurb) authBlurb.hidden = signedIn;
+    authSection?.classList.toggle('is-signed-in', signedIn);
     const meta = user?.user_metadata || {};
     const label =
       user?.email ||
