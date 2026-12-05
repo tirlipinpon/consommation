@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1a3a32" />
+    <meta name="description" content="Suivi local de consommation de cigarettes" />
+    <title>Consommation</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1 class="brand">Consommation</h1>
+        <p class="lede">Combien aujourd’hui, ce mois, et comment ça évolue.</p>
+      </header>
+
+      <section class="hero" aria-labelledby="today-label">
+        <p class="hero-label" id="today-label">Aujourd’hui</p>
+        <p class="hero-count" id="today-count">0</p>
+        <div class="hero-actions">
+          <a class="btn btn-accent" href="./log.html">+1 maintenant</a>
+          <button class="btn" id="undo-last" type="button" disabled>
+            Annuler la dernière
+          </button>
+          <button class="btn btn-ghost" id="install-btn" type="button" hidden>
+            Installer l’app
+          </button>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="cal-title">
+        <div class="cal-head">
+          <button class="icon-btn" id="cal-prev" type="button" aria-label="Mois précédent">
+            ‹
+          </button>
+          <h2 id="cal-title">mois</h2>
+          <button class="icon-btn" id="cal-next" type="button" aria-label="Mois suivant">
+            ›
+          </button>
+        </div>
+        <div class="cal-legend" aria-hidden="true">
+          <span class="leg leg-below">sous moyenne</span>
+          <span class="leg leg-avg">≈ moyenne</span>
+          <span class="leg leg-above">au-dessus</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="day-detail" id="day-detail">
+          <p class="muted">Touche un jour pour voir les heures.</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="chart-title">
+        <h2 id="chart-title">Évolution</h2>
+        <div class="range-row" role="group" aria-label="Période">
+          <button class="chip" type="button" data-range="7">7 j</button>
+          <button class="chip" type="button" data-range="30">30 j</button>
+          <button class="chip" type="button" data-range="90">90 j</button>
+          <button class="chip" type="button" data-range="month">Mois</button>
+        </div>
+        <div class="analysis" id="analysis" aria-live="polite">
+          <p class="muted">Choisis une période pour l’analyse.</p>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart" aria-label="Courbe cigarettes par jour"></canvas>
+        </div>
+        <div class="chart-detail" id="chart-detail">
+          <p class="muted">Touche un point de la courbe pour voir les heures.</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="export-title">
+        <h2 id="export-title">Sauvegarde</h2>
+        <p class="muted">Données uniquement sur cet appareil. Exporte pour ne rien perdre.</p>
+        <div class="actions-row">
+          <button class="btn btn-primary" id="export-json" type="button">
+            Exporter JSON
+          </button>
+          <button class="btn" id="export-csv" type="button">Exporter CSV</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" hidden role="status"></div>
+    <script src="./vendor/chart.umd.min.js"></script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

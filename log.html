@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#c45c26" />
+    <meta name="description" content="Enregistrer une cigarette en un geste" />
+    <title>+1 · Consommation</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/plus-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <main class="log-shell">
+      <p class="brand">Consommation</p>
+      <h1 class="log-status" id="status" data-state="ok">Enregistrement…</h1>
+      <div class="log-count-wrap" hidden>
+        <span class="num" id="count">0</span>
+        <span class="muted">aujourd’hui</span>
+      </div>
+      <p class="muted" id="hint"></p>
+      <div class="log-actions">
+        <button class="btn" id="undo" type="button" hidden>Annuler</button>
+        <a class="btn btn-primary" href="./index.html">Voir les stats</a>
+      </div>
+    </main>
+    <script type="module" src="./js/log.js"></script>
+  </body>
+</html>
