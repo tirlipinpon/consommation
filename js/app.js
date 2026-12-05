@@ -1,4 +1,5 @@
 import {
+  addSmoke,
   countForDay,
   dailyCounts,
   dayBounds,
@@ -12,6 +13,7 @@ import {
 const Chart = window.Chart;
 
 const todayCountEl = document.getElementById('today-count');
+const logNowBtn = document.getElementById('log-now');
 const undoLastBtn = document.getElementById('undo-last');
 const calTitleEl = document.getElementById('cal-title');
 const calGridEl = document.getElementById('cal-grid');
@@ -40,6 +42,9 @@ let chart = null;
 let chartMeta = { dates: [], hoursByDay: [] };
 /** @type {BeforeInstallPromptEvent|null} */
 let deferredInstall = null;
+/** @type {ReturnType<typeof setTimeout>|null} */
+let dayAddTimer = null;
+let dayAddGeneration = 0;
 
 const MONTHS = [
   'janvier',
@@ -72,17 +77,35 @@ async function refreshToday() {
   undoLastBtn.disabled = !last;
 }
 
-async function undoLast() {
-  const last = await getLastSmoke();
-  if (!last) return;
-  await deleteSmoke(last.id);
-  toast('Dernière cigarette annulée');
+async function refreshViews() {
   await refreshToday();
   await renderCalendar();
   await renderChart();
   if (dayDetailEl.dataset.day) {
     await showDay(new Date(dayDetailEl.dataset.day));
   }
+}
+
+async function logNow() {
+  logNowBtn.disabled = true;
+  try {
+    await addSmoke();
+    toast('Enregistré');
+    await refreshViews();
+  } catch (err) {
+    console.error(err);
+    toast('Erreur d’enregistrement');
+  } finally {
+    logNowBtn.disabled = false;
+  }
+}
+
+async function undoLast() {
+  const last = await getLastSmoke();
+  if (!last) return;
+  await deleteSmoke(last.id);
+  toast('Dernière cigarette annulée');
+  await refreshViews();
 }
 
 function initMonth() {
@@ -179,30 +202,148 @@ function markSelectedDay(key) {
   }
 }
 
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function isFutureDay(date) {
+  return startOfDay(date) > startOfDay(new Date());
+}
+
+function isToday(date) {
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
+}
+
+/** @returns {Date|null} */
+function timeOnDay(date, value) {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes, 0, 0);
+}
+
+/** Current minute is allowed. The next minute is not. */
+function isFutureMinute(date, value) {
+  if (!isToday(date)) return false;
+  const stamp = timeOnDay(date, value);
+  if (!stamp) return false;
+  const now = new Date();
+  const limit = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    now.getHours(),
+    now.getMinutes(),
+    0,
+    0,
+  );
+  return stamp > limit;
+}
+
+function armDayAddClock(date, sync) {
+  const generation = ++dayAddGeneration;
+  clearTimeout(dayAddTimer);
+  dayAddTimer = null;
+  if (!isToday(date)) return;
+  const now = new Date();
+  const wait = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 40;
+  dayAddTimer = setTimeout(() => {
+    if (generation !== dayAddGeneration) return;
+    sync();
+    if (generation !== dayAddGeneration) return;
+    armDayAddClock(date, sync);
+  }, wait);
+}
+
 async function showDay(date) {
+  dayAddGeneration += 1;
+  clearTimeout(dayAddTimer);
   markSelectedDay(dayKey(date));
   const { start, end } = dayBounds(date);
-  const rows = await getSmokesBetween(start, end);
+  const rows = (await getSmokesBetween(start, end)).slice().sort((a, b) => a.ts - b.ts || a.id - b.id);
   dayDetailEl.dataset.day = date.toISOString();
   const label = date.toLocaleDateString('fr-FR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
-  if (!rows.length) {
-    dayDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Aucune cigarette ce jour-là.</p>`;
-    return;
-  }
+  const countLine = rows.length
+    ? `<p><strong>${rows.length}</strong> cigarette${rows.length > 1 ? 's' : ''}</p>`
+    : `<p class="muted">Aucune cigarette ce jour-là.</p>`;
   const times = rows
     .map((r) => {
       const t = new Date(r.ts).toLocaleTimeString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
       });
-      return `<li>${t}</li>`;
+      return `<li><span>${t}</span><button class="time-remove" type="button" data-id="${r.id}">Retirer</button></li>`;
     })
     .join('');
-  dayDetailEl.innerHTML = `<h3>${label}</h3><p><strong>${rows.length}</strong> cigarette${rows.length > 1 ? 's' : ''}</p><ul class="time-list">${times}</ul>`;
+  const list = rows.length ? `<ul class="time-list">${times}</ul>` : '';
+  const form = isFutureDay(date)
+    ? ''
+    : `<form class="day-add" id="day-add">
+        <label for="day-time">Heure</label>
+        <input id="day-time" type="time" step="60" />
+        <button class="btn" id="day-add-btn" type="submit" disabled>Ajouter</button>
+        <p class="day-add-hint" id="day-add-hint" hidden>Cette heure n’est pas encore passée.</p>
+      </form>`;
+  dayDetailEl.innerHTML = `<h3>${label}</h3>${countLine}${list}${form}`;
+
+  dayDetailEl.querySelectorAll('.time-remove').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await deleteSmoke(Number(btn.dataset.id));
+        toast('Cigarette retirée');
+        await refreshViews();
+      } catch (err) {
+        console.error(err);
+        toast('Impossible de retirer');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  const addForm = dayDetailEl.querySelector('#day-add');
+  if (!addForm) return;
+  const timeInput = dayDetailEl.querySelector('#day-time');
+  const addBtn = dayDetailEl.querySelector('#day-add-btn');
+  const hintEl = dayDetailEl.querySelector('#day-add-hint');
+
+  function syncAddControl() {
+    const value = timeInput.value;
+    const future = Boolean(value) && isFutureMinute(date, value);
+    hintEl.hidden = !future;
+    addBtn.disabled = !value || future;
+  }
+
+  timeInput.addEventListener('input', syncAddControl);
+  timeInput.addEventListener('change', syncAddControl);
+  armDayAddClock(date, syncAddControl);
+
+  addForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const stamp = timeOnDay(date, timeInput.value);
+    if (!stamp || isFutureMinute(date, timeInput.value)) return;
+    addBtn.disabled = true;
+    try {
+      await addSmoke(stamp.getTime());
+      toast('Enregistré');
+      await refreshViews();
+    } catch (err) {
+      console.error(err);
+      toast('Erreur d’enregistrement');
+      syncAddControl();
+    }
+  });
 }
 
 function rangeWindow(days) {
@@ -509,6 +650,7 @@ async function exportCsv() {
   toast('Export CSV prêt');
 }
 
+logNowBtn.addEventListener('click', logNow);
 undoLastBtn.addEventListener('click', undoLast);
 calPrevBtn.addEventListener('click', async () => {
   viewMonth -= 1;

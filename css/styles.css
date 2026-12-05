@@ -377,9 +377,56 @@ a {
 }
 
 .time-list li {
-  padding: 0.25rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.55rem;
   border-radius: 999px;
   background: var(--accent-soft);
+  font-size: 0.85rem;
+}
+
+.time-remove {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+}
+
+.time-remove:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.day-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.day-add label {
+  font-weight: 700;
+}
+
+.day-add input[type='time'] {
+  font: inherit;
+  color: var(--ink);
+  background: #fffaf3;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.45rem 0.7rem;
+}
+
+.day-add-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-soft);
   font-size: 0.85rem;
 }
 

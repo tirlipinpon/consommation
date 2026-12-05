@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v5';
+const CACHE = 'consommation-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -28,9 +28,41 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/** A redirected response cannot be the document of a navigation (ERR_FAILED). */
+function withoutRedirect(response) {
+  if (!response || response.type === 'opaqueredirect' || response.status === 0) return null;
+  if (!response.redirected) return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+
+  // serve redirects /log.html → /log. A navigation request uses
+  // redirect: 'manual', so handing that 301 back fails the page.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request.url)
+        .then((response) => {
+          const finalResponse = withoutRedirect(response);
+          if (!finalResponse) throw new Error('redirect');
+          if (finalResponse.ok && new URL(request.url).origin === self.location.origin) {
+            const copy = finalResponse.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy).catch(() => {}));
+          }
+          return finalResponse;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => withoutRedirect(cached) || caches.match('./')),
+        ),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
@@ -38,7 +70,7 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response.ok && new URL(request.url).origin === self.location.origin) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
+            caches.open(CACHE).then((cache) => cache.put(request, copy).catch(() => {}));
           }
           return response;
         })
