@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v9';
+const CACHE = 'consommation-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -6,8 +6,10 @@ const ASSETS = [
   './css/styles.css',
   './js/db.js',
   './js/app.js',
+  './js/theme.js',
   './js/log.js',
   './vendor/chart.umd.min.js',
+  './vendor/qrcode.min.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
