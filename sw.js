@@ -1,12 +1,13 @@
-const CACHE = 'consommation-v16';
+const CACHE = 'consommation-v27';
 const ASSETS = [
   './',
   './index.html',
   './log.html',
   './privacy.html',
-  './css/styles.css',
+  './css/styles.css?v=26',
   './js/db.js',
-  './js/app.js',
+  './js/app.js?v=25',
+  './js/timeline.js?v=25',
   './js/theme.js',
   './js/log.js',
   './js/version.js',
