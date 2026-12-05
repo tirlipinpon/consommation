@@ -1,15 +1,15 @@
 # Consommation
 
-PWA Android-first pour noter chaque cigarette en un geste, puis voir le calendrier et la courbe.
+PWA Android-first pour noter chaque cigarette et chaque verre en un geste, puis voir le calendrier et les courbes.
 
 ## Fonctions v1
 
-- Raccourci / page `log.html` → **+1** (date/heure)
-- Undo 15 s sur le log + « Annuler la dernière » dans l’app
-- Calendrier mensuel (nombre / jour) + détail des heures
-- Courbe 7 / 30 / 90 jours / mois en cours
-- Stockage **local** IndexedDB
-- Export JSON / CSV
+- Raccourci / page `log.html` → **+1 cigarette** (date/heure)
+- Hero dual : +1 clope / +1 verre, undo séparé par piste
+- Calendrier mensuel (clopes · verres / jour) + détail chronologique mélangé
+- Courbes 7 / 30 / 90 jours / mois en cours (cigarettes + verres)
+- Stockage **local** IndexedDB (`type`: `cigarette` | `verre`)
+- Export JSON / CSV avec champ `type`
 
 ## Lancer en local
 
@@ -29,4 +29,4 @@ Puis ouvre l’URL affichée (souvent `http://localhost:3000`) sur le PC, ou dep
 
 ## Hors v1
 
-Objectifs anti-tabac, notifications, sync cloud, polish iOS, stats avancées.
+Objectifs anti-tabac / anti-alcool, notifications, sync cloud, raccourci +1 verre, polish iOS, dark mode, stats avancées.

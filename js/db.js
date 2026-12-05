@@ -1,22 +1,53 @@
 const DB_NAME = 'consommation';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'smokes';
+
+export const TYPE_CIGARETTE = 'cigarette';
+export const TYPE_VERRE = 'verre';
+
+/** @typedef {'cigarette'|'verre'} EventType */
+/** @typedef {{id:number, ts:number, type:EventType}} ConsoEvent */
 
 /** @type {Promise<IDBDatabase>|null} */
 let dbPromise = null;
+
+/**
+ * @param {unknown} row
+ * @returns {ConsoEvent}
+ */
+export function normalizeEvent(row) {
+  const r = /** @type {{id:number, ts:number, type?:string}} */ (row);
+  const type = r.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
+  return { id: r.id, ts: r.ts, type };
+}
 
 function openDb() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (event) => {
       const db = req.result;
+      const tx = req.transaction;
       if (!db.objectStoreNames.contains(STORE)) {
         const store = db.createObjectStore(STORE, {
           keyPath: 'id',
           autoIncrement: true,
         });
         store.createIndex('by_ts', 'ts', { unique: false });
+      }
+      if (event.oldVersion < 2 && tx) {
+        const store = tx.objectStore(STORE);
+        const cursorReq = store.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const value = cursor.value;
+          if (value.type !== TYPE_CIGARETTE && value.type !== TYPE_VERRE) {
+            value.type = TYPE_CIGARETTE;
+            cursor.update(value);
+          }
+          cursor.continue();
+        };
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -33,14 +64,24 @@ function store(db, mode) {
   return db.transaction(STORE, mode).objectStore(STORE);
 }
 
-/** @returns {Promise<{id:number, ts:number}>} */
-export async function addSmoke(ts = Date.now()) {
+/**
+ * @param {EventType} type
+ * @param {number} [ts]
+ * @returns {Promise<ConsoEvent>}
+ */
+export async function addEvent(type, ts = Date.now()) {
+  const eventType = type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const req = store(db, 'readwrite').add({ ts });
-    req.onsuccess = () => resolve({ id: req.result, ts });
+    const req = store(db, 'readwrite').add({ ts, type: eventType });
+    req.onsuccess = () => resolve({ id: req.result, ts, type: eventType });
     req.onerror = () => reject(req.error);
   });
+}
+
+/** @returns {Promise<ConsoEvent>} */
+export async function addSmoke(ts = Date.now()) {
+  return addEvent(TYPE_CIGARETTE, ts);
 }
 
 /** @returns {Promise<boolean>} */
@@ -53,18 +94,36 @@ export async function deleteSmoke(id) {
   });
 }
 
-/** @returns {Promise<{id:number, ts:number}|null>} */
-export async function getLastSmoke() {
+/**
+ * @param {EventType} type
+ * @returns {Promise<ConsoEvent|null>}
+ */
+export async function getLastOfType(type) {
+  const eventType = type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const idx = store(db, 'readonly').index('by_ts');
     const req = idx.openCursor(null, 'prev');
     req.onsuccess = () => {
       const cursor = req.result;
-      resolve(cursor ? cursor.value : null);
+      if (!cursor) {
+        resolve(null);
+        return;
+      }
+      const row = normalizeEvent(cursor.value);
+      if (row.type === eventType) {
+        resolve(row);
+        return;
+      }
+      cursor.continue();
     };
     req.onerror = () => reject(req.error);
   });
+}
+
+/** @returns {Promise<ConsoEvent|null>} */
+export async function getLastSmoke() {
+  return getLastOfType(TYPE_CIGARETTE);
 }
 
 /**
@@ -77,50 +136,80 @@ export function dayBounds(day) {
   return { start: start.getTime(), end: end.getTime() };
 }
 
-/** @returns {Promise<{id:number, ts:number}[]>} */
+/**
+ * @param {number} startMs
+ * @param {number} endMs
+ * @returns {Promise<ConsoEvent[]>}
+ */
 export async function getSmokesBetween(startMs, endMs) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const idx = store(db, 'readonly').index('by_ts');
     const range = IDBKeyRange.bound(startMs, endMs, false, true);
     const req = idx.getAll(range);
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => resolve(req.result.map(normalizeEvent));
     req.onerror = () => reject(req.error);
   });
 }
 
-export async function countForDay(day = new Date()) {
+/**
+ * @param {Date} [day]
+ * @param {EventType} [type]
+ */
+export async function countForDay(day = new Date(), type = TYPE_CIGARETTE) {
   const { start, end } = dayBounds(day);
   const rows = await getSmokesBetween(start, end);
-  return rows.length;
+  return rows.filter((r) => r.type === type).length;
 }
 
 /**
  * @param {Date} fromDay inclusive
  * @param {Date} toDay inclusive
+ * @param {EventType} [type]
  * @returns {Promise<Map<string, number>>} key YYYY-MM-DD
  */
-export async function dailyCounts(fromDay, toDay) {
+export async function dailyCounts(fromDay, toDay, type = TYPE_CIGARETTE) {
   const { start } = dayBounds(fromDay);
   const { end } = dayBounds(toDay);
   const rows = await getSmokesBetween(start, end);
   /** @type {Map<string, number>} */
   const map = new Map();
   for (const row of rows) {
-    const d = new Date(row.ts);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (row.type !== type) continue;
+    const key = dayKey(new Date(row.ts));
     map.set(key, (map.get(key) || 0) + 1);
   }
   return map;
 }
 
-/** @returns {Promise<{id:number, ts:number}[]>} */
+/**
+ * @param {Date} fromDay inclusive
+ * @param {Date} toDay inclusive
+ * @returns {Promise<Map<string, {cigarette:number, verre:number}>>}
+ */
+export async function dailyCountsBoth(fromDay, toDay) {
+  const { start } = dayBounds(fromDay);
+  const { end } = dayBounds(toDay);
+  const rows = await getSmokesBetween(start, end);
+  /** @type {Map<string, {cigarette:number, verre:number}>} */
+  const map = new Map();
+  for (const row of rows) {
+    const key = dayKey(new Date(row.ts));
+    const bucket = map.get(key) || { cigarette: 0, verre: 0 };
+    if (row.type === TYPE_VERRE) bucket.verre += 1;
+    else bucket.cigarette += 1;
+    map.set(key, bucket);
+  }
+  return map;
+}
+
+/** @returns {Promise<ConsoEvent[]>} */
 export async function getAllSmokes() {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const req = store(db, 'readonly').getAll();
     req.onsuccess = () => {
-      const rows = req.result.slice().sort((a, b) => a.ts - b.ts);
+      const rows = req.result.map(normalizeEvent).sort((a, b) => a.ts - b.ts);
       resolve(rows);
     };
     req.onerror = () => reject(req.error);

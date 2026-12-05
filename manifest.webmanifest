@@ -1,7 +1,7 @@
 {
   "name": "Consommation",
   "short_name": "Conso",
-  "description": "Suivi local de cigarettes : +1 rapide, calendrier et courbe.",
+  "description": "Suivi local de cigarettes et de verres : +1 rapide, calendrier et courbes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
