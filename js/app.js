@@ -1116,6 +1116,44 @@ chartDayNextBtn.addEventListener('click', async () => {
 exportJsonBtn.addEventListener('click', exportJson);
 exportCsvBtn.addEventListener('click', exportCsv);
 
+const shareQrEl = document.getElementById('share-qr');
+const shareUrlEl = document.getElementById('share-url');
+const copyShareUrlBtn = document.getElementById('copy-share-url');
+/** @type {InstanceType<typeof window.QRCode>|null} */
+let shareQr = null;
+
+/** Lien public Azure (QR / partage) — pas l’URL locale. */
+const APP_PUBLIC_URL = 'https://black-sky-09690540f.6.azurestaticapps.net/';
+
+function appShareUrl() {
+  return APP_PUBLIC_URL;
+}
+
+function renderShareQr() {
+  if (!shareQrEl || typeof window.QRCode !== 'function') return;
+  const url = appShareUrl();
+  if (shareUrlEl) shareUrlEl.textContent = url;
+  shareQrEl.replaceChildren();
+  shareQr = new window.QRCode(shareQrEl, {
+    text: url,
+    width: 160,
+    height: 160,
+    colorDark: '#1a3a32',
+    colorLight: '#ffffff',
+    correctLevel: window.QRCode.CorrectLevel.M,
+  });
+}
+
+copyShareUrlBtn?.addEventListener('click', async () => {
+  const url = appShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Lien copié');
+  } catch {
+    toast(url);
+  }
+});
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstall = e;
@@ -1138,6 +1176,7 @@ document.addEventListener('conso:theme', () => applyChartTheme());
 
 initMonth();
 document.querySelector('[data-range="30"]').classList.add('active');
+renderShareQr();
 (async () => {
   await refreshToday();
   await renderChart();

@@ -103,8 +103,11 @@ a {
 .app,
 .log-shell {
   width: min(560px, 100%);
+  max-width: 100%;
   margin: 0 auto;
   padding: 1.25rem 1.1rem 2.5rem;
+  overflow-x: clip;
+  box-sizing: border-box;
 }
 
 .app-header {
@@ -222,8 +225,49 @@ a {
 }
 
 @media (max-width: 420px) {
+  .app,
+  .log-shell {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .section {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
   .hero-tracks {
     grid-template-columns: 1fr;
+  }
+
+  .cal-grid {
+    gap: 0.18rem;
+  }
+
+  .cal-cell {
+    border-radius: 8px;
+  }
+
+  .cal-num {
+    font-size: 0.68rem;
+  }
+
+  .cal-count {
+    font-size: 0.5rem;
+  }
+
+  .cal-count .track-ico {
+    width: 0.46rem;
+    height: 0.46rem;
+  }
+
+  .cal-dow {
+    font-size: 0.65rem;
+  }
+
+  .chip {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.9rem;
   }
 }
 
@@ -278,6 +322,8 @@ a {
   background: var(--card);
   border: 1px solid var(--line);
   animation: rise 0.6s ease both;
+  min-width: 0;
+  overflow-x: clip;
 }
 
 .section:nth-of-type(2) {
@@ -323,8 +369,10 @@ a {
 
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.35rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.28rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .cal-dow {
@@ -332,6 +380,7 @@ a {
   font-size: 0.72rem;
   color: var(--ink-soft);
   padding-bottom: 0.2rem;
+  min-width: 0;
 }
 
 .cal-cell {
@@ -347,7 +396,10 @@ a {
   font: inherit;
   color: var(--ink);
   cursor: pointer;
-  padding: 0;
+  padding: 0.12rem 0.05rem;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
 }
 
 .cal-cell.empty {
@@ -490,23 +542,46 @@ a {
   color: var(--ink-soft);
 }
 
-@media (max-width: 380px) {
-  .analysis-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .cal-num {
   font-size: 0.78rem;
   font-weight: 700;
+  line-height: 1.1;
 }
 
 .cal-count {
   display: flex;
   justify-content: center;
-  font-size: 0.62rem;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.58rem;
   letter-spacing: -0.02em;
   line-height: 1;
+}
+
+/* Compact dual counts inside tiny calendar cells */
+.cal-count .track-pair {
+  gap: 0.18rem;
+  max-width: 100%;
+}
+
+.cal-count .track-pair-sep {
+  display: none;
+}
+
+.cal-count .track-stat {
+  flex-direction: column;
+  gap: 0.02rem;
+  min-width: 0;
+}
+
+.cal-count .track-ico {
+  width: 0.52rem;
+  height: 0.52rem;
+}
+
+.cal-count strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .visually-hidden {
@@ -710,6 +785,7 @@ a {
   flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 0.8rem;
+  min-width: 0;
 }
 
 .day-range-nav {
@@ -767,6 +843,35 @@ a {
   margin: 0 0 0.35rem;
   text-transform: capitalize;
   font-size: 1rem;
+}
+
+.share-qr-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 0.85rem 0 0.65rem;
+}
+
+.share-qr {
+  padding: 0.7rem;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  line-height: 0;
+}
+
+.share-qr canvas,
+.share-qr img {
+  display: block;
+  width: 160px;
+  height: 160px;
+}
+
+.share-url {
+  margin: 0 0 0.7rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  word-break: break-all;
+  text-align: center;
 }
 
 .actions-row {

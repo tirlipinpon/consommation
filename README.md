@@ -10,6 +10,7 @@ PWA Android-first pour noter chaque cigarette et chaque verre en un geste, puis 
 - Courbes 1 jour (par heure) / 7 / 30 / 90 jours / mois en cours (cigarettes + verres)
 - Stockage **local** IndexedDB (`type`: `cigarette` | `verre`)
 - Export JSON / CSV avec champ `type`
+- QR code pour ouvrir / installer l’app depuis un autre appareil
 
 ## Lancer en local
 
@@ -23,7 +24,9 @@ Puis ouvre l’URL affichée (souvent `http://localhost:3000`) sur le PC, ou dep
 
 ## Installer sur Android
 
-1. Ouvre l’app dans **Chrome**
+URL déployée : https://black-sky-09690540f.6.azurestaticapps.net/
+
+1. Ouvre l’app dans **Chrome** (ou scanne le QR dans l’app)
 2. Menu → **Installer l’application** (ou le bouton Installer)
 3. Sur l’icône de l’app : appui long → raccourci **+1 cigarette** (si proposé par Android)
 
