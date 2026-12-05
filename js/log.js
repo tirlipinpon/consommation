@@ -1,4 +1,5 @@
-import { TYPE_CIGARETTE, addSmoke, countForDay, deleteSmoke } from './db.js';
+import { TYPE_CIGARETTE, addSmoke, countForDay, deleteSmoke, getEventById } from './db.js';
+import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 
 const UNDO_MS = 15_000;
 const params = new URLSearchParams(location.search);
@@ -25,6 +26,7 @@ async function logOne() {
   try {
     const smoke = await addSmoke();
     lastId = smoke.id;
+    pushEventBackground(smoke);
     setStatus('Enregistré');
     await refreshCount();
     undoBtn.hidden = false;
@@ -47,7 +49,9 @@ undoBtn.addEventListener('click', async () => {
   if (lastId == null) return;
   undoBtn.disabled = true;
   try {
+    const snapshot = await getEventById(lastId);
     await deleteSmoke(lastId);
+    if (snapshot) deleteRemoteEventBackground(snapshot);
     lastId = null;
     clearTimeout(undoTimer);
     undoBtn.hidden = true;

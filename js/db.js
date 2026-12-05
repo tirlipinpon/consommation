@@ -1,12 +1,12 @@
 const DB_NAME = 'consommation';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = 'smokes';
 
 export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
 
 /** @typedef {'cigarette'|'verre'} EventType */
-/** @typedef {{id:number, ts:number, type:EventType}} ConsoEvent */
+/** @typedef {{id:number, ts:number, type:EventType, remote_id?:string}} ConsoEvent */
 
 /** @type {Promise<IDBDatabase>|null} */
 let dbPromise = null;
@@ -16,9 +16,12 @@ let dbPromise = null;
  * @returns {ConsoEvent}
  */
 export function normalizeEvent(row) {
-  const r = /** @type {{id:number, ts:number, type?:string}} */ (row);
+  const r = /** @type {{id:number, ts:number, type?:string, remote_id?:string}} */ (row);
   const type = r.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
-  return { id: r.id, ts: r.ts, type };
+  /** @type {ConsoEvent} */
+  const out = { id: r.id, ts: r.ts, type };
+  if (typeof r.remote_id === 'string' && r.remote_id) out.remote_id = r.remote_id;
+  return out;
 }
 
 function openDb() {
@@ -49,6 +52,7 @@ function openDb() {
           cursor.continue();
         };
       }
+      // v3: optional remote_id field on rows (no schema change required)
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -82,6 +86,43 @@ export async function addEvent(type, ts = Date.now()) {
 /** @returns {Promise<ConsoEvent>} */
 export async function addSmoke(ts = Date.now()) {
   return addEvent(TYPE_CIGARETTE, ts);
+}
+
+/**
+ * @param {number} id
+ * @returns {Promise<ConsoEvent|null>}
+ */
+export async function getEventById(id) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = store(db, 'readonly').get(id);
+    req.onsuccess = () => resolve(req.result ? normalizeEvent(req.result) : null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * @param {number} id
+ * @param {string} remoteId
+ */
+export async function updateEventRemoteId(id, remoteId) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const os = store(db, 'readwrite');
+    const getReq = os.get(id);
+    getReq.onsuccess = () => {
+      const row = getReq.result;
+      if (!row) {
+        resolve(false);
+        return;
+      }
+      row.remote_id = remoteId;
+      const putReq = os.put(row);
+      putReq.onsuccess = () => resolve(true);
+      putReq.onerror = () => reject(putReq.error);
+    };
+    getReq.onerror = () => reject(getReq.error);
+  });
 }
 
 /** @returns {Promise<boolean>} */

@@ -1,0 +1,144 @@
+import { getAllSmokes, addEvent, updateEventRemoteId } from './db.js';
+import { supabase } from './supabase-client.js';
+
+/**
+ * @returns {Promise<string|null>}
+ */
+async function currentUserId() {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id || null;
+}
+
+/**
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {number} ms
+ * @returns {Promise<T>}
+ */
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('sync timeout')), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
+/**
+ * Push one local event to Supabase (idempotent on user_id + ts + type).
+ * @param {{ id: number, ts: number, type: string, remote_id?: string }} event
+ */
+export async function pushEvent(event) {
+  const userId = await currentUserId();
+  if (!userId) return;
+
+  if (event.remote_id) return;
+
+  const { data, error } = await withTimeout(
+    supabase
+      .from('events')
+      .upsert(
+        {
+          user_id: userId,
+          type: event.type,
+          ts: event.ts,
+        },
+        { onConflict: 'user_id,ts,type' },
+      )
+      .select('id')
+      .maybeSingle(),
+    8000,
+  );
+
+  if (error) throw error;
+  if (data?.id) {
+    await updateEventRemoteId(event.id, data.id);
+  }
+}
+
+/** Fire-and-forget push so the UI never waits on the network. */
+export function pushEventBackground(event) {
+  pushEvent(event).catch((err) => console.error('sync push', err));
+}
+
+/** Fire-and-forget remote delete. */
+export function deleteRemoteEventBackground(event) {
+  deleteRemoteEvent(event).catch((err) => console.error('sync delete', err));
+}
+
+/**
+ * @param {{ ts: number, type: string, remote_id?: string }} event
+ */
+export async function deleteRemoteEvent(event) {
+  const userId = await currentUserId();
+  if (!userId) return;
+
+  if (event.remote_id) {
+    const { error } = await withTimeout(
+      supabase.from('events').delete().eq('id', event.remote_id),
+      8000,
+    );
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await withTimeout(
+    supabase
+      .from('events')
+      .delete()
+      .eq('user_id', userId)
+      .eq('ts', event.ts)
+      .eq('type', event.type),
+    8000,
+  );
+  if (error) throw error;
+}
+
+/**
+ * Push local → cloud, then pull cloud → local (missing rows only).
+ */
+export async function fullSync() {
+  const userId = await currentUserId();
+  if (!userId) return { pushed: 0, pulled: 0 };
+
+  const local = await getAllSmokes();
+  let pushed = 0;
+  for (const event of local) {
+    try {
+      await pushEvent(event);
+      pushed += 1;
+    } catch (err) {
+      console.error('sync push', err);
+    }
+  }
+
+  const freshLocal = await getAllSmokes();
+  const localKeys = new Set(freshLocal.map((e) => `${e.ts}|${e.type}`));
+
+  const { data: remote, error } = await supabase
+    .from('events')
+    .select('id, ts, type')
+    .eq('user_id', userId)
+    .order('ts', { ascending: true });
+  if (error) throw error;
+
+  let pulled = 0;
+  for (const row of remote || []) {
+    const key = `${row.ts}|${row.type}`;
+    if (localKeys.has(key)) continue;
+    const type = row.type === 'verre' ? 'verre' : 'cigarette';
+    const created = await addEvent(type, row.ts);
+    await updateEventRemoteId(created.id, row.id);
+    localKeys.add(key);
+    pulled += 1;
+  }
+
+  return { pushed, pulled };
+}

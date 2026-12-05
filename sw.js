@@ -1,16 +1,22 @@
-const CACHE = 'consommation-v12';
+const CACHE = 'consommation-v16';
 const ASSETS = [
   './',
   './index.html',
   './log.html',
+  './privacy.html',
   './css/styles.css',
   './js/db.js',
   './js/app.js',
   './js/theme.js',
   './js/log.js',
   './js/version.js',
+  './js/auth.js',
+  './js/sync.js',
+  './js/supabase-config.js',
+  './js/supabase-client.js',
   './vendor/chart.umd.min.js',
   './vendor/qrcode.min.js',
+  './vendor/supabase.min.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
