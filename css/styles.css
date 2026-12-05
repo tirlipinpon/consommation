@@ -16,9 +16,55 @@
   --above: #c45c26;
   --above-soft: rgba(196, 92, 38, 0.28);
   --avg-soft: rgba(26, 58, 50, 0.1);
+  --surface: #fffaf3;
+  --surface-soft: rgba(255, 250, 243, 0.7);
+  --on-ink: #f7f3ea;
+  --cal-has-data: #1a120c;
+  --glow-accent: rgba(196, 92, 38, 0.16);
+  --glow-ink: rgba(26, 58, 50, 0.12);
+  --theme-color: #1a3a32;
+  --chart-ink: rgba(26, 58, 50, 0.5);
+  --chart-grid: rgba(26, 58, 50, 0.12);
+  --chart-legend: #1a3a32;
+  --chart-tooltip: #1a3a32;
+  --chart-point-border: #fff8ef;
   --radius: 18px;
   --font-display: "Syne", "Segoe UI", sans-serif;
   --font-body: "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg0: #141f1c;
+  --bg1: #0d1513;
+  --ink: #e8e2d6;
+  --ink-soft: rgba(232, 226, 214, 0.62);
+  --accent: #c45c26;
+  --accent-soft: rgba(196, 92, 38, 0.28);
+  --accent-verre: #6a9bb8;
+  --accent-verre-soft: rgba(106, 155, 184, 0.24);
+  --card: rgba(22, 34, 30, 0.88);
+  --line: rgba(232, 226, 214, 0.14);
+  --ok: #e8e2d6;
+  --err: #d96a6a;
+  --below: #5a9a74;
+  --below-soft: rgba(90, 154, 116, 0.28);
+  --above: #c45c26;
+  --above-soft: rgba(196, 92, 38, 0.32);
+  --avg-soft: rgba(232, 226, 214, 0.1);
+  --surface: #1c2a26;
+  --surface-soft: rgba(28, 42, 38, 0.78);
+  --on-ink: #121c19;
+  --cal-has-data: #f0ebe3;
+  --glow-accent: rgba(196, 92, 38, 0.2);
+  --glow-ink: rgba(232, 226, 214, 0.05);
+  --theme-color: #141f1c;
+  --chart-ink: rgba(232, 226, 214, 0.5);
+  --chart-grid: rgba(232, 226, 214, 0.12);
+  --chart-legend: #e8e2d6;
+  --chart-tooltip: #1c2a26;
+  --chart-point-border: #1c2a26;
+  color-scheme: dark;
 }
 
 *,
@@ -37,11 +83,17 @@ body {
   font-family: var(--font-body);
   color: var(--ink);
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(196, 92, 38, 0.16), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(26, 58, 50, 0.12), transparent 50%),
+    radial-gradient(1200px 600px at 10% -10%, var(--glow-accent), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, var(--glow-ink), transparent 50%),
     linear-gradient(180deg, var(--bg0), var(--bg1));
   background-attachment: fixed;
   line-height: 1.45;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 a {
@@ -55,12 +107,63 @@ a {
   padding: 1.25rem 1.1rem 2.5rem;
 }
 
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .brand {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: clamp(1.8rem, 6vw, 2.4rem);
   letter-spacing: -0.03em;
   margin: 0;
+}
+
+.theme-toggle {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: 0.15rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.theme-toggle:hover {
+  transform: translateY(-1px);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-toggle svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  display: block;
+}
+
+.theme-toggle .icon-sun,
+[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
+}
+
+[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
+}
+
+.theme-toggle .icon-moon {
+  display: block;
 }
 
 .hero {
@@ -127,7 +230,7 @@ a {
 .btn {
   appearance: none;
   border: 1px solid var(--line);
-  background: #fffaf3;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-weight: 700;
@@ -148,7 +251,7 @@ a {
 
 .btn-primary {
   background: var(--ink);
-  color: #f7f3ea;
+  color: var(--on-ink);
   border-color: transparent;
 }
 
@@ -212,7 +315,7 @@ a {
   height: 2.4rem;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: #fffaf3;
+  background: var(--surface);
   cursor: pointer;
   font-size: 1.1rem;
   color: var(--ink);
@@ -235,7 +338,7 @@ a {
   aspect-ratio: 1;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: rgba(255, 250, 243, 0.55);
+  background: var(--surface-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -259,7 +362,7 @@ a {
 .cal-cell.selected {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
-  box-shadow: inset 0 0 0 2px #fffaf3;
+  box-shadow: inset 0 0 0 2px var(--surface);
   transform: scale(1.04);
   z-index: 1;
   position: relative;
@@ -271,7 +374,7 @@ a {
 }
 
 .cal-cell.has-data {
-  color: #1a120c;
+  color: var(--cal-has-data);
 }
 
 .cal-cell.vs-below {
@@ -321,7 +424,7 @@ a {
   margin: 0 0 0.9rem;
   padding: 0.85rem 0.9rem;
   border-radius: 14px;
-  background: rgba(255, 250, 243, 0.7);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
 }
 
@@ -481,7 +584,7 @@ a {
   font: inherit;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  background: #fffaf3;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 0.45rem 0.55rem;
@@ -518,7 +621,7 @@ a {
 
 .chip.active {
   background: var(--ink);
-  color: #f7f3ea;
+  color: var(--on-ink);
   border-color: transparent;
 }
 
@@ -555,11 +658,11 @@ a {
   bottom: 1.2rem;
   transform: translateX(-50%);
   background: var(--ink);
-  color: #f7f3ea;
+  color: var(--on-ink);
   padding: 0.7rem 1rem;
   border-radius: 999px;
   font-size: 0.9rem;
-  box-shadow: 0 10px 30px rgba(26, 58, 50, 0.25);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   z-index: 20;
 }
 
