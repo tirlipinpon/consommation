@@ -12,6 +12,7 @@ import {
   getLastOfType,
   getSmokesBetween,
 } from './db.js';
+import { bindThemeToggle } from './theme.js';
 
 const Chart = window.Chart;
 
@@ -634,14 +635,44 @@ async function renderChart() {
   await renderCalendar();
 }
 
+function cssVar(name, fallback) {
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  return value || fallback;
+}
+
+function chartTheme() {
+  return {
+    ink: cssVar('--chart-ink', 'rgba(26, 58, 50, 0.5)'),
+    grid: cssVar('--chart-grid', 'rgba(26, 58, 50, 0.12)'),
+    legend: cssVar('--chart-legend', '#1a3a32'),
+    tooltip: cssVar('--chart-tooltip', '#1a3a32'),
+    pointBorder: cssVar('--chart-point-border', '#fff8ef'),
+  };
+}
+
+function applyChartTheme() {
+  if (!chart) return;
+  const t = chartTheme();
+  chart.options.plugins.legend.labels.color = t.legend;
+  chart.options.plugins.tooltip.backgroundColor = t.tooltip;
+  chart.options.scales.x.ticks.color = t.ink;
+  chart.options.scales.y.ticks.color = t.ink;
+  chart.options.scales.y.grid.color = t.grid;
+  for (const ds of chart.data.datasets) {
+    ds.pointBorderColor = t.pointBorder;
+  }
+  chart.update('none');
+}
+
 /**
  * @param {string[]} labels
  * @param {number[]} smokeValues
  * @param {number[]} verreValues
  */
 function drawChart(labels, smokeValues, verreValues) {
-  const ink = 'rgba(26, 58, 50, 0.5)';
-  const grid = 'rgba(26, 58, 50, 0.12)';
+  const t = chartTheme();
 
   if (chart) {
     chart.data.labels = labels;
@@ -652,7 +683,7 @@ function drawChart(labels, smokeValues, verreValues) {
       chart.data.datasets.push(verreDataset(verreValues));
     }
     chart.options.plugins.legend.display = true;
-    chart.update();
+    applyChartTheme();
     return;
   }
 
@@ -677,14 +708,14 @@ function drawChart(labels, smokeValues, verreValues) {
         legend: {
           display: true,
           labels: {
-            color: '#1a3a32',
+            color: t.legend,
             font: { family: '"Atkinson Hyperlegible", system-ui, sans-serif', size: 12 },
             boxWidth: 12,
             usePointStyle: true,
           },
         },
         tooltip: {
-          backgroundColor: '#1a3a32',
+          backgroundColor: t.tooltip,
           titleFont: { family: '"Atkinson Hyperlegible", system-ui, sans-serif' },
           bodyFont: { family: '"Atkinson Hyperlegible", system-ui, sans-serif' },
           footerFont: { family: '"Atkinson Hyperlegible", system-ui, sans-serif' },
@@ -723,7 +754,7 @@ function drawChart(labels, smokeValues, verreValues) {
       scales: {
         x: {
           ticks: {
-            color: ink,
+            color: t.ink,
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 6,
@@ -735,11 +766,11 @@ function drawChart(labels, smokeValues, verreValues) {
         y: {
           beginAtZero: true,
           ticks: {
-            color: ink,
+            color: t.ink,
             precision: 0,
             font: { family: '"Atkinson Hyperlegible", system-ui, sans-serif', size: 12 },
           },
-          grid: { color: grid },
+          grid: { color: t.grid },
           border: { display: false },
         },
       },
@@ -760,7 +791,7 @@ function smokeDataset(data) {
     pointRadius: 4,
     pointHoverRadius: 6,
     pointBackgroundColor: ACCENT_SMOKE,
-    pointBorderColor: '#fff8ef',
+    pointBorderColor: chartTheme().pointBorder,
     pointBorderWidth: 1.5,
   };
 }
@@ -778,7 +809,7 @@ function verreDataset(data) {
     pointRadius: 4,
     pointHoverRadius: 6,
     pointBackgroundColor: ACCENT_VERRE,
-    pointBorderColor: '#f3f7fa',
+    pointBorderColor: chartTheme().pointBorder,
     pointBorderWidth: 1.5,
   };
 }
@@ -870,6 +901,9 @@ installBtn.addEventListener('click', async () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+bindThemeToggle(/** @type {HTMLButtonElement | null} */ (document.getElementById('theme-toggle')));
+document.addEventListener('conso:theme', () => applyChartTheme());
 
 initMonth();
 document.querySelector('[data-range="30"]').classList.add('active');

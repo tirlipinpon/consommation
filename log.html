@@ -9,6 +9,21 @@
     <meta name="theme-color" content="#c45c26" />
     <meta name="description" content="Enregistrer une cigarette en un geste" />
     <title>+1 · Consommation</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("conso-theme");
+          if (t !== "dark" && t !== "light") {
+            t =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          }
+          document.documentElement.setAttribute("data-theme", t);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/plus-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
