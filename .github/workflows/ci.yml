@@ -30,6 +30,11 @@ jobs:
             js/version.js \
             vendor/chart.umd.min.js \
             vendor/qrcode.min.js \
+            vendor/supabase.min.js \
+            js/auth.js \
+            js/sync.js \
+            js/supabase-config.js \
+            js/supabase-client.js \
             icons/icon-192.png \
             icons/icon-512.png \
             icons/plus-192.png
