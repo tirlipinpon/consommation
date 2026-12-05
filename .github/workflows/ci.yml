@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    name: Smoke check
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify required app files
+        run: |
+          missing=0
+          for path in \
+            index.html \
+            log.html \
+            sw.js \
+            manifest.webmanifest \
+            js/app.js
+          do
+            if [ ! -f "$path" ]; then
+              echo "Missing: $path"
+              missing=1
+            else
+              echo "OK: $path"
+            fi
+          done
+          exit "$missing"
