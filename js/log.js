@@ -1,4 +1,4 @@
-import { addSmoke, countForDay, deleteSmoke } from './db.js';
+import { TYPE_CIGARETTE, addSmoke, countForDay, deleteSmoke } from './db.js';
 
 const UNDO_MS = 15_000;
 const params = new URLSearchParams(location.search);
@@ -16,7 +16,7 @@ function setStatus(text, ok = true) {
 }
 
 async function refreshCount() {
-  const n = await countForDay(new Date());
+  const n = await countForDay(new Date(), TYPE_CIGARETTE);
   countEl.textContent = String(n);
   countEl.parentElement.hidden = false;
 }
