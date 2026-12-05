@@ -5,6 +5,8 @@
   --ink-soft: rgba(26, 58, 50, 0.62);
   --accent: #c45c26;
   --accent-soft: rgba(196, 92, 38, 0.14);
+  --accent-verre: #3d6b8a;
+  --accent-verre-soft: rgba(61, 107, 138, 0.16);
   --card: rgba(255, 252, 246, 0.72);
   --line: rgba(26, 58, 50, 0.12);
   --ok: #1a3a32;
@@ -61,12 +63,6 @@ a {
   margin: 0;
 }
 
-.lede {
-  margin: 0.35rem 0 0;
-  color: var(--ink-soft);
-  max-width: 28ch;
-}
-
 .hero {
   margin: 1.6rem 0 1.4rem;
   padding: 1.4rem 1.2rem 1.2rem;
@@ -85,19 +81,47 @@ a {
   color: var(--ink-soft);
 }
 
+.hero-tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.hero-track-label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
 .hero-count {
   font-family: var(--font-display);
-  font-size: clamp(4.5rem, 18vw, 6.5rem);
+  font-size: clamp(3.2rem, 12vw, 4.8rem);
   font-weight: 800;
   line-height: 0.9;
   letter-spacing: -0.05em;
-  margin: 0.2rem 0 0.8rem;
+  margin: 0.15rem 0 0.65rem;
+}
+
+.hero-count-verre {
+  color: var(--accent-verre);
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.45rem;
+}
+
+.hero-install {
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 420px) {
+  .hero-tracks {
+    grid-template-columns: 1fr;
+  }
 }
 
 .btn {
@@ -131,6 +155,12 @@ a {
 .btn-accent {
   background: var(--accent);
   color: #fff8f0;
+  border-color: transparent;
+}
+
+.btn-verre {
+  background: var(--accent-verre);
+  color: #f3f7fa;
   border-color: transparent;
 }
 
@@ -295,6 +325,28 @@ a {
   border: 1px solid var(--line);
 }
 
+.analysis-period {
+  margin: 0 0 0.75rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.analysis-block + .analysis-block {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.analysis-block-title {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
 .analysis-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -347,8 +399,9 @@ a {
 }
 
 .cal-count {
-  font-size: 0.72rem;
+  font-size: 0.62rem;
   opacity: 0.85;
+  letter-spacing: -0.02em;
 }
 
 .day-detail {
@@ -386,6 +439,10 @@ a {
   font-size: 0.85rem;
 }
 
+.time-list li.time-pill-verre {
+  background: var(--accent-verre-soft);
+}
+
 .time-remove {
   appearance: none;
   border: 0;
@@ -410,17 +467,29 @@ a {
   margin-top: 0.85rem;
 }
 
-.day-add label {
+.day-time-label {
   font-weight: 700;
 }
 
-.day-add input[type='time'] {
+.day-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.day-time select {
   font: inherit;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: #fffaf3;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.45rem 0.7rem;
+  padding: 0.45rem 0.55rem;
+}
+
+.day-time-sep {
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 
 .day-add-hint {
@@ -456,7 +525,7 @@ a {
 .chart-wrap {
   position: relative;
   width: 100%;
-  height: 220px;
+  height: 250px;
 }
 
 #chart {

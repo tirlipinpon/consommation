@@ -1,20 +1,26 @@
 import {
-  addSmoke,
+  TYPE_CIGARETTE,
+  TYPE_VERRE,
+  addEvent,
   countForDay,
   dailyCounts,
+  dailyCountsBoth,
   dayBounds,
   dayKey,
   deleteSmoke,
   getAllSmokes,
-  getLastSmoke,
+  getLastOfType,
   getSmokesBetween,
 } from './db.js';
 
 const Chart = window.Chart;
 
-const todayCountEl = document.getElementById('today-count');
-const logNowBtn = document.getElementById('log-now');
-const undoLastBtn = document.getElementById('undo-last');
+const todaySmokeEl = document.getElementById('today-count-smoke');
+const todayVerreEl = document.getElementById('today-count-verre');
+const logSmokeBtn = document.getElementById('log-smoke');
+const logVerreBtn = document.getElementById('log-verre');
+const undoSmokeBtn = document.getElementById('undo-smoke');
+const undoVerreBtn = document.getElementById('undo-verre');
 const calTitleEl = document.getElementById('cal-title');
 const calGridEl = document.getElementById('cal-grid');
 const calPrevBtn = document.getElementById('cal-prev');
@@ -34,17 +40,24 @@ let viewMonth;
 let chartRange = 30;
 /** @type {string|null} YYYY-MM-DD of the day selected in the calendar */
 let selectedDayKey = null;
-/** Average cigarettes/day for the selected analysis period */
+/** Average cigarettes/day for the selected analysis period (calendar colors) */
 let periodAverage = null;
 /** @type {Chart|null} */
 let chart = null;
-/** @type {{ dates: Date[], hoursByDay: string[][] }} */
+/**
+ * @type {{
+ *   dates: Date[],
+ *   hoursByDay: {cigarette: string[], verre: string[]}[]
+ * }}
+ */
 let chartMeta = { dates: [], hoursByDay: [] };
 /** @type {BeforeInstallPromptEvent|null} */
 let deferredInstall = null;
 /** @type {ReturnType<typeof setTimeout>|null} */
 let dayAddTimer = null;
 let dayAddGeneration = 0;
+/** Remembers HH:MM in the day-add form across re-renders for the selected day */
+let dayAddTimeMemory = { key: /** @type {string|null} */ (null), value: '' };
 
 const MONTHS = [
   'janvier',
@@ -61,6 +74,9 @@ const MONTHS = [
   'décembre',
 ];
 
+const ACCENT_SMOKE = '#c45c26';
+const ACCENT_VERRE = '#3d6b8a';
+
 function toast(msg) {
   toastEl.textContent = msg;
   toastEl.hidden = false;
@@ -71,10 +87,16 @@ function toast(msg) {
 }
 
 async function refreshToday() {
-  const n = await countForDay(new Date());
-  todayCountEl.textContent = String(n);
-  const last = await getLastSmoke();
-  undoLastBtn.disabled = !last;
+  const [nSmoke, nVerre, lastSmoke, lastVerre] = await Promise.all([
+    countForDay(new Date(), TYPE_CIGARETTE),
+    countForDay(new Date(), TYPE_VERRE),
+    getLastOfType(TYPE_CIGARETTE),
+    getLastOfType(TYPE_VERRE),
+  ]);
+  todaySmokeEl.textContent = String(nSmoke);
+  todayVerreEl.textContent = String(nVerre);
+  undoSmokeBtn.disabled = !lastSmoke;
+  undoVerreBtn.disabled = !lastVerre;
 }
 
 async function refreshViews() {
@@ -86,25 +108,32 @@ async function refreshViews() {
   }
 }
 
-async function logNow() {
-  logNowBtn.disabled = true;
+/**
+ * @param {typeof TYPE_CIGARETTE | typeof TYPE_VERRE} type
+ * @param {HTMLButtonElement} btn
+ */
+async function logNow(type, btn) {
+  btn.disabled = true;
   try {
-    await addSmoke();
-    toast('Enregistré');
+    await addEvent(type);
+    toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
     await refreshViews();
   } catch (err) {
     console.error(err);
     toast('Erreur d’enregistrement');
   } finally {
-    logNowBtn.disabled = false;
+    btn.disabled = false;
   }
 }
 
-async function undoLast() {
-  const last = await getLastSmoke();
+/**
+ * @param {typeof TYPE_CIGARETTE | typeof TYPE_VERRE} type
+ */
+async function undoLast(type) {
+  const last = await getLastOfType(type);
   if (!last) return;
   await deleteSmoke(last.id);
-  toast('Dernière cigarette annulée');
+  toast(type === TYPE_VERRE ? 'Dernier verre annulé' : 'Dernière cigarette annulée');
   await refreshViews();
 }
 
@@ -139,7 +168,7 @@ async function renderCalendar() {
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const from = new Date(viewYear, viewMonth, 1);
   const to = new Date(viewYear, viewMonth, daysInMonth);
-  const counts = await dailyCounts(from, to);
+  const counts = await dailyCountsBoth(from, to);
 
   calGridEl.replaceChildren();
   const weekdays = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -161,7 +190,9 @@ async function renderCalendar() {
   for (let d = 1; d <= daysInMonth; d++) {
     const date = new Date(viewYear, viewMonth, d);
     const key = dayKey(date);
-    const n = counts.get(key) || 0;
+    const bucket = counts.get(key) || { cigarette: 0, verre: 0 };
+    const nSmoke = bucket.cigarette;
+    const nVerre = bucket.verre;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cal-cell';
@@ -178,12 +209,16 @@ async function renderCalendar() {
         date.getMonth() === now.getMonth() &&
         d > now.getDate());
 
-    if (!isFuture && n > 0) {
-      const bucket = vsAverage(n, periodAverage);
-      if (bucket) btn.classList.add('has-data', `vs-${bucket}`);
+    if (!isFuture && nSmoke > 0) {
+      const vs = vsAverage(nSmoke, periodAverage);
+      if (vs) btn.classList.add('has-data', `vs-${vs}`);
     }
 
-    btn.innerHTML = `<span class="cal-num">${d}</span><span class="cal-count">${n || '·'}</span>`;
+    btn.innerHTML = `<span class="cal-num">${d}</span><span class="cal-count">${nSmoke} · ${nVerre}</span>`;
+    btn.setAttribute(
+      'aria-label',
+      `${d} ${MONTHS[viewMonth]} : ${nSmoke} cigarette${nSmoke > 1 ? 's' : ''}, ${nVerre} verre${nVerre > 1 ? 's' : ''}`,
+    );
     btn.addEventListener('click', () => showDay(date));
     calGridEl.appendChild(btn);
   }
@@ -262,37 +297,68 @@ function armDayAddClock(date, sync) {
   }, wait);
 }
 
+function typeLabel(type, n) {
+  if (type === TYPE_VERRE) return `verre${n > 1 ? 's' : ''}`;
+  return `cigarette${n > 1 ? 's' : ''}`;
+}
+
+/** Options 00–max for 24h selects (empty choice first). */
+function timeSelectOptions(max, selected) {
+  let html = '<option value="">--</option>';
+  for (let i = 0; i <= max; i += 1) {
+    const v = String(i).padStart(2, '0');
+    html += `<option value="${v}"${v === selected ? ' selected' : ''}>${v}</option>`;
+  }
+  return html;
+}
+
 async function showDay(date) {
   dayAddGeneration += 1;
   clearTimeout(dayAddTimer);
   markSelectedDay(dayKey(date));
   const { start, end } = dayBounds(date);
-  const rows = (await getSmokesBetween(start, end)).slice().sort((a, b) => a.ts - b.ts || a.id - b.id);
+  const rows = (await getSmokesBetween(start, end))
+    .slice()
+    .sort((a, b) => a.ts - b.ts || a.id - b.id);
   dayDetailEl.dataset.day = date.toISOString();
   const label = date.toLocaleDateString('fr-FR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
-  const countLine = rows.length
-    ? `<p><strong>${rows.length}</strong> cigarette${rows.length > 1 ? 's' : ''}</p>`
-    : `<p class="muted">Aucune cigarette ce jour-là.</p>`;
+  const nSmoke = rows.filter((r) => r.type === TYPE_CIGARETTE).length;
+  const nVerre = rows.filter((r) => r.type === TYPE_VERRE).length;
+  const countLine =
+    nSmoke || nVerre
+      ? `<p><strong>${nSmoke}</strong> ${typeLabel(TYPE_CIGARETTE, nSmoke)} · <strong>${nVerre}</strong> ${typeLabel(TYPE_VERRE, nVerre)}</p>`
+      : `<p class="muted">Rien enregistré ce jour-là.</p>`;
   const times = rows
     .map((r) => {
-      const t = new Date(r.ts).toLocaleTimeString('fr-FR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      return `<li><span>${t}</span><button class="time-remove" type="button" data-id="${r.id}">Retirer</button></li>`;
+      const t = formatHour(r.ts);
+      const kind = r.type === TYPE_VERRE ? 'verre' : 'clope';
+      const pillClass = r.type === TYPE_VERRE ? 'time-pill-verre' : 'time-pill-smoke';
+      return `<li class="${pillClass}"><span>${t} · ${kind}</span><button class="time-remove" type="button" data-id="${r.id}">Retirer</button></li>`;
     })
     .join('');
   const list = rows.length ? `<ul class="time-list">${times}</ul>` : '';
+  const dayKeyStr = dayKey(date);
+  if (dayAddTimeMemory.key !== dayKeyStr) {
+    dayAddTimeMemory = { key: dayKeyStr, value: '' };
+  }
+  const remembered = /^(\d{2}):(\d{2})$/.exec(dayAddTimeMemory.value);
+  const rememberedHour = remembered ? remembered[1] : '';
+  const rememberedMinute = remembered ? remembered[2] : '';
   const form = isFutureDay(date)
     ? ''
     : `<form class="day-add" id="day-add">
-        <label for="day-time">Heure</label>
-        <input id="day-time" type="time" step="60" />
-        <button class="btn" id="day-add-btn" type="submit" disabled>Ajouter</button>
+        <span class="day-time-label" id="day-time-label">Heure</span>
+        <div class="day-time" role="group" aria-labelledby="day-time-label">
+          <select id="day-hour" aria-label="Heure (0–23)">${timeSelectOptions(23, rememberedHour)}</select>
+          <span class="day-time-sep" aria-hidden="true">:</span>
+          <select id="day-minute" aria-label="Minutes">${timeSelectOptions(59, rememberedMinute)}</select>
+        </div>
+        <button class="btn btn-accent" id="day-add-smoke" type="submit" data-type="${TYPE_CIGARETTE}" disabled>+ clope</button>
+        <button class="btn btn-verre" id="day-add-verre" type="button" data-type="${TYPE_VERRE}" disabled>+ verre</button>
         <p class="day-add-hint" id="day-add-hint" hidden>Cette heure n’est pas encore passée.</p>
       </form>`;
   dayDetailEl.innerHTML = `<h3>${label}</h3>${countLine}${list}${form}`;
@@ -302,7 +368,7 @@ async function showDay(date) {
       btn.disabled = true;
       try {
         await deleteSmoke(Number(btn.dataset.id));
-        toast('Cigarette retirée');
+        toast('Retiré');
         await refreshViews();
       } catch (err) {
         console.error(err);
@@ -314,35 +380,60 @@ async function showDay(date) {
 
   const addForm = dayDetailEl.querySelector('#day-add');
   if (!addForm) return;
-  const timeInput = dayDetailEl.querySelector('#day-time');
-  const addBtn = dayDetailEl.querySelector('#day-add-btn');
+  const hourSelect = /** @type {HTMLSelectElement} */ (dayDetailEl.querySelector('#day-hour'));
+  const minuteSelect = /** @type {HTMLSelectElement} */ (dayDetailEl.querySelector('#day-minute'));
+  const addSmokeBtn = /** @type {HTMLButtonElement} */ (dayDetailEl.querySelector('#day-add-smoke'));
+  const addVerreBtn = /** @type {HTMLButtonElement} */ (dayDetailEl.querySelector('#day-add-verre'));
   const hintEl = dayDetailEl.querySelector('#day-add-hint');
 
-  function syncAddControl() {
-    const value = timeInput.value;
-    const future = Boolean(value) && isFutureMinute(date, value);
-    hintEl.hidden = !future;
-    addBtn.disabled = !value || future;
+  function selectedTimeValue() {
+    if (!hourSelect.value || !minuteSelect.value) return '';
+    return `${hourSelect.value}:${minuteSelect.value}`;
   }
 
-  timeInput.addEventListener('input', syncAddControl);
-  timeInput.addEventListener('change', syncAddControl);
-  armDayAddClock(date, syncAddControl);
+  function syncAddControl() {
+    const value = selectedTimeValue();
+    dayAddTimeMemory = { key: dayKeyStr, value };
+    const future = Boolean(value) && isFutureMinute(date, value);
+    hintEl.hidden = !future;
+    const disabled = !value || future;
+    addSmokeBtn.disabled = disabled;
+    addVerreBtn.disabled = disabled;
+  }
 
-  addForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const stamp = timeOnDay(date, timeInput.value);
-    if (!stamp || isFutureMinute(date, timeInput.value)) return;
-    addBtn.disabled = true;
+  /**
+   * @param {typeof TYPE_CIGARETTE | typeof TYPE_VERRE} type
+   * @param {HTMLButtonElement} btn
+   */
+  async function addAtTime(type, btn) {
+    const value = selectedTimeValue();
+    const stamp = timeOnDay(date, value);
+    if (!stamp || isFutureMinute(date, value)) return;
+    dayAddTimeMemory = { key: dayKeyStr, value };
+    addSmokeBtn.disabled = true;
+    addVerreBtn.disabled = true;
     try {
-      await addSmoke(stamp.getTime());
-      toast('Enregistré');
+      await addEvent(type, stamp.getTime());
+      toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
       await refreshViews();
     } catch (err) {
       console.error(err);
       toast('Erreur d’enregistrement');
       syncAddControl();
     }
+  }
+
+  hourSelect.addEventListener('change', syncAddControl);
+  minuteSelect.addEventListener('change', syncAddControl);
+  syncAddControl();
+  armDayAddClock(date, syncAddControl);
+
+  addForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await addAtTime(TYPE_CIGARETTE, addSmokeBtn);
+  });
+  addVerreBtn.addEventListener('click', async () => {
+    await addAtTime(TYPE_VERRE, addVerreBtn);
   });
 }
 
@@ -402,45 +493,60 @@ function analyzePeriod(values) {
 
 /**
  * @param {ReturnType<typeof analyzePeriod>} stats
- * @param {string|number} range
+ * @param {string} title
  */
-function renderAnalysis(stats, range) {
+function analysisBlock(stats, title) {
   const avgTxt = stats.average.toLocaleString('fr-FR', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   });
   const trendMap = {
-    up: { label: 'En hausse', note: 'La 2ᵉ moitié de la période est plus élevée que la 1ʳᵉ.' },
-    down: { label: 'En baisse', note: 'La 2ᵉ moitié de la période est plus basse que la 1ʳᵉ.' },
-    stable: { label: 'Stable', note: 'Peu d’écart entre le début et la fin de la période.' },
+    up: { label: 'En hausse', note: 'La 2ᵉ moitié est plus élevée que la 1ʳᵉ.' },
+    down: { label: 'En baisse', note: 'La 2ᵉ moitié est plus basse que la 1ʳᵉ.' },
+    stable: { label: 'Stable', note: 'Peu d’écart entre le début et la fin.' },
   };
   const t = trendMap[stats.trend];
   const deltaAbs = Math.abs(stats.delta).toLocaleString('fr-FR', {
     maximumFractionDigits: 1,
   });
-  const deltaSign =
-    stats.delta > 0 ? '+' : stats.delta < 0 ? '−' : '';
+  const deltaSign = stats.delta > 0 ? '+' : stats.delta < 0 ? '−' : '';
 
-  analysisEl.innerHTML = `
-    <div class="analysis-grid">
-      <div>
-        <p class="analysis-label">Moyenne · ${rangeLabel(range)}</p>
-        <p class="analysis-value">${avgTxt} / jour</p>
+  return `
+    <div class="analysis-block">
+      <p class="analysis-block-title">${title}</p>
+      <div class="analysis-grid">
+        <div>
+          <p class="analysis-label">Moyenne</p>
+          <p class="analysis-value">${avgTxt} / jour</p>
+        </div>
+        <div>
+          <p class="analysis-label">Tendance</p>
+          <p class="analysis-value" data-trend="${stats.trend}">${t.label}</p>
+        </div>
+        <div>
+          <p class="analysis-label">Total</p>
+          <p class="analysis-value">${stats.total}</p>
+        </div>
+        <div>
+          <p class="analysis-label">Écart 1ʳᵉ → 2ᵉ</p>
+          <p class="analysis-value" data-trend="${stats.trend}">${deltaSign}${deltaAbs}</p>
+        </div>
       </div>
-      <div>
-        <p class="analysis-label">Tendance</p>
-        <p class="analysis-value" data-trend="${stats.trend}">${t.label}</p>
-      </div>
-      <div>
-        <p class="analysis-label">Total période</p>
-        <p class="analysis-value">${stats.total}</p>
-      </div>
-      <div>
-        <p class="analysis-label">Écart 1ʳᵉ → 2ᵉ moitié</p>
-        <p class="analysis-value" data-trend="${stats.trend}">${deltaSign}${deltaAbs}</p>
-      </div>
+      <p class="analysis-note">${t.note}</p>
     </div>
-    <p class="analysis-note">${t.note}</p>
+  `;
+}
+
+/**
+ * @param {ReturnType<typeof analyzePeriod>} smokeStats
+ * @param {ReturnType<typeof analyzePeriod>} verreStats
+ * @param {string|number} range
+ */
+function renderAnalysis(smokeStats, verreStats, range) {
+  analysisEl.innerHTML = `
+    <p class="analysis-period">Période · ${rangeLabel(range)}</p>
+    ${analysisBlock(smokeStats, 'Cigarettes')}
+    ${analysisBlock(verreStats, 'Verres')}
   `;
 }
 
@@ -448,6 +554,7 @@ function formatHour(ts) {
   return new Date(ts).toLocaleTimeString('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
+    hour12: false,
   });
 }
 
@@ -456,7 +563,7 @@ function formatHour(ts) {
  */
 function showChartDay(index) {
   const date = chartMeta.dates[index];
-  const hours = chartMeta.hoursByDay[index] || [];
+  const hours = chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
   if (!date) return;
 
   const label = date.toLocaleDateString('fr-FR', {
@@ -465,31 +572,45 @@ function showChartDay(index) {
     month: 'long',
   });
 
-  if (!hours.length) {
-    chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Aucune cigarette ce jour-là.</p>`;
+  const nSmoke = hours.cigarette.length;
+  const nVerre = hours.verre.length;
+  if (!nSmoke && !nVerre) {
+    chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Rien enregistré ce jour-là.</p>`;
     return;
   }
 
-  const times = hours.map((t) => `<li>${t}</li>`).join('');
-  chartDetailEl.innerHTML = `<h3>${label}</h3><p><strong>${hours.length}</strong> cigarette${hours.length > 1 ? 's' : ''}</p><ul class="time-list">${times}</ul>`;
+  const smokeTimes = hours.cigarette.map((t) => `<li class="time-pill-smoke">${t} · clope</li>`).join('');
+  const verreTimes = hours.verre.map((t) => `<li class="time-pill-verre">${t} · verre</li>`).join('');
+  chartDetailEl.innerHTML = `
+    <h3>${label}</h3>
+    <p><strong>${nSmoke}</strong> ${typeLabel(TYPE_CIGARETTE, nSmoke)} · <strong>${nVerre}</strong> ${typeLabel(TYPE_VERRE, nVerre)}</p>
+    <ul class="time-list">${smokeTimes}${verreTimes}</ul>
+  `;
 }
 
 async function renderChart() {
   const { start, end } = rangeWindow(chartRange);
-  const counts = await dailyCounts(start, end);
-  const rows = await getSmokesBetween(start.getTime(), end.getTime() + 1);
-  /** @type {Map<string, string[]>} */
+  const [smokeCounts, verreCounts, rows] = await Promise.all([
+    dailyCounts(start, end, TYPE_CIGARETTE),
+    dailyCounts(start, end, TYPE_VERRE),
+    getSmokesBetween(start.getTime(), end.getTime() + 1),
+  ]);
+
+  /** @type {Map<string, {cigarette: string[], verre: string[]}>} */
   const hoursMap = new Map();
   for (const row of rows) {
     const key = dayKey(new Date(row.ts));
-    const list = hoursMap.get(key) || [];
-    list.push(formatHour(row.ts));
-    hoursMap.set(key, list);
+    const bucket = hoursMap.get(key) || { cigarette: [], verre: [] };
+    if (row.type === TYPE_VERRE) bucket.verre.push(formatHour(row.ts));
+    else bucket.cigarette.push(formatHour(row.ts));
+    hoursMap.set(key, bucket);
   }
 
   const labels = [];
-  const values = [];
+  const smokeValues = [];
+  const verreValues = [];
   const dates = [];
+  /** @type {{cigarette: string[], verre: string[]}[]} */
   const hoursByDay = [];
   const cursor = new Date(start);
   while (cursor <= end) {
@@ -497,32 +618,40 @@ async function renderChart() {
     labels.push(
       cursor.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }),
     );
-    values.push(counts.get(key) || 0);
+    smokeValues.push(smokeCounts.get(key) || 0);
+    verreValues.push(verreCounts.get(key) || 0);
     dates.push(new Date(cursor));
-    hoursByDay.push(hoursMap.get(key) || []);
+    hoursByDay.push(hoursMap.get(key) || { cigarette: [], verre: [] });
     cursor.setDate(cursor.getDate() + 1);
   }
   chartMeta = { dates, hoursByDay };
 
-  const stats = analyzePeriod(values);
-  periodAverage = stats.average;
-  renderAnalysis(stats, chartRange);
-  drawChart(labels, values);
+  const smokeStats = analyzePeriod(smokeValues);
+  const verreStats = analyzePeriod(verreValues);
+  periodAverage = smokeStats.average;
+  renderAnalysis(smokeStats, verreStats, chartRange);
+  drawChart(labels, smokeValues, verreValues);
   await renderCalendar();
 }
 
 /**
  * @param {string[]} labels
- * @param {number[]} values
+ * @param {number[]} smokeValues
+ * @param {number[]} verreValues
  */
-function drawChart(labels, values) {
+function drawChart(labels, smokeValues, verreValues) {
   const ink = 'rgba(26, 58, 50, 0.5)';
   const grid = 'rgba(26, 58, 50, 0.12)';
-  const accent = '#c45c26';
 
   if (chart) {
     chart.data.labels = labels;
-    chart.data.datasets[0].data = values;
+    chart.data.datasets[0].data = smokeValues;
+    if (chart.data.datasets[1]) {
+      chart.data.datasets[1].data = verreValues;
+    } else {
+      chart.data.datasets.push(verreDataset(verreValues));
+    }
+    chart.options.plugins.legend.display = true;
     chart.update();
     return;
   }
@@ -531,22 +660,7 @@ function drawChart(labels, values) {
     type: 'line',
     data: {
       labels,
-      datasets: [
-        {
-          label: 'Cigarettes',
-          data: values,
-          borderColor: accent,
-          backgroundColor: 'rgba(196, 92, 38, 0.22)',
-          borderWidth: 2.5,
-          tension: 0.3,
-          fill: true,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          pointBackgroundColor: accent,
-          pointBorderColor: '#fff8ef',
-          pointBorderWidth: 1.5,
-        },
-      ],
+      datasets: [smokeDataset(smokeValues), verreDataset(verreValues)],
     },
     options: {
       responsive: true,
@@ -560,7 +674,15 @@ function drawChart(labels, values) {
         showChartDay(elements[0].index);
       },
       plugins: {
-        legend: { display: false },
+        legend: {
+          display: true,
+          labels: {
+            color: '#1a3a32',
+            font: { family: '"Atkinson Hyperlegible", system-ui, sans-serif', size: 12 },
+            boxWidth: 12,
+            usePointStyle: true,
+          },
+        },
         tooltip: {
           backgroundColor: '#1a3a32',
           titleFont: { family: '"Atkinson Hyperlegible", system-ui, sans-serif' },
@@ -570,16 +692,30 @@ function drawChart(labels, values) {
           callbacks: {
             label(ctx) {
               const n = ctx.parsed.y ?? 0;
-              return `${n} cigarette${n > 1 ? 's' : ''}`;
+              const isVerre = ctx.datasetIndex === 1;
+              return isVerre
+                ? `${n} verre${n > 1 ? 's' : ''}`
+                : `${n} cigarette${n > 1 ? 's' : ''}`;
             },
             afterBody(items) {
               const index = items[0]?.dataIndex;
               if (index == null) return [];
-              const hours = chartMeta.hoursByDay[index] || [];
-              if (!hours.length) return ['Aucune heure'];
-              const shown = hours.slice(0, 8);
-              const extra = hours.length > 8 ? [`… +${hours.length - 8}`] : [];
-              return ['Heures :', ...shown, ...extra];
+              const hours = chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
+              const lines = [];
+              if (hours.cigarette.length) {
+                lines.push('Clopes :', ...hours.cigarette.slice(0, 6));
+                if (hours.cigarette.length > 6) {
+                  lines.push(`… +${hours.cigarette.length - 6}`);
+                }
+              }
+              if (hours.verre.length) {
+                lines.push('Verres :', ...hours.verre.slice(0, 6));
+                if (hours.verre.length > 6) {
+                  lines.push(`… +${hours.verre.length - 6}`);
+                }
+              }
+              if (!lines.length) return ['Aucune heure'];
+              return lines;
             },
           },
         },
@@ -611,6 +747,42 @@ function drawChart(labels, values) {
   });
 }
 
+/** @param {number[]} data */
+function smokeDataset(data) {
+  return {
+    label: 'Cigarettes',
+    data,
+    borderColor: ACCENT_SMOKE,
+    backgroundColor: 'rgba(196, 92, 38, 0.14)',
+    borderWidth: 2.5,
+    tension: 0.3,
+    fill: false,
+    pointRadius: 4,
+    pointHoverRadius: 6,
+    pointBackgroundColor: ACCENT_SMOKE,
+    pointBorderColor: '#fff8ef',
+    pointBorderWidth: 1.5,
+  };
+}
+
+/** @param {number[]} data */
+function verreDataset(data) {
+  return {
+    label: 'Verres',
+    data,
+    borderColor: ACCENT_VERRE,
+    backgroundColor: 'rgba(61, 107, 138, 0.14)',
+    borderWidth: 2.5,
+    tension: 0.3,
+    fill: false,
+    pointRadius: 4,
+    pointHoverRadius: 6,
+    pointBackgroundColor: ACCENT_VERRE,
+    pointBorderColor: '#f3f7fa',
+    pointBorderWidth: 1.5,
+  };
+}
+
 function download(filename, text, type) {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
@@ -629,6 +801,7 @@ async function exportJson() {
     smokes: rows.map((r) => ({
       id: r.id,
       ts: r.ts,
+      type: r.type,
       iso: new Date(r.ts).toISOString(),
     })),
   };
@@ -642,16 +815,18 @@ async function exportJson() {
 
 async function exportCsv() {
   const rows = await getAllSmokes();
-  const lines = ['id,timestamp_iso,timestamp_ms'];
+  const lines = ['id,type,timestamp_iso,timestamp_ms'];
   for (const r of rows) {
-    lines.push(`${r.id},${new Date(r.ts).toISOString()},${r.ts}`);
+    lines.push(`${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts}`);
   }
   download(`consommation-${dayKey()}.csv`, lines.join('\n'), 'text/csv');
   toast('Export CSV prêt');
 }
 
-logNowBtn.addEventListener('click', logNow);
-undoLastBtn.addEventListener('click', undoLast);
+logSmokeBtn.addEventListener('click', () => logNow(TYPE_CIGARETTE, logSmokeBtn));
+logVerreBtn.addEventListener('click', () => logNow(TYPE_VERRE, logVerreBtn));
+undoSmokeBtn.addEventListener('click', () => undoLast(TYPE_CIGARETTE));
+undoVerreBtn.addEventListener('click', () => undoLast(TYPE_VERRE));
 calPrevBtn.addEventListener('click', async () => {
   viewMonth -= 1;
   if (viewMonth < 0) {
@@ -698,5 +873,8 @@ if ('serviceWorker' in navigator) {
 
 initMonth();
 document.querySelector('[data-range="30"]').classList.add('active');
-refreshToday();
-renderChart();
+(async () => {
+  await refreshToday();
+  await renderChart();
+  await showDay(new Date());
+})();

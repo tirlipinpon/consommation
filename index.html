@@ -7,7 +7,10 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#1a3a32" />
-    <meta name="description" content="Suivi local de consommation de cigarettes" />
+    <meta
+      name="description"
+      content="Suivi local de cigarettes et de verres"
+    />
     <title>Consommation</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon-192.png" />
@@ -24,17 +27,37 @@
     <main class="app">
       <header>
         <h1 class="brand">Consommation</h1>
-        <p class="lede">Combien aujourd’hui, ce mois, et comment ça évolue.</p>
       </header>
 
       <section class="hero" aria-labelledby="today-label">
         <p class="hero-label" id="today-label">Aujourd’hui</p>
-        <p class="hero-count" id="today-count">0</p>
-        <div class="hero-actions">
-          <button class="btn btn-accent" id="log-now" type="button">+1 maintenant</button>
-          <button class="btn" id="undo-last" type="button" disabled>
-            Annuler la dernière
-          </button>
+        <div class="hero-tracks">
+          <div class="hero-track">
+            <p class="hero-track-label">Cigarettes</p>
+            <p class="hero-count" id="today-count-smoke">0</p>
+            <div class="hero-actions">
+              <button class="btn btn-accent" id="log-smoke" type="button">
+                +1 clope
+              </button>
+              <button class="btn" id="undo-smoke" type="button" disabled>
+                Annuler dernière clope
+              </button>
+            </div>
+          </div>
+          <div class="hero-track">
+            <p class="hero-track-label">Verres</p>
+            <p class="hero-count hero-count-verre" id="today-count-verre">0</p>
+            <div class="hero-actions">
+              <button class="btn btn-verre" id="log-verre" type="button">
+                +1 verre
+              </button>
+              <button class="btn" id="undo-verre" type="button" disabled>
+                Annuler dernier verre
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="hero-install">
           <button class="btn btn-ghost" id="install-btn" type="button" hidden>
             Installer l’app
           </button>
@@ -52,7 +75,7 @@
           </button>
         </div>
         <div class="cal-legend" aria-hidden="true">
-          <span class="leg leg-below">sous moyenne</span>
+          <span class="leg leg-below">sous moyenne (clopes)</span>
           <span class="leg leg-avg">≈ moyenne</span>
           <span class="leg leg-above">au-dessus</span>
         </div>
@@ -74,7 +97,10 @@
           <p class="muted">Choisis une période pour l’analyse.</p>
         </div>
         <div class="chart-wrap">
-          <canvas id="chart" aria-label="Courbe cigarettes par jour"></canvas>
+          <canvas
+            id="chart"
+            aria-label="Courbes cigarettes et verres par jour"
+          ></canvas>
         </div>
         <div class="chart-detail" id="chart-detail">
           <p class="muted">Touche un point de la courbe pour voir les heures.</p>
