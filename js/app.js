@@ -114,6 +114,16 @@ function trackIcon(type, sizeClass = '') {
 }
 
 /**
+ * Icon plus the visible track name. The icon does not carry the word alone.
+ * @param {'cigarette'|'verre'} type
+ * @param {string} word
+ * @param {string} [sizeClass]
+ */
+function trackName(type, word, sizeClass = '') {
+  return `<span class="track-title">${trackIcon(type, sizeClass)}<span>${word}</span></span>`;
+}
+
+/**
  * @param {number} nSmoke
  * @param {number} nVerre
  * @param {string} [sizeClass]
@@ -525,18 +535,6 @@ function rangeWindow(days) {
   return { start, end };
 }
 
-function rangeLabel(days) {
-  if (days === 'month') return 'ce mois';
-  if (Number(days) === 1) {
-    return chartDay.toLocaleDateString('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    });
-  }
-  return `${days} derniers jours`;
-}
-
 /**
  * @param {number[]} values
  */
@@ -582,16 +580,25 @@ function analysisBlock(stats, title) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   });
-  const trendMap = {
-    up: { label: 'En hausse', note: 'La 2ᵉ moitié est plus élevée que la 1ʳᵉ.' },
-    down: { label: 'En baisse', note: 'La 2ᵉ moitié est plus basse que la 1ʳᵉ.' },
-    stable: { label: 'Stable', note: 'Peu d’écart entre le début et la fin.' },
+  const comparable = stats.days >= 2;
+  const trendLabels = {
+    up: 'En hausse',
+    down: 'En baisse',
+    stable: 'Stable',
   };
-  const t = trendMap[stats.trend];
   const deltaAbs = Math.abs(stats.delta).toLocaleString('fr-FR', {
     maximumFractionDigits: 1,
   });
   const deltaSign = stats.delta > 0 ? '+' : stats.delta < 0 ? '−' : '';
+  const trendLabel = comparable ? trendLabels[stats.trend] : '—';
+  const deltaText = comparable ? `${deltaSign}${deltaAbs}` : '—';
+  const trendAttr = comparable ? ` data-trend="${stats.trend}"` : '';
+  let note = 'Entre la première et la deuxième moitié de la période.';
+  if (!comparable) {
+    note = 'Au moins deux jours pour comparer le début et la fin.';
+  } else if (stats.trend === 'stable') {
+    note = 'L’écart entre les deux moitiés est trop faible pour une hausse ou une baisse.';
+  }
 
   return `
     <div class="analysis-block">
@@ -599,22 +606,22 @@ function analysisBlock(stats, title) {
       <div class="analysis-grid">
         <div>
           <p class="analysis-label">Moyenne</p>
-          <p class="analysis-value">${avgTxt} / jour</p>
+          <p class="analysis-value">${avgTxt} par jour</p>
         </div>
         <div>
           <p class="analysis-label">Tendance</p>
-          <p class="analysis-value" data-trend="${stats.trend}">${t.label}</p>
+          <p class="analysis-value"${trendAttr}>${trendLabel}</p>
         </div>
         <div>
           <p class="analysis-label">Total</p>
           <p class="analysis-value">${stats.total}</p>
         </div>
         <div>
-          <p class="analysis-label">Écart 1ʳᵉ → 2ᵉ</p>
-          <p class="analysis-value" data-trend="${stats.trend}">${deltaSign}${deltaAbs}</p>
+          <p class="analysis-label">Écart par jour</p>
+          <p class="analysis-value"${trendAttr}>${deltaText}</p>
         </div>
       </div>
-      <p class="analysis-note">${t.note}</p>
+      <p class="analysis-note">${note}</p>
     </div>
   `;
 }
@@ -625,51 +632,53 @@ function analysisBlock(stats, title) {
  * @param {string|number} range
  */
 function renderAnalysis(smokeStats, verreStats, range) {
+  const heading = range === 'month' ? 'Sur ce mois' : `Sur les ${range} derniers jours`;
   analysisEl.innerHTML = `
-    <p class="analysis-period">Période · ${rangeLabel(range)}</p>
-    ${analysisBlock(smokeStats, `<span class="track-title">${trackIcon(TYPE_CIGARETTE, 'track-ico-md')}<span class="visually-hidden">Cigarettes</span></span>`)}
-    ${analysisBlock(verreStats, `<span class="track-title">${trackIcon(TYPE_VERRE, 'track-ico-md')}<span class="visually-hidden">Verres</span></span>`)}
+    <p class="analysis-period">${heading}</p>
+    ${analysisBlock(smokeStats, trackName(TYPE_CIGARETTE, 'Cigarettes', 'track-ico-md'))}
+    ${analysisBlock(verreStats, trackName(TYPE_VERRE, 'Verres', 'track-ico-md'))}
   `;
 }
 
 /**
  * @param {{ cigarette: string[], verre: string[] }} hours
- * @param {Date} day
  */
-function renderDayAnalysis(hours, day) {
+function renderDayAnalysis(hours) {
   const nSmoke = hours.cigarette.length;
   const nVerre = hours.verre.length;
   const allTimes = [...hours.cigarette, ...hours.verre].sort();
   const firstHour = allTimes[0] ?? '—';
   const lastHour = allTimes.length ? allTimes[allTimes.length - 1] : '—';
 
-  analysisEl.innerHTML = `
-    <p class="analysis-period">Période · ${day.toLocaleDateString('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    })}</p>
-    <div class="analysis-block">
-      <p class="analysis-block-title">Journée</p>
-      <div class="analysis-grid">
+  const timeCells = allTimes.length
+    ? `
         <div>
-          <p class="analysis-label"><span class="track-title">${trackIcon(TYPE_CIGARETTE)}<span class="visually-hidden">Cigarettes</span></span></p>
-          <p class="analysis-value">${nSmoke}</p>
-        </div>
-        <div>
-          <p class="analysis-label"><span class="track-title">${trackIcon(TYPE_VERRE)}<span class="visually-hidden">Verres</span></span></p>
-          <p class="analysis-value">${nVerre}</p>
-        </div>
-        <div>
-          <p class="analysis-label">1ʳᵉ</p>
+          <p class="analysis-label">Dès</p>
           <p class="analysis-value">${firstHour}</p>
         </div>
         <div>
-          <p class="analysis-label">Dernière</p>
+          <p class="analysis-label">Jusqu’à</p>
           <p class="analysis-value">${lastHour}</p>
+        </div>`
+    : '';
+  const note = allTimes.length
+    ? 'Les heures mêlent cigarettes et verres.'
+    : 'Rien enregistré ce jour-là.';
+
+  analysisEl.innerHTML = `
+    <div class="analysis-block">
+      <div class="analysis-grid">
+        <div>
+          <p class="analysis-label">${trackName(TYPE_CIGARETTE, 'Cigarettes')}</p>
+          <p class="analysis-value">${nSmoke}</p>
         </div>
+        <div>
+          <p class="analysis-label">${trackName(TYPE_VERRE, 'Verres')}</p>
+          <p class="analysis-value">${nVerre}</p>
+        </div>
+        ${timeCells}
       </div>
-      <p class="analysis-note">Courbe par heure · navigue jour à jour.</p>
+      <p class="analysis-note">${note}</p>
     </div>
   `;
 }
@@ -685,8 +694,9 @@ function formatHour(ts) {
 /**
  * @param {{ cigarette: string[], verre: string[] }} hours
  * @param {string} label
+ * @param {'day'|'hour'} [scope]
  */
-function renderHoursDetail(hours, label) {
+function renderHoursDetail(hours, label, scope = 'day') {
   if (detailTimeline) {
     detailTimeline.destroy();
     detailTimeline = null;
@@ -695,7 +705,7 @@ function renderHoursDetail(hours, label) {
   const nVerre = hours.verre.length;
   if (!nSmoke && !nVerre) {
     chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Rien enregistré ${
-      chartMeta.mode === 'hour' ? 'à cette heure.' : 'ce jour-là.'
+      scope === 'hour' ? 'à cette heure.' : 'ce jour-là.'
     }</p>`;
     return;
   }
@@ -721,7 +731,7 @@ function showChartDay(index) {
   if (chartMeta.mode === 'hour') {
     const hours = chartMeta.hoursByHour[index] || { cigarette: [], verre: [] };
     const label = `${String(index).padStart(2, '0')} h`;
-    renderHoursDetail(hours, label);
+    renderHoursDetail(hours, label, 'hour');
     return;
   }
 
@@ -801,7 +811,7 @@ async function renderHourlyChart() {
   };
 
   periodAverage = (await averageForCalendar()) ?? 0;
-  renderDayAnalysis(dayHours, chartDay);
+  renderDayAnalysis(dayHours);
   drawChart(labels, smokeValues, verreValues);
   renderHoursDetail(
     dayHours,

@@ -491,10 +491,9 @@ a {
 
 .analysis-period {
   margin: 0 0 0.75rem;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-soft);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .analysis-block + .analysis-block {
@@ -513,8 +512,13 @@ a {
 
 .analysis-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem 1rem;
+  align-items: baseline;
+}
+
+.analysis-grid > div {
+  display: contents;
 }
 
 .analysis-label {
@@ -526,11 +530,13 @@ a {
 }
 
 .analysis-value {
-  margin: 0.15rem 0 0;
+  margin: 0;
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .analysis-value[data-trend='down'] {
@@ -549,6 +555,43 @@ a {
   margin: 0.7rem 0 0;
   font-size: 0.88rem;
   color: var(--ink-soft);
+}
+
+/* Deux pistes côte à côte dès que la colonne s’élargit.
+   Le chiffre reste près de son libellé : plus de grand écart gauche/droite. */
+@media (min-width: 768px) {
+  .analysis:has(> .analysis-block + .analysis-block) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .analysis:has(> .analysis-block + .analysis-block) > .analysis-period {
+    grid-column: 1 / -1;
+  }
+
+  .analysis:has(> .analysis-block + .analysis-block) > .analysis-block + .analysis-block {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .analysis-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85rem 1.5rem;
+  }
+
+  .analysis-grid > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .analysis-value {
+    text-align: left;
+  }
 }
 
 .cal-num {
