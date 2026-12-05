@@ -13,6 +13,7 @@ import {
   getSmokesBetween,
 } from './db.js';
 import { bindThemeToggle } from './theme.js';
+import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 
 const Chart = window.Chart;
 
@@ -1173,6 +1174,19 @@ if ('serviceWorker' in navigator) {
 
 bindThemeToggle(/** @type {HTMLButtonElement | null} */ (document.getElementById('theme-toggle')));
 document.addEventListener('conso:theme', () => applyChartTheme());
+
+const appVersionEl = document.getElementById('app-version');
+if (appVersionEl) {
+  const release = new Date(`${APP_RELEASE_DATE}T12:00:00`);
+  const dateLabel = Number.isNaN(release.getTime())
+    ? APP_RELEASE_DATE
+    : release.toLocaleDateString('fr-FR', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+  appVersionEl.textContent = `Version ${APP_VERSION} · ${dateLabel}`;
+}
 
 initMonth();
 document.querySelector('[data-range="30"]').classList.add('active');
