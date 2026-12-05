@@ -9,10 +9,13 @@ import {
   dayKey,
   deleteSmoke,
   getAllSmokes,
+  getEventById,
   getLastOfType,
   getSmokesBetween,
 } from './db.js';
+import { bindAuthUi } from './auth.js';
 import { bindThemeToggle } from './theme.js';
+import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 
 const Chart = window.Chart;
@@ -152,7 +155,8 @@ async function refreshViews() {
 async function logNow(type, btn) {
   btn.disabled = true;
   try {
-    await addEvent(type);
+    const created = await addEvent(type);
+    pushEventBackground(created);
     toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
     await refreshViews();
   } catch (err) {
@@ -170,6 +174,7 @@ async function undoLast(type) {
   const last = await getLastOfType(type);
   if (!last) return;
   await deleteSmoke(last.id);
+  deleteRemoteEventBackground(last);
   toast(type === TYPE_VERRE ? 'Dernier verre annulé' : 'Dernière cigarette annulée');
   await refreshViews();
 }
@@ -410,7 +415,10 @@ async function showDay(date) {
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       try {
-        await deleteSmoke(Number(btn.dataset.id));
+        const id = Number(btn.dataset.id);
+        const snapshot = await getEventById(id);
+        await deleteSmoke(id);
+        if (snapshot) deleteRemoteEventBackground(snapshot);
         toast('Retiré');
         await refreshViews();
       } catch (err) {
@@ -456,7 +464,8 @@ async function showDay(date) {
     addSmokeBtn.disabled = true;
     addVerreBtn.disabled = true;
     try {
-      await addEvent(type, stamp.getTime());
+      const created = await addEvent(type, stamp.getTime());
+      pushEventBackground(created);
       toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
       await refreshViews();
     } catch (err) {
@@ -1174,6 +1183,10 @@ if ('serviceWorker' in navigator) {
 
 bindThemeToggle(/** @type {HTMLButtonElement | null} */ (document.getElementById('theme-toggle')));
 document.addEventListener('conso:theme', () => applyChartTheme());
+document.addEventListener('conso:synced', () => {
+  refreshViews().catch(() => {});
+});
+bindAuthUi({ toast });
 
 const appVersionEl = document.getElementById('app-version');
 if (appVersionEl) {
