@@ -502,9 +502,112 @@ a {
 }
 
 .cal-count {
+  display: flex;
+  justify-content: center;
   font-size: 0.62rem;
-  opacity: 0.85;
   letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.track-ico {
+  width: 0.68rem;
+  height: 0.68rem;
+  flex-shrink: 0;
+  display: block;
+}
+
+.track-ico-md {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.track-ico-lg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.track-ico-smoke {
+  color: var(--accent);
+}
+
+.track-ico-verre {
+  color: var(--accent-verre);
+}
+
+.track-pair,
+.track-stat,
+.track-title,
+.time-event,
+.btn-with-ico,
+.leg {
+  display: inline-flex;
+  align-items: center;
+}
+
+.track-pair {
+  gap: 0.35rem;
+  justify-content: center;
+}
+
+.track-stat {
+  gap: 0.14rem;
+}
+
+.track-stat-smoke {
+  color: var(--accent);
+}
+
+.track-stat-verre {
+  color: var(--accent-verre);
+}
+
+.track-pair-sep {
+  opacity: 0.55;
+}
+
+.track-title {
+  gap: 0.25rem;
+}
+
+.counts-line {
+  margin: 0;
+}
+
+.time-event {
+  gap: 0.28rem;
+}
+
+.time-event-sep {
+  opacity: 0.7;
+}
+
+.btn-with-ico {
+  gap: 0.35rem;
+}
+
+.btn-accent .track-ico,
+.btn-verre .track-ico {
+  color: inherit;
+}
+
+.hero-track-label.track-label {
+  min-height: 1.15rem;
+}
+
+.leg .track-ico {
+  margin-left: 0.2rem;
 }
 
 .day-detail {
@@ -607,6 +710,26 @@ a {
   flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 0.8rem;
+}
+
+.day-range-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.day-range-nav[hidden] {
+  display: none;
+}
+
+.day-range-label {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  text-transform: capitalize;
+  font-size: 0.95rem;
 }
 
 .chip {

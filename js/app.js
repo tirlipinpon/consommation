@@ -30,6 +30,10 @@ const dayDetailEl = document.getElementById('day-detail');
 const chartCanvas = document.getElementById('chart');
 const chartDetailEl = document.getElementById('chart-detail');
 const analysisEl = document.getElementById('analysis');
+const dayRangeNavEl = document.getElementById('day-range-nav');
+const chartDayLabelEl = document.getElementById('chart-day-label');
+const chartDayPrevBtn = document.getElementById('chart-day-prev');
+const chartDayNextBtn = document.getElementById('chart-day-next');
 const rangeBtns = document.querySelectorAll('[data-range]');
 const exportJsonBtn = document.getElementById('export-json');
 const exportCsvBtn = document.getElementById('export-csv');
@@ -38,7 +42,10 @@ const toastEl = document.getElementById('toast');
 
 let viewYear;
 let viewMonth;
+/** @type {number|'month'} */
 let chartRange = 30;
+/** Selected calendar day when chartRange === 1 */
+let chartDay = startOfLocalDay(new Date());
 /** @type {string|null} YYYY-MM-DD of the day selected in the calendar */
 let selectedDayKey = null;
 /** Average cigarettes/day for the selected analysis period (calendar colors) */
@@ -47,11 +54,13 @@ let periodAverage = null;
 let chart = null;
 /**
  * @type {{
+ *   mode: 'day' | 'hour',
  *   dates: Date[],
- *   hoursByDay: {cigarette: string[], verre: string[]}[]
+ *   hoursByDay: {cigarette: string[], verre: string[]}[],
+ *   hoursByHour: {cigarette: string[], verre: string[]}[]
  * }}
  */
-let chartMeta = { dates: [], hoursByDay: [] };
+let chartMeta = { mode: 'day', dates: [], hoursByDay: [], hoursByHour: [] };
 /** @type {BeforeInstallPromptEvent|null} */
 let deferredInstall = null;
 /** @type {ReturnType<typeof setTimeout>|null} */
@@ -77,6 +86,32 @@ const MONTHS = [
 
 const ACCENT_SMOKE = '#c45c26';
 const ACCENT_VERRE = '#3d6b8a';
+
+/** Track marks (drawn SVG, not emoji). */
+const ICO_SMOKE_PATHS = `<path d="M1.5 6.2h6.2a.6.6 0 0 1 .6.6v.2a.6.6 0 0 1-.6.6H1.5a.6.6 0 0 1-.6-.6v-.2a.6.6 0 0 1 .6-.6z" fill="currentColor"/><path d="M8.4 6.2h2.2c.4 0 .7.3.6.7l-.3 1.1c-.1.3-.4.5-.7.5H8.4V6.2z" fill="currentColor" opacity=".55"/><path d="M10.6 4.2c.35-.5.7-1 .7-1.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".7"/>`;
+const ICO_VERRE_PATHS = `<path d="M3.2 1.8h5.6L7.6 6.2a1.8 1.8 0 0 1-3.2 0L3.2 1.8z" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/><path d="M6 6.4v3.2M4.4 10.2h3.2" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>`;
+
+/**
+ * @param {'cigarette'|'verre'} type
+ * @param {string} [sizeClass]
+ */
+function trackIcon(type, sizeClass = '') {
+  const isVerre = type === TYPE_VERRE;
+  const cls = `track-ico${sizeClass ? ` ${sizeClass}` : ''}${
+    isVerre ? ' track-ico-verre' : ' track-ico-smoke'
+  }`;
+  const paths = isVerre ? ICO_VERRE_PATHS : ICO_SMOKE_PATHS;
+  return `<svg class="${cls}" viewBox="0 0 12 12" aria-hidden="true" focusable="false">${paths}</svg>`;
+}
+
+/**
+ * @param {number} nSmoke
+ * @param {number} nVerre
+ * @param {string} [sizeClass]
+ */
+function countsWithIcons(nSmoke, nVerre, sizeClass = '') {
+  return `<span class="track-pair"><span class="track-stat track-stat-smoke"><strong>${nSmoke}</strong>${trackIcon(TYPE_CIGARETTE, sizeClass)}</span><span class="track-pair-sep" aria-hidden="true">·</span><span class="track-stat track-stat-verre"><strong>${nVerre}</strong>${trackIcon(TYPE_VERRE, sizeClass)}</span></span>`;
+}
 
 function toast(msg) {
   toastEl.textContent = msg;
@@ -215,7 +250,7 @@ async function renderCalendar() {
       if (vs) btn.classList.add('has-data', `vs-${vs}`);
     }
 
-    btn.innerHTML = `<span class="cal-num">${d}</span><span class="cal-count">${nSmoke} · ${nVerre}</span>`;
+    btn.innerHTML = `<span class="cal-num">${d}</span><span class="cal-count">${countsWithIcons(nSmoke, nVerre)}</span>`;
     btn.setAttribute(
       'aria-label',
       `${d} ${MONTHS[viewMonth]} : ${nSmoke} cigarette${nSmoke > 1 ? 's' : ''}, ${nVerre} verre${nVerre > 1 ? 's' : ''}`,
@@ -303,6 +338,11 @@ function typeLabel(type, n) {
   return `cigarette${n > 1 ? 's' : ''}`;
 }
 
+/** Visible mark: icon only (screen readers use surrounding aria / typeLabel). */
+function typeMark(type) {
+  return trackIcon(type, 'track-ico-md');
+}
+
 /** Options 00–max for 24h selects (empty choice first). */
 function timeSelectOptions(max, selected) {
   let html = '<option value="">--</option>';
@@ -331,14 +371,15 @@ async function showDay(date) {
   const nVerre = rows.filter((r) => r.type === TYPE_VERRE).length;
   const countLine =
     nSmoke || nVerre
-      ? `<p><strong>${nSmoke}</strong> ${typeLabel(TYPE_CIGARETTE, nSmoke)} · <strong>${nVerre}</strong> ${typeLabel(TYPE_VERRE, nVerre)}</p>`
+      ? `<p class="counts-line">${countsWithIcons(nSmoke, nVerre, 'track-ico-md')}</p>`
       : `<p class="muted">Rien enregistré ce jour-là.</p>`;
   const times = rows
     .map((r) => {
       const t = formatHour(r.ts);
-      const kind = r.type === TYPE_VERRE ? 'verre' : 'clope';
       const pillClass = r.type === TYPE_VERRE ? 'time-pill-verre' : 'time-pill-smoke';
-      return `<li class="${pillClass}"><span>${t} · ${kind}</span><button class="time-remove" type="button" data-id="${r.id}">Retirer</button></li>`;
+      const mark = typeMark(r.type);
+      const kindWord = typeLabel(r.type, 1);
+      return `<li class="${pillClass}"><span class="time-event">${t}<span class="time-event-sep" aria-hidden="true">·</span>${mark}<span class="visually-hidden">${kindWord}</span></span><button class="time-remove" type="button" data-id="${r.id}" aria-label="Retirer ${kindWord} ${t}">Retirer</button></li>`;
     })
     .join('');
   const list = rows.length ? `<ul class="time-list">${times}</ul>` : '';
@@ -358,8 +399,8 @@ async function showDay(date) {
           <span class="day-time-sep" aria-hidden="true">:</span>
           <select id="day-minute" aria-label="Minutes">${timeSelectOptions(59, rememberedMinute)}</select>
         </div>
-        <button class="btn btn-accent" id="day-add-smoke" type="submit" data-type="${TYPE_CIGARETTE}" disabled>+ clope</button>
-        <button class="btn btn-verre" id="day-add-verre" type="button" data-type="${TYPE_VERRE}" disabled>+ verre</button>
+        <button class="btn btn-accent btn-with-ico" id="day-add-smoke" type="submit" data-type="${TYPE_CIGARETTE}" aria-label="+ clope" disabled>+ ${trackIcon(TYPE_CIGARETTE, 'track-ico-md')}</button>
+        <button class="btn btn-verre btn-with-ico" id="day-add-verre" type="button" data-type="${TYPE_VERRE}" aria-label="+ verre" disabled>+ ${trackIcon(TYPE_VERRE, 'track-ico-md')}</button>
         <p class="day-add-hint" id="day-add-hint" hidden>Cette heure n’est pas encore passée.</p>
       </form>`;
   dayDetailEl.innerHTML = `<h3>${label}</h3>${countLine}${list}${form}`;
@@ -438,11 +479,29 @@ async function showDay(date) {
   });
 }
 
+/** @param {Date} d */
+function startOfLocalDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** @param {Date} d @param {number} n */
+function addLocalDays(d, n) {
+  const next = startOfLocalDay(d);
+  next.setDate(next.getDate() + n);
+  return next;
+}
+
 function rangeWindow(days) {
   const end = new Date();
   const start = new Date();
   if (days === 'month') {
     start.setDate(1);
+  } else if (Number(days) === 1) {
+    const day = startOfLocalDay(chartDay);
+    return {
+      start: day,
+      end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999),
+    };
   } else {
     start.setDate(start.getDate() - (Number(days) - 1));
   }
@@ -453,6 +512,13 @@ function rangeWindow(days) {
 
 function rangeLabel(days) {
   if (days === 'month') return 'ce mois';
+  if (Number(days) === 1) {
+    return chartDay.toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+  }
   return `${days} derniers jours`;
 }
 
@@ -546,8 +612,50 @@ function analysisBlock(stats, title) {
 function renderAnalysis(smokeStats, verreStats, range) {
   analysisEl.innerHTML = `
     <p class="analysis-period">Période · ${rangeLabel(range)}</p>
-    ${analysisBlock(smokeStats, 'Cigarettes')}
-    ${analysisBlock(verreStats, 'Verres')}
+    ${analysisBlock(smokeStats, `<span class="track-title">${trackIcon(TYPE_CIGARETTE, 'track-ico-md')}<span class="visually-hidden">Cigarettes</span></span>`)}
+    ${analysisBlock(verreStats, `<span class="track-title">${trackIcon(TYPE_VERRE, 'track-ico-md')}<span class="visually-hidden">Verres</span></span>`)}
+  `;
+}
+
+/**
+ * @param {{ cigarette: string[], verre: string[] }} hours
+ * @param {Date} day
+ */
+function renderDayAnalysis(hours, day) {
+  const nSmoke = hours.cigarette.length;
+  const nVerre = hours.verre.length;
+  const allTimes = [...hours.cigarette, ...hours.verre].sort();
+  const firstHour = allTimes[0] ?? '—';
+  const lastHour = allTimes.length ? allTimes[allTimes.length - 1] : '—';
+
+  analysisEl.innerHTML = `
+    <p class="analysis-period">Période · ${day.toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })}</p>
+    <div class="analysis-block">
+      <p class="analysis-block-title">Journée</p>
+      <div class="analysis-grid">
+        <div>
+          <p class="analysis-label"><span class="track-title">${trackIcon(TYPE_CIGARETTE)}<span class="visually-hidden">Cigarettes</span></span></p>
+          <p class="analysis-value">${nSmoke}</p>
+        </div>
+        <div>
+          <p class="analysis-label"><span class="track-title">${trackIcon(TYPE_VERRE)}<span class="visually-hidden">Verres</span></span></p>
+          <p class="analysis-value">${nVerre}</p>
+        </div>
+        <div>
+          <p class="analysis-label">1ʳᵉ</p>
+          <p class="analysis-value">${firstHour}</p>
+        </div>
+        <div>
+          <p class="analysis-label">Dernière</p>
+          <p class="analysis-value">${lastHour}</p>
+        </div>
+      </div>
+      <p class="analysis-note">Courbe par heure · navigue jour à jour.</p>
+    </div>
   `;
 }
 
@@ -560,9 +668,47 @@ function formatHour(ts) {
 }
 
 /**
+ * @param {{ cigarette: string[], verre: string[] }} hours
+ * @param {string} label
+ */
+function renderHoursDetail(hours, label) {
+  const nSmoke = hours.cigarette.length;
+  const nVerre = hours.verre.length;
+  if (!nSmoke && !nVerre) {
+    chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Rien enregistré ${
+      chartMeta.mode === 'hour' ? 'à cette heure.' : 'ce jour-là.'
+    }</p>`;
+    return;
+  }
+
+  const times = [
+    ...hours.cigarette.map((t) => ({ t, type: TYPE_CIGARETTE, pill: 'time-pill-smoke' })),
+    ...hours.verre.map((t) => ({ t, type: TYPE_VERRE, pill: 'time-pill-verre' })),
+  ]
+    .sort((a, b) => a.t.localeCompare(b.t))
+    .map(
+      (item) =>
+        `<li class="${item.pill}"><span class="time-event">${item.t}<span class="time-event-sep" aria-hidden="true">·</span>${typeMark(item.type)}<span class="visually-hidden">${typeLabel(item.type, 1)}</span></span></li>`,
+    )
+    .join('');
+  chartDetailEl.innerHTML = `
+    <h3>${label}</h3>
+    <p class="counts-line">${countsWithIcons(nSmoke, nVerre, 'track-ico-md')}</p>
+    <ul class="time-list">${times}</ul>
+  `;
+}
+
+/**
  * @param {number} index
  */
 function showChartDay(index) {
+  if (chartMeta.mode === 'hour') {
+    const hours = chartMeta.hoursByHour[index] || { cigarette: [], verre: [] };
+    const label = `${String(index).padStart(2, '0')} h`;
+    renderHoursDetail(hours, label);
+    return;
+  }
+
   const date = chartMeta.dates[index];
   const hours = chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
   if (!date) return;
@@ -572,24 +718,93 @@ function showChartDay(index) {
     day: 'numeric',
     month: 'long',
   });
+  renderHoursDetail(hours, label);
+}
 
-  const nSmoke = hours.cigarette.length;
-  const nVerre = hours.verre.length;
-  if (!nSmoke && !nVerre) {
-    chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Rien enregistré ce jour-là.</p>`;
-    return;
+function syncDayRangeNav() {
+  const on = chartRange === 1;
+  dayRangeNavEl.hidden = !on;
+  if (!on) return;
+  chartDayLabelEl.textContent = chartDay.toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const today = startOfLocalDay(new Date());
+  chartDayNextBtn.disabled = dayKey(chartDay) >= dayKey(today);
+}
+
+/** Calendar colors stay on a multi-day average even in 1j mode. */
+async function averageForCalendar() {
+  if (chartRange !== 1) return null;
+  const { start, end } = rangeWindow(30);
+  const smokeCounts = await dailyCounts(start, end, TYPE_CIGARETTE);
+  const values = [];
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    values.push(smokeCounts.get(dayKey(cursor)) || 0);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return analyzePeriod(values).average;
+}
+
+async function renderHourlyChart() {
+  syncDayRangeNav();
+  const { start, end } = rangeWindow(1);
+  const rows = await getSmokesBetween(start.getTime(), end.getTime() + 1);
+
+  /** @type {{cigarette: string[], verre: string[]}[]} */
+  const hoursByHour = Array.from({ length: 24 }, () => ({
+    cigarette: [],
+    verre: [],
+  }));
+  /** @type {{cigarette: string[], verre: string[]}} */
+  const dayHours = { cigarette: [], verre: [] };
+
+  for (const row of rows) {
+    const h = new Date(row.ts).getHours();
+    const time = formatHour(row.ts);
+    if (row.type === TYPE_VERRE) {
+      hoursByHour[h].verre.push(time);
+      dayHours.verre.push(time);
+    } else {
+      hoursByHour[h].cigarette.push(time);
+      dayHours.cigarette.push(time);
+    }
   }
 
-  const smokeTimes = hours.cigarette.map((t) => `<li class="time-pill-smoke">${t} · clope</li>`).join('');
-  const verreTimes = hours.verre.map((t) => `<li class="time-pill-verre">${t} · verre</li>`).join('');
-  chartDetailEl.innerHTML = `
-    <h3>${label}</h3>
-    <p><strong>${nSmoke}</strong> ${typeLabel(TYPE_CIGARETTE, nSmoke)} · <strong>${nVerre}</strong> ${typeLabel(TYPE_VERRE, nVerre)}</p>
-    <ul class="time-list">${smokeTimes}${verreTimes}</ul>
-  `;
+  const labels = hoursByHour.map((_, i) => `${String(i).padStart(2, '0')}h`);
+  const smokeValues = hoursByHour.map((h) => h.cigarette.length);
+  const verreValues = hoursByHour.map((h) => h.verre.length);
+
+  chartMeta = {
+    mode: 'hour',
+    dates: [new Date(chartDay)],
+    hoursByDay: [dayHours],
+    hoursByHour,
+  };
+
+  periodAverage = (await averageForCalendar()) ?? 0;
+  renderDayAnalysis(dayHours, chartDay);
+  drawChart(labels, smokeValues, verreValues);
+  renderHoursDetail(
+    dayHours,
+    chartDay.toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+  );
+  await renderCalendar();
 }
 
 async function renderChart() {
+  if (chartRange === 1) {
+    await renderHourlyChart();
+    return;
+  }
+
+  syncDayRangeNav();
   const { start, end } = rangeWindow(chartRange);
   const [smokeCounts, verreCounts, rows] = await Promise.all([
     dailyCounts(start, end, TYPE_CIGARETTE),
@@ -625,13 +840,15 @@ async function renderChart() {
     hoursByDay.push(hoursMap.get(key) || { cigarette: [], verre: [] });
     cursor.setDate(cursor.getDate() + 1);
   }
-  chartMeta = { dates, hoursByDay };
+  chartMeta = { mode: 'day', dates, hoursByDay, hoursByHour: [] };
 
   const smokeStats = analyzePeriod(smokeValues);
   const verreStats = analyzePeriod(verreValues);
   periodAverage = smokeStats.average;
   renderAnalysis(smokeStats, verreStats, chartRange);
   drawChart(labels, smokeValues, verreValues);
+  chartDetailEl.innerHTML =
+    '<p class="muted">Touche un point de la courbe pour voir les heures.</p>';
   await renderCalendar();
 }
 
@@ -731,7 +948,10 @@ function drawChart(labels, smokeValues, verreValues) {
             afterBody(items) {
               const index = items[0]?.dataIndex;
               if (index == null) return [];
-              const hours = chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
+              const hours =
+                chartMeta.mode === 'hour'
+                  ? chartMeta.hoursByHour[index] || { cigarette: [], verre: [] }
+                  : chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
               const lines = [];
               if (hours.cigarette.length) {
                 lines.push('Clopes :', ...hours.cigarette.slice(0, 6));
@@ -879,8 +1099,19 @@ rangeBtns.forEach((btn) => {
     rangeBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     chartRange = btn.dataset.range === 'month' ? 'month' : Number(btn.dataset.range);
+    if (chartRange === 1) chartDay = startOfLocalDay(new Date());
     await renderChart();
   });
+});
+chartDayPrevBtn.addEventListener('click', async () => {
+  chartDay = addLocalDays(chartDay, -1);
+  await renderChart();
+});
+chartDayNextBtn.addEventListener('click', async () => {
+  const today = startOfLocalDay(new Date());
+  if (dayKey(chartDay) >= dayKey(today)) return;
+  chartDay = addLocalDays(chartDay, 1);
+  await renderChart();
 });
 exportJsonBtn.addEventListener('click', exportJson);
 exportCsvBtn.addEventListener('click', exportCsv);

@@ -7,7 +7,7 @@ PWA Android-first pour noter chaque cigarette et chaque verre en un geste, puis 
 - Raccourci / page `log.html` → **+1 cigarette** (date/heure)
 - Hero dual : +1 clope / +1 verre, undo séparé par piste
 - Calendrier mensuel (clopes · verres / jour) + détail chronologique mélangé
-- Courbes 7 / 30 / 90 jours / mois en cours (cigarettes + verres)
+- Courbes 1 jour (par heure) / 7 / 30 / 90 jours / mois en cours (cigarettes + verres)
 - Stockage **local** IndexedDB (`type`: `cigarette` | `verre`)
 - Export JSON / CSV avec champ `type`
 
