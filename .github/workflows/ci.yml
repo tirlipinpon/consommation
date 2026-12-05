@@ -22,7 +22,17 @@ jobs:
             log.html \
             sw.js \
             manifest.webmanifest \
-            js/app.js
+            css/styles.css \
+            js/app.js \
+            js/db.js \
+            js/theme.js \
+            js/log.js \
+            js/version.js \
+            vendor/chart.umd.min.js \
+            vendor/qrcode.min.js \
+            icons/icon-192.png \
+            icons/icon-512.png \
+            icons/plus-192.png
           do
             if [ ! -f "$path" ]; then
               echo "Missing: $path"
