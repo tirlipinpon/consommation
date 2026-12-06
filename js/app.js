@@ -18,6 +18,21 @@ import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 import { paintDayTimeline, renderDayTimeline } from './timeline.js?v=25';
+import {
+  baselineSentence,
+  dayWord,
+  densestWindow,
+  eventsIn,
+  formatDaySpan,
+  goalSpan,
+  hourLabel,
+  isGoalOpen,
+  momentSentence,
+  progressLine,
+  proposeGoals,
+  rollingWindows,
+  trendSentence,
+} from './bilan.js?v=1';
 
 const Chart = window.Chart;
 
@@ -32,13 +47,9 @@ const calGridEl = document.getElementById('cal-grid');
 const calPrevBtn = document.getElementById('cal-prev');
 const calNextBtn = document.getElementById('cal-next');
 const dayDetailEl = document.getElementById('day-detail');
-const chartCanvas = document.getElementById('chart');
-const chartDetailEl = document.getElementById('chart-detail');
-const analysisEl = document.getElementById('analysis');
-const dayRangeNavEl = document.getElementById('day-range-nav');
-const chartDayLabelEl = document.getElementById('chart-day-label');
-const chartDayPrevBtn = document.getElementById('chart-day-prev');
-const chartDayNextBtn = document.getElementById('chart-day-next');
+const homeCanvas = document.getElementById('chart');
+const historyCanvas = document.getElementById('history-chart');
+const analysisEl = document.getElementById('history-analysis');
 const rangeBtns = document.querySelectorAll('[data-range]');
 const exportJsonBtn = document.getElementById('export-json');
 const exportCsvBtn = document.getElementById('export-csv');
@@ -49,18 +60,20 @@ let viewYear;
 let viewMonth;
 /** @type {number|'month'} */
 let chartRange = 30;
-/** Selected calendar day when chartRange === 1 */
-let chartDay = startOfLocalDay(new Date());
 /** @type {string|null} YYYY-MM-DD of the day selected in the calendar */
 let selectedDayKey = null;
-/** Average cigarettes/day for the selected analysis period (calendar colors) */
+/** Average cigarettes/day for the history chart period (calendar colors) */
 let periodAverage = null;
+/** @type {'cigarette'|'verre'} */
+let homeTrack = TYPE_CIGARETTE;
+/** @type {Chart|null} */
+let homeChart = null;
+/** @type {Date[]} */
+let homeDates = [];
 /** @type {Chart|null} */
 let chart = null;
 /** @type {Chart|null} */
 let dayTimeline = null;
-/** @type {Chart|null} */
-let detailTimeline = null;
 /**
  * @type {{
  *   mode: 'day' | 'hour',
@@ -77,6 +90,13 @@ let dayAddTimer = null;
 let dayAddGeneration = 0;
 /** Remembers HH:MM in the day-add form across re-renders for the selected day */
 let dayAddTimeMemory = { key: /** @type {string|null} */ (null), value: '' };
+
+/** @type {{ cigarette: object|null, verre: object|null }} */
+let goals = loadGoals();
+/** @type {{ cigarette: boolean, verre: boolean }} */
+let goalFormOpen = { cigarette: false, verre: false };
+/** @type {{ id?: number, ts: number, type: string }[]} */
+let cachedEvents = [];
 
 const MONTHS = [
   'janvier',
@@ -156,8 +176,11 @@ async function refreshToday() {
 
 async function refreshViews() {
   await refreshToday();
-  await renderCalendar();
+  cachedEvents = await getAllSmokes();
+  renderBilan(cachedEvents);
+  renderHomeChart(cachedEvents);
   await renderChart();
+  await renderCalendar();
   if (dayDetailEl.dataset.day) {
     await showDay(new Date(dayDetailEl.dataset.day));
   }
@@ -521,12 +544,6 @@ function rangeWindow(days) {
   const start = new Date();
   if (days === 'month') {
     start.setDate(1);
-  } else if (Number(days) === 1) {
-    const day = startOfLocalDay(chartDay);
-    return {
-      start: day,
-      end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999),
-    };
   } else {
     start.setDate(start.getDate() - (Number(days) - 1));
   }
@@ -640,49 +657,6 @@ function renderAnalysis(smokeStats, verreStats, range) {
   `;
 }
 
-/**
- * @param {{ cigarette: string[], verre: string[] }} hours
- */
-function renderDayAnalysis(hours) {
-  const nSmoke = hours.cigarette.length;
-  const nVerre = hours.verre.length;
-  const allTimes = [...hours.cigarette, ...hours.verre].sort();
-  const firstHour = allTimes[0] ?? '—';
-  const lastHour = allTimes.length ? allTimes[allTimes.length - 1] : '—';
-
-  const timeCells = allTimes.length
-    ? `
-        <div>
-          <p class="analysis-label">Dès</p>
-          <p class="analysis-value">${firstHour}</p>
-        </div>
-        <div>
-          <p class="analysis-label">Jusqu’à</p>
-          <p class="analysis-value">${lastHour}</p>
-        </div>`
-    : '';
-  const note = allTimes.length
-    ? 'Les heures mêlent cigarettes et verres.'
-    : 'Rien enregistré ce jour-là.';
-
-  analysisEl.innerHTML = `
-    <div class="analysis-block">
-      <div class="analysis-grid">
-        <div>
-          <p class="analysis-label">${trackName(TYPE_CIGARETTE, 'Cigarettes')}</p>
-          <p class="analysis-value">${nSmoke}</p>
-        </div>
-        <div>
-          <p class="analysis-label">${trackName(TYPE_VERRE, 'Verres')}</p>
-          <p class="analysis-value">${nVerre}</p>
-        </div>
-        ${timeCells}
-      </div>
-      <p class="analysis-note">${note}</p>
-    </div>
-  `;
-}
-
 function formatHour(ts) {
   return new Date(ts).toLocaleTimeString('fr-FR', {
     hour: '2-digit',
@@ -691,146 +665,7 @@ function formatHour(ts) {
   });
 }
 
-/**
- * @param {{ cigarette: string[], verre: string[] }} hours
- * @param {string} label
- * @param {'day'|'hour'} [scope]
- */
-function renderHoursDetail(hours, label, scope = 'day') {
-  if (detailTimeline) {
-    detailTimeline.destroy();
-    detailTimeline = null;
-  }
-  const nSmoke = hours.cigarette.length;
-  const nVerre = hours.verre.length;
-  if (!nSmoke && !nVerre) {
-    chartDetailEl.innerHTML = `<h3>${label}</h3><p class="muted">Rien enregistré ${
-      scope === 'hour' ? 'à cette heure.' : 'ce jour-là.'
-    }</p>`;
-    return;
-  }
-
-  chartDetailEl.innerHTML = `
-    <h3>${label}</h3>
-    <p class="counts-line">${countsWithIcons(nSmoke, nVerre, 'track-ico-md')}</p>
-    <div id="detail-timeline-host"></div>
-  `;
-  const host = chartDetailEl.querySelector('#detail-timeline-host');
-  if (!(host instanceof HTMLElement)) return;
-  const events = [
-    ...hours.cigarette.map((t) => ({ at: t, type: TYPE_CIGARETTE, label: t })),
-    ...hours.verre.map((t) => ({ at: t, type: TYPE_VERRE, label: t })),
-  ];
-  detailTimeline = renderDayTimeline(host, events);
-}
-
-/**
- * @param {number} index
- */
-function showChartDay(index) {
-  if (chartMeta.mode === 'hour') {
-    const hours = chartMeta.hoursByHour[index] || { cigarette: [], verre: [] };
-    const label = `${String(index).padStart(2, '0')} h`;
-    renderHoursDetail(hours, label, 'hour');
-    return;
-  }
-
-  const date = chartMeta.dates[index];
-  const hours = chartMeta.hoursByDay[index] || { cigarette: [], verre: [] };
-  if (!date) return;
-
-  const label = date.toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  renderHoursDetail(hours, label);
-}
-
-function syncDayRangeNav() {
-  const on = chartRange === 1;
-  dayRangeNavEl.hidden = !on;
-  if (!on) return;
-  chartDayLabelEl.textContent = chartDay.toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const today = startOfLocalDay(new Date());
-  chartDayNextBtn.disabled = dayKey(chartDay) >= dayKey(today);
-}
-
-/** Calendar colors stay on a multi-day average even in 1j mode. */
-async function averageForCalendar() {
-  if (chartRange !== 1) return null;
-  const { start, end } = rangeWindow(30);
-  const smokeCounts = await dailyCounts(start, end, TYPE_CIGARETTE);
-  const values = [];
-  const cursor = new Date(start);
-  while (cursor <= end) {
-    values.push(smokeCounts.get(dayKey(cursor)) || 0);
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return analyzePeriod(values).average;
-}
-
-async function renderHourlyChart() {
-  syncDayRangeNav();
-  const { start, end } = rangeWindow(1);
-  const rows = await getSmokesBetween(start.getTime(), end.getTime() + 1);
-
-  /** @type {{cigarette: string[], verre: string[]}[]} */
-  const hoursByHour = Array.from({ length: 24 }, () => ({
-    cigarette: [],
-    verre: [],
-  }));
-  /** @type {{cigarette: string[], verre: string[]}} */
-  const dayHours = { cigarette: [], verre: [] };
-
-  for (const row of rows) {
-    const h = new Date(row.ts).getHours();
-    const time = formatHour(row.ts);
-    if (row.type === TYPE_VERRE) {
-      hoursByHour[h].verre.push(time);
-      dayHours.verre.push(time);
-    } else {
-      hoursByHour[h].cigarette.push(time);
-      dayHours.cigarette.push(time);
-    }
-  }
-
-  const labels = hoursByHour.map((_, i) => `${String(i).padStart(2, '0')}h`);
-  const smokeValues = hoursByHour.map((h) => h.cigarette.length);
-  const verreValues = hoursByHour.map((h) => h.verre.length);
-
-  chartMeta = {
-    mode: 'hour',
-    dates: [new Date(chartDay)],
-    hoursByDay: [dayHours],
-    hoursByHour,
-  };
-
-  periodAverage = (await averageForCalendar()) ?? 0;
-  renderDayAnalysis(dayHours);
-  drawChart(labels, smokeValues, verreValues);
-  renderHoursDetail(
-    dayHours,
-    chartDay.toLocaleDateString('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    }),
-  );
-  await renderCalendar();
-}
-
 async function renderChart() {
-  if (chartRange === 1) {
-    await renderHourlyChart();
-    return;
-  }
-
-  syncDayRangeNav();
   const { start, end } = rangeWindow(chartRange);
   const [smokeCounts, verreCounts, rows] = await Promise.all([
     dailyCounts(start, end, TYPE_CIGARETTE),
@@ -873,13 +708,6 @@ async function renderChart() {
   periodAverage = smokeStats.average;
   renderAnalysis(smokeStats, verreStats, chartRange);
   drawChart(labels, smokeValues, verreValues);
-  if (detailTimeline) {
-    detailTimeline.destroy();
-    detailTimeline = null;
-  }
-  chartDetailEl.innerHTML =
-    '<p class="muted">Touche un point de la courbe pour voir les heures.</p>';
-  await renderCalendar();
 }
 
 function cssVar(name, fallback) {
@@ -912,8 +740,19 @@ function applyChartTheme() {
     }
     chart.update('none');
   }
+  if (homeChart) {
+    const color =
+      homeTrack === TYPE_VERRE
+        ? cssVar('--accent-verre', ACCENT_VERRE)
+        : cssVar('--accent', ACCENT_SMOKE);
+    homeChart.data.datasets[0].backgroundColor = color;
+    homeChart.options.plugins.tooltip.backgroundColor = t.tooltip;
+    homeChart.options.scales.x.ticks.color = cssVar('--ink', t.ink);
+    homeChart.options.scales.y.ticks.color = cssVar('--ink', t.ink);
+    homeChart.options.scales.y.grid.color = t.grid;
+    homeChart.update('none');
+  }
   paintDayTimeline(dayTimeline);
-  paintDayTimeline(detailTimeline);
 }
 
 /**
@@ -937,7 +776,7 @@ function drawChart(labels, smokeValues, verreValues) {
     return;
   }
 
-  chart = new Chart(chartCanvas, {
+  chart = new Chart(historyCanvas, {
     type: 'line',
     data: {
       labels,
@@ -952,7 +791,11 @@ function drawChart(labels, smokeValues, verreValues) {
       },
       onClick(_event, elements) {
         if (!elements.length) return;
-        showChartDay(elements[0].index);
+        const date = chartMeta.dates[elements[0].index];
+        if (!date) return;
+        showDay(date).then(() => {
+          dayDetailEl.scrollIntoView({ block: 'nearest' });
+        });
       },
       plugins: {
         legend: {
@@ -1067,6 +910,530 @@ function verreDataset(data) {
   };
 }
 
+const GOAL_KINDS = new Set(['cap', 'delay-first', 'moment-cap', 'custom', 'observe']);
+
+function loadGoals() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('conso-goals') || '{}');
+    return {
+      cigarette: sanitizeGoal(raw.cigarette, TYPE_CIGARETTE),
+      verre: sanitizeGoal(raw.verre, TYPE_VERRE),
+    };
+  } catch {
+    return { cigarette: null, verre: null };
+  }
+}
+
+/**
+ * @param {unknown} goal
+ * @param {'cigarette'|'verre'} track
+ */
+function sanitizeGoal(goal, track) {
+  if (!goal || typeof goal !== 'object') return null;
+  const row = /** @type {Record<string, unknown>} */ (goal);
+  if (!GOAL_KINDS.has(String(row.kind))) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.startDay || ''))) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.endDay || ''))) return null;
+  return { ...row, track };
+}
+
+function saveGoals() {
+  localStorage.setItem('conso-goals', JSON.stringify(goals));
+}
+
+/** @param {'cigarette'|'verre'} track */
+function trackNoun(n, track) {
+  if (track === TYPE_VERRE) return n > 1 ? 'verres' : 'verre';
+  return n > 1 ? 'cigarettes' : 'cigarette';
+}
+
+/**
+ * @param {'cigarette'|'verre'} track
+ * @param {{ ts: number, type: string }[]} events
+ */
+function renderBilan(events) {
+  const now = new Date();
+  const { current, previous } = rollingWindows(now);
+  cachedEvents = events;
+
+  for (const track of [TYPE_CIGARETTE, TYPE_VERRE]) {
+    const host = document.getElementById(`bilan-${track}`);
+    const goalHost = document.getElementById(`goal-${track}`);
+    if (!(host instanceof HTMLElement) || !(goalHost instanceof HTMLElement)) continue;
+    host.querySelector(':scope > p.muted')?.remove();
+
+    const currentRows = eventsIn(events, track, current.start, current.end);
+    const previousRows = eventsIn(events, track, previous.start, previous.end);
+    const peak = densestWindow(currentRows);
+
+    let copy = host.querySelector('.bilan-copy');
+    if (!(copy instanceof HTMLElement)) {
+      copy = document.createElement('div');
+      copy.className = 'bilan-copy';
+      copy.setAttribute('aria-live', 'polite');
+      host.prepend(copy);
+    }
+    copy.replaceChildren();
+    const trend = document.createElement('p');
+    trend.className = 'bilan-trend';
+    trend.textContent = trendSentence(currentRows.length, previousRows.length, track);
+    copy.append(trend);
+    if (peak) {
+      const moment = document.createElement('p');
+      moment.className = 'bilan-moment';
+      moment.textContent = momentSentence(peak, track);
+      copy.append(moment);
+    }
+
+    const goal = goals[track];
+    const open = Boolean(goal) && isGoalOpen(goal, now);
+    let status = goalHost.querySelector('.goal-status');
+    let when = goalHost.querySelector('.goal-when');
+    if (goal) {
+      if (!(status instanceof HTMLElement)) {
+        status = document.createElement('p');
+        status.className = 'goal-status';
+        status.tabIndex = -1;
+        goalHost.prepend(status);
+      }
+      status.hidden = false;
+      status.textContent = progressLine(goal, events, now);
+      if (!(when instanceof HTMLElement)) {
+        when = document.createElement('p');
+        when.className = 'goal-when muted';
+        status.after(when);
+      }
+      when.hidden = false;
+      when.textContent = formatDaySpan(goal.startDay, goal.endDay);
+    } else {
+      status?.remove();
+      when?.remove();
+    }
+
+    const showForm = goalFormOpen[track] || !open;
+    const form = goalHost.querySelector('.goal-form');
+    if (!showForm) {
+      form?.remove();
+      if (!goalHost.querySelector('.goal-change')) {
+        const change = document.createElement('button');
+        change.type = 'button';
+        change.className = 'btn goal-change';
+        change.textContent = 'Changer';
+        change.addEventListener('click', () => {
+          goalFormOpen[track] = true;
+          renderBilan(cachedEvents);
+        });
+        goalHost.append(change);
+      }
+    } else {
+      goalHost.querySelector('.goal-change')?.remove();
+      const ready = String(proposeGoals(events, track, now).ready);
+      const dirty = form instanceof HTMLFormElement && form.dataset.dirty === 'true';
+      const focused = form instanceof HTMLElement && form.contains(document.activeElement);
+      if (!(form instanceof HTMLFormElement) || (form.dataset.ready !== ready && !dirty && !focused)) {
+        form?.remove();
+        goalHost.append(buildGoalForm(track, events, now, goalFormOpen[track] && open));
+      }
+    }
+  }
+}
+
+/**
+ * @param {'cigarette'|'verre'} track
+ * @param {{ ts: number, type: string }[]} events
+ * @param {Date} now
+ * @param {boolean} canCancel
+ */
+function buildGoalForm(track, events, now, canCancel) {
+  const offer = proposeGoals(events, track, now);
+  const form = document.createElement('form');
+  form.className = 'goal-form';
+  form.dataset.ready = String(offer.ready);
+
+  const basis = document.createElement('p');
+  basis.className = 'goal-basis';
+  const trackWord = track === TYPE_VERRE ? 'Verres' : 'Cigarettes';
+  basis.textContent = offer.ready
+    ? `${trackWord}. ${baselineSentence(track, offer.baselineTotal)}`
+    : `${trackWord}. Pas encore 7 jours complets. Tu peux fixer un objectif, ou commencer par une semaine d’observation.`;
+  form.append(basis);
+
+  const group = document.createElement('div');
+  group.className = 'goal-options';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute(
+    'aria-label',
+    track === TYPE_VERRE ? 'Objectif verres' : 'Objectif cigarettes',
+  );
+
+  const name = `goal-${track}`;
+  offer.proposals.forEach((proposal, index) => {
+    group.append(proposalOption(name, proposal, track, index === 0));
+  });
+  group.append(customOption(name, false));
+  group.append(observeOption(name, offer.proposals.length === 0));
+  form.append(group);
+
+  const error = document.createElement('p');
+  error.className = 'goal-error';
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  form.append(error);
+
+  const actions = document.createElement('div');
+  actions.className = 'actions-row goal-actions';
+  const submit = document.createElement('button');
+  submit.type = 'submit';
+  submit.className = 'btn';
+  submit.textContent = 'Choisir';
+  actions.append(submit);
+  if (canCancel) {
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn';
+    cancel.textContent = 'Annuler';
+    cancel.addEventListener('click', () => {
+      goalFormOpen[track] = false;
+      renderBilan(cachedEvents);
+    });
+    actions.append(cancel);
+  }
+  form.append(actions);
+
+  form.addEventListener('input', () => {
+    form.dataset.dirty = 'true';
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const chosen = readGoalChoice(form, track, now);
+    if (chosen.error) {
+      error.hidden = false;
+      error.textContent = chosen.error;
+      return;
+    }
+    error.hidden = true;
+    goals[track] = chosen.goal;
+    saveGoals();
+    goalFormOpen[track] = false;
+    renderBilan(cachedEvents);
+    const status = document.querySelector(`#goal-${track} .goal-status`);
+    if (status instanceof HTMLElement) status.focus();
+  });
+
+  return form;
+}
+
+/**
+ * @param {string} field
+ * @param {number} value
+ * @param {number} min
+ * @param {number} max
+ */
+function numberInput(field, value, min, max) {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.className = 'goal-num';
+  input.dataset.field = field;
+  input.value = String(value);
+  input.min = String(min);
+  input.max = String(max);
+  input.inputMode = 'numeric';
+  input.addEventListener('focus', () => {
+    const radio = input.closest('label')?.querySelector('input[type="radio"]');
+    if (radio instanceof HTMLInputElement) radio.checked = true;
+  });
+  return input;
+}
+
+/**
+ * @param {string} name
+ * @param {object} proposal
+ * @param {'cigarette'|'verre'} track
+ * @param {boolean} checked
+ */
+function proposalOption(name, proposal, track, checked) {
+  const label = document.createElement('label');
+  label.className = 'goal-option';
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = name;
+  radio.value = proposal.kind;
+  radio.checked = checked;
+  const text = document.createElement('span');
+  text.className = 'goal-option-text';
+
+  if (proposal.kind === 'cap') {
+    const input = numberInput('max', proposal.max, 0, 999);
+    const noun = document.createElement('span');
+    const sync = () => {
+      const n = Number.parseInt(input.value, 10);
+      noun.textContent = ` ${trackNoun(Number.isFinite(n) ? n : 0, track)} maximum.`;
+    };
+    input.addEventListener('input', sync);
+    sync();
+    text.append('Cette semaine, je vise ', input, noun);
+  } else if (proposal.kind === 'delay-first') {
+    const word = document.createElement('span');
+    const days = numberInput('days', proposal.days, 1, 7);
+    const jour = document.createElement('span');
+    const minutes = numberInput('minutes', proposal.minutes, 5, 180);
+    const minWord = document.createElement('span');
+    const first = track === TYPE_VERRE ? 'mon premier verre' : 'ma première cigarette';
+    const sync = () => {
+      const d = Number.parseInt(days.value, 10);
+      const m = Number.parseInt(minutes.value, 10);
+      if (d >= 1 && d <= 7) {
+        word.textContent = dayWord(d);
+        jour.textContent = d > 1 ? ' jours' : ' jour';
+      }
+      if (m >= 1) minWord.textContent = m > 1 ? ' minutes.' : ' minute.';
+    };
+    days.addEventListener('input', sync);
+    minutes.addEventListener('input', sync);
+    sync();
+    if (proposal.baselineFirstMinute != null) {
+      radio.dataset.baseline = String(proposal.baselineFirstMinute);
+    }
+    text.append(word, ' ', days, jour, ` cette semaine, je décale ${first} de `, minutes, minWord);
+  } else if (proposal.kind === 'moment-cap') {
+    const input = numberInput('max', proposal.max, 0, 999);
+    const noun = document.createElement('span');
+    const sync = () => {
+      const n = Number.parseInt(input.value, 10);
+      noun.textContent = ` ${trackNoun(Number.isFinite(n) ? n : 0, track)} entre ${hourLabel(proposal.fromHour)} et ${hourLabel(proposal.toHour)}.`;
+    };
+    input.addEventListener('input', sync);
+    sync();
+    radio.dataset.from = String(proposal.fromHour);
+    radio.dataset.to = String(proposal.toHour);
+    text.append('Cette semaine, je vise au plus ', input, noun);
+  }
+
+  label.append(radio, text);
+  return label;
+}
+
+/** @param {string} name @param {boolean} checked */
+function customOption(name, checked) {
+  const label = document.createElement('label');
+  label.className = 'goal-option';
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = name;
+  radio.value = 'custom';
+  radio.checked = checked;
+  const text = document.createElement('span');
+  text.className = 'goal-option-text';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'goal-text';
+  input.dataset.field = 'text';
+  input.maxLength = 140;
+  input.placeholder = 'Cette semaine, je…';
+  input.setAttribute('aria-label', 'Objectif rédigé');
+  input.addEventListener('focus', () => {
+    radio.checked = true;
+  });
+  text.append('Je le fixe : ', input);
+  label.append(radio, text);
+  return label;
+}
+
+/** @param {string} name @param {boolean} [checked] */
+function observeOption(name, checked = false) {
+  const label = document.createElement('label');
+  label.className = 'goal-option';
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = name;
+  radio.value = 'observe';
+  radio.checked = checked;
+  const text = document.createElement('span');
+  text.className = 'goal-option-text';
+  text.textContent = 'Semaine d’observation, sans objectif chiffré.';
+  label.append(radio, text);
+  return label;
+}
+
+/**
+ * @param {HTMLFormElement} form
+ * @param {'cigarette'|'verre'} track
+ * @param {Date} now
+ */
+function readGoalChoice(form, track, now) {
+  const radio = form.querySelector('input[type="radio"]:checked');
+  if (!(radio instanceof HTMLInputElement)) return { error: 'Choisis un pas.' };
+  const span = goalSpan(now);
+  const goal = {
+    track,
+    kind: radio.value,
+    startDay: span.startDay,
+    endDay: span.endDay,
+  };
+  const label = radio.closest('label');
+  if (!(label instanceof HTMLElement)) return { error: 'Choisis un pas.' };
+
+  if (radio.value === 'cap' || radio.value === 'moment-cap') {
+    const max = readBoundedInt(label.querySelector('[data-field="max"]'), 0, 999);
+    if (max == null) return { error: 'Indique un nombre de 0 à 999.' };
+    goal.max = max;
+    if (radio.value === 'moment-cap') {
+      goal.fromHour = Number(radio.dataset.from);
+      goal.toHour = Number(radio.dataset.to);
+    }
+    return { goal };
+  }
+
+  if (radio.value === 'delay-first') {
+    const days = readBoundedInt(label.querySelector('[data-field="days"]'), 1, 7);
+    const minutes = readBoundedInt(label.querySelector('[data-field="minutes"]'), 5, 180);
+    if (days == null || minutes == null) {
+      return { error: 'Indique entre 1 et 7 jours, et 5 à 180 minutes.' };
+    }
+    goal.days = days;
+    goal.minutes = minutes;
+    goal.baselineFirstMinute = radio.dataset.baseline === undefined ? null : Number(radio.dataset.baseline);
+    return { goal };
+  }
+
+  if (radio.value === 'custom') {
+    const field = label.querySelector('[data-field="text"]');
+    const text = field instanceof HTMLInputElement ? field.value.trim() : '';
+    if (!text) return { error: 'Écris l’objectif, ou choisis une autre option.' };
+    goal.text = text;
+    return { goal };
+  }
+
+  if (radio.value === 'observe') return { goal };
+  return { error: 'Choisis un pas.' };
+}
+
+/**
+ * @param {Element|null} input
+ * @param {number} min
+ * @param {number} max
+ */
+function readBoundedInt(input, min, max) {
+  if (!(input instanceof HTMLInputElement)) return null;
+  const n = Number.parseInt(input.value, 10);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
+}
+
+/**
+ * @param {{ ts: number, type: string }[]} events
+ */
+function renderHomeChart(events) {
+  if (!(homeCanvas instanceof HTMLCanvasElement)) return;
+  const { current } = rollingWindows(new Date());
+  const rows = eventsIn(events, homeTrack, current.start, current.end);
+  const labels = [];
+  const values = [];
+  homeDates = [];
+  const cursor = new Date(current.start);
+  while (cursor <= current.end) {
+    const key = dayKey(cursor);
+    labels.push(cursor.toLocaleDateString('fr-FR', { weekday: 'short' }));
+    values.push(rows.filter((event) => dayKey(new Date(event.ts)) === key).length);
+    homeDates.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  const noun = homeTrack === TYPE_VERRE ? 'Verres' : 'Cigarettes';
+  homeCanvas.setAttribute('aria-label', `${noun} par jour, 7 derniers jours`);
+  drawHomeChart(labels, values);
+}
+
+/**
+ * @param {string[]} labels
+ * @param {number[]} values
+ */
+function drawHomeChart(labels, values) {
+  const t = chartTheme();
+  const color =
+    homeTrack === TYPE_VERRE
+      ? cssVar('--accent-verre', ACCENT_VERRE)
+      : cssVar('--accent', ACCENT_SMOKE);
+  const label = homeTrack === TYPE_VERRE ? 'Verres' : 'Cigarettes';
+  const font = '"Atkinson Hyperlegible", system-ui, sans-serif';
+
+  if (homeChart) {
+    homeChart.data.labels = labels;
+    homeChart.data.datasets[0].data = values;
+    homeChart.data.datasets[0].label = label;
+    homeChart.data.datasets[0].backgroundColor = color;
+    homeChart.update();
+    return;
+  }
+
+  homeChart = new Chart(homeCanvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label,
+          data: values,
+          backgroundColor: color,
+          borderRadius: 6,
+          maxBarThickness: 28,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: t.tooltip,
+          titleFont: { family: font },
+          bodyFont: { family: font },
+          padding: 10,
+          callbacks: {
+            title(items) {
+              const date = homeDates[items[0]?.dataIndex];
+              if (!date) return '';
+              return date.toLocaleDateString('fr-FR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              });
+            },
+            label(ctx) {
+              const n = ctx.parsed.y ?? 0;
+              const word = homeTrack === TYPE_VERRE ? (n > 1 ? 'verres' : 'verre') : n > 1 ? 'cigarettes' : 'cigarette';
+              return `${n} ${word}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: cssVar('--ink', t.ink),
+            maxRotation: 0,
+            autoSkip: false,
+            font: { family: font, size: 11 },
+          },
+          grid: { display: false },
+          border: { display: false },
+        },
+        y: {
+          beginAtZero: true,
+          suggestedMax: 1,
+          ticks: {
+            color: cssVar('--ink', t.ink),
+            precision: 0,
+            font: { family: font, size: 12 },
+          },
+          grid: { color: t.grid },
+          border: { display: false },
+        },
+      },
+    },
+  });
+}
+
 function download(filename, text, type) {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
@@ -1132,19 +1499,25 @@ rangeBtns.forEach((btn) => {
     rangeBtns.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     chartRange = btn.dataset.range === 'month' ? 'month' : Number(btn.dataset.range);
-    if (chartRange === 1) chartDay = startOfLocalDay(new Date());
     await renderChart();
+    await renderCalendar();
   });
 });
-chartDayPrevBtn.addEventListener('click', async () => {
-  chartDay = addLocalDays(chartDay, -1);
-  await renderChart();
-});
-chartDayNextBtn.addEventListener('click', async () => {
-  const today = startOfLocalDay(new Date());
-  if (dayKey(chartDay) >= dayKey(today)) return;
-  chartDay = addLocalDays(chartDay, 1);
-  await renderChart();
+document.querySelectorAll('[data-home-track]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!(btn instanceof HTMLButtonElement)) return;
+    homeTrack = btn.dataset.homeTrack === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
+    document.querySelectorAll('[data-home-track]').forEach((other) => {
+      const on = other === btn;
+      other.classList.toggle('active', on);
+      other.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (homeChart) {
+      homeChart.destroy();
+      homeChart = null;
+    }
+    renderHomeChart(cachedEvents);
+  });
 });
 exportJsonBtn.addEventListener('click', exportJson);
 exportCsvBtn.addEventListener('click', exportCsv);
@@ -1225,10 +1598,5 @@ if (appVersionEl) {
 }
 
 initMonth();
-document.querySelector('[data-range="30"]').classList.add('active');
 renderShareQr();
-(async () => {
-  await refreshToday();
-  await renderChart();
-  await showDay(new Date());
-})();
+refreshViews().catch(() => {});
