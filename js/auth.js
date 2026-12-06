@@ -9,6 +9,8 @@ export function bindAuthUi({ toast }) {
   const signedOutEl = document.getElementById('auth-signed-out');
   const signedInEl = document.getElementById('auth-signed-in');
   const authSection = signedInEl?.closest('section');
+  const topAnchor = document.querySelector('.hero');
+  const homeAnchor = document.getElementById('share-title')?.closest('section');
   const authTitle = document.getElementById('auth-title');
   const authBlurb = document.getElementById('auth-blurb');
   const emailInput = /** @type {HTMLInputElement | null} */ (
@@ -43,6 +45,20 @@ export function bindAuthUi({ toast }) {
 
   const redirectTo = () => `${window.location.origin}/`;
 
+  /** Signed out: under the title. Signed in: after Historique, before the QR block. */
+  function placeAccount(signedIn) {
+    if (!authSection) return;
+    if (signedIn) {
+      if (homeAnchor && authSection.nextElementSibling !== homeAnchor) {
+        homeAnchor.before(authSection);
+      }
+      return;
+    }
+    if (topAnchor && authSection.nextElementSibling !== topAnchor) {
+      topAnchor.before(authSection);
+    }
+  }
+
   /** @param {{ user?: { email?: string, user_metadata?: Record<string, unknown> } } | null} session */
   function renderSession(session) {
     const user = session?.user;
@@ -52,6 +68,7 @@ export function bindAuthUi({ toast }) {
     if (authTitle) authTitle.hidden = signedIn;
     if (authBlurb) authBlurb.hidden = signedIn;
     authSection?.classList.toggle('is-signed-in', signedIn);
+    placeAccount(signedIn);
     const meta = user?.user_metadata || {};
     const label =
       user?.email ||
