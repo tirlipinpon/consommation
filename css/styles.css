@@ -20,6 +20,8 @@
   --surface-soft: rgba(255, 250, 243, 0.7);
   --on-ink: #f7f3ea;
   --cal-has-data: #1a120c;
+  --cal-smoke: #8c3c12;
+  --cal-verre: #234e68;
   --glow-accent: rgba(196, 92, 38, 0.16);
   --glow-ink: rgba(26, 58, 50, 0.12);
   --theme-color: #1a3a32;
@@ -56,6 +58,8 @@
   --surface-soft: rgba(28, 42, 38, 0.78);
   --on-ink: #121c19;
   --cal-has-data: #f0ebe3;
+  --cal-smoke: #f3c2a0;
+  --cal-verre: #c9e2f2;
   --glow-accent: rgba(196, 92, 38, 0.2);
   --glow-ink: rgba(232, 226, 214, 0.05);
   --theme-color: #141f1c;
@@ -255,19 +259,8 @@ a {
 
   .cal-cell {
     border-radius: 8px;
-  }
-
-  .cal-num {
-    font-size: 0.68rem;
-  }
-
-  .cal-count {
-    font-size: 0.5rem;
-  }
-
-  .cal-count .track-ico {
-    width: 0.46rem;
-    height: 0.46rem;
+    padding: 0.26rem 0.04rem 0.22rem;
+    gap: 0.12rem;
   }
 
   .cal-dow {
@@ -360,8 +353,12 @@ a {
   margin-bottom: 0.75rem;
 }
 
-.cal-head h2 {
+.cal-head h3 {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-transform: capitalize;
 }
 
@@ -393,7 +390,8 @@ a {
 }
 
 .cal-cell {
-  aspect-ratio: 1;
+  aspect-ratio: auto;
+  min-height: 4.35rem;
   border: 1px solid transparent;
   border-radius: 12px;
   background: var(--surface-soft);
@@ -401,11 +399,11 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.05rem;
+  gap: 0.22rem;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
-  padding: 0.12rem 0.05rem;
+  padding: 0.32rem 0.08rem 0.28rem;
   min-width: 0;
   width: 100%;
   overflow: hidden;
@@ -432,6 +430,11 @@ a {
 .cal-cell.selected.today {
   outline-color: var(--accent);
   border-color: var(--accent);
+}
+
+.cal-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .cal-cell.has-data {
@@ -595,9 +598,9 @@ a {
 }
 
 .cal-num {
-  font-size: 0.78rem;
+  font-size: 1rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
 }
 
 .cal-count {
@@ -605,14 +608,20 @@ a {
   justify-content: center;
   width: 100%;
   min-width: 0;
-  font-size: 0.58rem;
-  letter-spacing: -0.02em;
+  font-size: 0.82rem;
   line-height: 1;
 }
 
-/* Compact dual counts inside tiny calendar cells */
+/* Deux pistes empilées : icône à gauche, chiffre en encre à droite.
+   Le chiffre ne reprend pas la terre cuite, qui sert déjà de fond « au-dessus ». */
 .cal-count .track-pair {
-  gap: 0.18rem;
+  display: grid;
+  grid-template-columns: 0.9rem auto;
+  justify-content: center;
+  align-items: center;
+  column-gap: 0.16rem;
+  row-gap: 0.14rem;
+  width: auto;
   max-width: 100%;
 }
 
@@ -621,19 +630,45 @@ a {
 }
 
 .cal-count .track-stat {
-  flex-direction: column;
-  gap: 0.02rem;
-  min-width: 0;
+  display: contents;
+}
+
+.cal-count .track-stat-smoke > .track-ico,
+.cal-count .track-stat-smoke > strong {
+  grid-row: 1;
+}
+
+.cal-count .track-stat-verre > .track-ico,
+.cal-count .track-stat-verre > strong {
+  grid-row: 2;
 }
 
 .cal-count .track-ico {
-  width: 0.52rem;
-  height: 0.52rem;
+  grid-column: 1;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.cal-count .track-ico-smoke {
+  color: var(--cal-smoke);
+}
+
+.cal-count .track-ico-verre {
+  color: var(--cal-verre);
+}
+
+.cal-count .track-ico-verre path {
+  stroke-width: 1.45;
 }
 
 .cal-count strong {
+  grid-column: 2;
+  justify-self: start;
+  color: var(--ink);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  line-height: 1;
 }
 
 .visually-hidden {
@@ -956,6 +991,142 @@ a {
   border-color: transparent;
 }
 
+.chip:focus-visible,
+.btn:focus-visible,
+.goal-num:focus-visible,
+.goal-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.history-note {
+  margin: -0.2rem 0 0.9rem;
+}
+
+.history-range-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 1.4rem 0 0.55rem;
+}
+
+.bilan-trend,
+.bilan-moment,
+.goal-status,
+.goal-basis,
+.goal-option-text {
+  max-width: 68ch;
+}
+
+.bilan-trend {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.bilan-moment,
+.goal-basis {
+  margin: 0.45rem 0 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.bilan-track + .bilan-track {
+  margin-top: 1.15rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.goal-status {
+  margin: 0.7rem 0 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.goal-when {
+  margin: 0.2rem 0 0;
+}
+
+#goal-cigarette,
+#goal-verre {
+  margin-top: 1.15rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.goal-form {
+  margin-top: 0;
+  accent-color: var(--ink);
+}
+
+.goal-when + .goal-form {
+  margin-top: 0.75rem;
+}
+
+.goal-option {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin-top: 0.7rem;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.goal-option:has(input[type='radio']:checked) .goal-option-text {
+  font-weight: 700;
+}
+
+.goal-option input[type='radio'] {
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+}
+
+.goal-option-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.goal-num {
+  width: 4.6rem;
+  margin: 0 0.15rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-text {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.goal-text::placeholder {
+  color: var(--ink-soft);
+}
+
+.goal-error {
+  margin: 0.6rem 0 0;
+  color: var(--err);
+}
+
+.goal-actions,
+.goal-change {
+  margin-top: 0.75rem;
+}
+
 .chart-wrap {
   position: relative;
   width: 100%;
@@ -964,8 +1135,26 @@ a {
 
 @media (min-width: 768px) {
   .cal-cell {
-    aspect-ratio: auto;
-    min-height: 5.4rem;
+    min-height: 5.6rem;
+  }
+
+  .cal-num {
+    font-size: 1.15rem;
+  }
+
+  .cal-count .track-pair {
+    grid-template-columns: 1.05rem auto;
+    column-gap: 0.22rem;
+    row-gap: 0.16rem;
+  }
+
+  .cal-count .track-ico {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .cal-count strong {
+    font-size: 0.95rem;
   }
 
   .chart-wrap {

@@ -16,7 +16,7 @@ Personne qui veut suivre sa propre consommation au quotidien, surtout sur télé
 
 ## Positioning
 
-Suivi multi-pistes (cigarette + verre) entièrement sur l’appareil : +1 immédiat, undo par piste, calendrier et courbes sur les mêmes écrans. Aucun cloud, aucun objectif « arrêt » imposé.
+Suivi multi-pistes (cigarette + verre) entièrement sur l’appareil : +1 immédiat, undo par piste, bilan des 7 jours en phrases, barres du jour, calendrier dans Historique. Aucun cloud, aucun objectif d’arrêt imposé. Un petit pas sur 7 jours peut être proposé, puis choisi.
 
 ## Operating Context
 
@@ -28,14 +28,17 @@ Suivi multi-pistes (cigarette + verre) entièrement sur l’appareil : +1 imméd
 
 **Confirmé**
 - Événements horodatés : cigarette et verre (1 clic = 1 unité).
-- Même app, pas d’écran dédié alcool : hero dual, calendrier dual, deux courbes, analyses séparées.
+- Bilan des 7 derniers jours en phrases, séparé par piste : total contre les 7 jours d’avant, créneau qui se répète.
+- Évolution de l’accueil : 7 jours, une barre par jour, sélecteur cigarettes / verres. Calendrier, heures et périodes 30 j / 90 j / mois dans Historique, sur la même page.
+- Petit objectif de 7 jours, proposé à partir des 7 jours complets puis choisi et modifiable. Historique trop court : objectif libre ou semaine d’observation. Le suivi affiche des chiffres, sans jugement.
+- Même app, pas d’écran dédié alcool : hero dual, calendrier dual, barres sur 7 jours et courbes sur les périodes longues.
 - Undo séparé par piste ; détail jour chronologique mélangé ; coloration calendrier vs moyenne = cigarettes seulement.
 - Stockage local IndexedDB ; export avec `type` (`cigarette` | `verre`) ; anciens exports sans type = cigarettes.
 - Pas de raccourci PWA « +1 verre » pour l’instant.
 - UI en français.
 
 **Hors scope actuel (README)**
-- Objectifs anti-tabac / anti-alcool, notifications, sync cloud, polish iOS poussé, stats avancées.
+- Programme d’arrêt imposé, notifications, sync cloud, polish iOS poussé, stats avancées.
 
 **Confirmé (UI)**
 - Accent verre : bleu ardoise `#3d6b8a` (distinct de la terre cuite clope).
@@ -55,5 +58,5 @@ Suivi multi-pistes (cigarette + verre) entièrement sur l’appareil : +1 imméd
 1. Un geste, un événement — la friction d’enregistrement reste minimale.
 2. Les données restent sur l’appareil ; la confiance prime sur les features cloud.
 3. Deux pistes visibles ensemble, jamais un second produit « alcool ».
-4. Montrer l’évolution claire (jour / mois / courbe) avant tout discours motivationnel.
+4. Montrer l’évolution claire, d’abord en phrases sur 7 jours, avant tout discours motivationnel.
 5. Préserver ce qui marche déjà (PWA Android-first, undo, export) en étendant, pas en remplaçant.
