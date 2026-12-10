@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   assertLocalDate,
+  checkinLevelLabel,
   createMemoryCheckinStore,
   createMemoryZeroStore,
   daysForExport,
   deleteCheckinTracking,
+  getCheckinForDay,
   syncCheckins,
   upsertCheckin,
   upsertZeroDay,
@@ -30,7 +32,42 @@ test('check-in upsert unique par substance+jour', async () => {
   );
   assert.equal(a.id, b.id);
   assert.equal(b.level, 'bien');
+  assert.equal(b.note, 'dur');
   assert.equal((await store.list()).length, 1);
+});
+
+test('check-in note vide efface ; getCheckinForDay trouve le jour', async () => {
+  const store = createMemoryCheckinStore();
+  await upsertCheckin(
+    store,
+    {
+      substance: 'cigarette',
+      localDate: '2026-03-10',
+      level: 'bien',
+      note: 'ok',
+    },
+    1000,
+  );
+  const cleared = await upsertCheckin(
+    store,
+    {
+      substance: 'cigarette',
+      localDate: '2026-03-10',
+      level: 'bien',
+      note: '',
+    },
+    2000,
+  );
+  assert.equal(cleared.note, undefined);
+  const found = await getCheckinForDay(store, 'cigarette', '2026-03-10');
+  assert.equal(found?.level, 'bien');
+  assert.equal(await getCheckinForDay(store, 'verre', '2026-03-10'), null);
+});
+
+test('checkinLevelLabel : libellés FR', () => {
+  assert.equal(checkinLevelLabel('difficile'), 'Difficile');
+  assert.equal(checkinLevelLabel('tres_bien'), 'Très bien');
+  assert.equal(checkinLevelLabel(null), '—');
 });
 
 test('jour zéro est un record explicite', async () => {

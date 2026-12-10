@@ -92,7 +92,35 @@ export function normalizeZeroDay(input, now, existingId) {
 }
 
 /**
+ * @param {CheckinLevel | string | null | undefined} level
+ * @returns {string}
+ */
+export function checkinLevelLabel(level) {
+  if (level === 'difficile') return 'Difficile';
+  if (level === 'moyen') return 'Moyen';
+  if (level === 'bien') return 'Bien';
+  if (level === 'tres_bien') return 'Très bien';
+  return '—';
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryCollectionStore>} store
+ * @param {CoachSubstance | string} substance
+ * @param {string} localDate
+ * @returns {Promise<CoachCheckin|null>}
+ */
+export async function getCheckinForDay(store, substance, localDate) {
+  assertLocalDate(localDate);
+  const key = substance === 'verre' ? 'verre' : 'cigarette';
+  const all = await store.list();
+  return (
+    all.find((r) => r.substance === key && r.localDate === localDate) || null
+  );
+}
+
+/**
  * Upsert check-in for substance+localDate (one per day).
+ * `note` omitted → conserve la note existante ; `note: ''` → efface.
  * @param {ReturnType<typeof createMemoryCollectionStore>} store
  * @param {Parameters<typeof normalizeCheckin>[0]} input
  * @param {number} [now]
@@ -103,7 +131,17 @@ export async function upsertCheckin(store, input, now = Date.now()) {
   const existing = all.find(
     (r) => r.substance === substance && r.localDate === input.localDate,
   );
-  const row = normalizeCheckin(input, now, existing?.id);
+  /** @type {Parameters<typeof normalizeCheckin>[0]} */
+  const merged = { ...input, substance };
+  if (
+    merged.note === undefined &&
+    existing &&
+    typeof existing.note === 'string' &&
+    existing.note
+  ) {
+    merged.note = existing.note;
+  }
+  const row = normalizeCheckin(merged, now, existing?.id);
   return store.put(row);
 }
 

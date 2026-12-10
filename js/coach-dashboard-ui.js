@@ -1,9 +1,13 @@
 /**
- * UI tableau de bord mince Coach — Objectif (CONSO-25) + Compteur arrêt (CONSO-26).
+ * UI tableau de bord mince Coach — Objectif, Compteur, Check-in (CONSO-27).
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
-import { applyPendingIfDue, getEffectiveProfile } from './coach-settings.js';
+import {
+  applyPendingIfDue,
+  formatLocalDate,
+  getEffectiveProfile,
+} from './coach-settings.js';
 import { coachConsoUnitLabel, countCoachConso7d } from './coach-dashboard.js';
 import {
   applyPendingObjectifIfDue,
@@ -18,7 +22,23 @@ import {
   labelElapsed,
   nudgeElapsedUnit,
 } from './coach-compteur.js';
+import {
+  checkinLevelLabel,
+  createIdbCheckinStore,
+  getCheckinForDay,
+  upsertCheckin,
+} from './coach-days.js';
 import { getAllSmokes } from './db.js';
+
+/** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
+/** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
+
+const CHECKIN_LEVELS = /** @type {Array<{ id: CheckinLevel, label: string }>} */ ([
+  { id: 'difficile', label: 'Difficile' },
+  { id: 'moyen', label: 'Moyen' },
+  { id: 'bien', label: 'Bien' },
+  { id: 'tres_bien', label: 'Très bien' },
+]);
 
 /**
  * @param {{
@@ -46,14 +66,20 @@ export async function bindCoachDashboardUi({ mount }) {
     profile = (await ensureDebutAbstinence(store)) || profile;
 
     const eff = getEffectiveProfile(profile) || profile;
+    const now = Date.now();
     const events = await getAllSmokes();
     const conso7 = countCoachConso7d(
       events,
       eff.substance,
       eff.timezone || 'UTC',
-      Date.now(),
+      now,
     );
-    mount.appendChild(buildDashboard(profile, eff, conso7, store));
+    const today = formatLocalDate(now, eff.timezone || 'UTC');
+    const checkinStore = createIdbCheckinStore();
+    const checkin = await getCheckinForDay(checkinStore, eff.substance, today);
+    mount.appendChild(
+      buildDashboard(profile, eff, conso7, store, checkin, checkinStore, today),
+    );
   }
 
   /**
@@ -61,8 +87,19 @@ export async function bindCoachDashboardUi({ mount }) {
    * @param {import('./coach-profile.js').CoachProfile} eff
    * @param {number} conso7
    * @param {import('./coach-profile.js').ProfileStore} store
+   * @param {CoachCheckin|null} checkin
+   * @param {ReturnType<typeof createIdbCheckinStore>} checkinStore
+   * @param {string} today
    */
-  function buildDashboard(profile, eff, conso7, store) {
+  function buildDashboard(
+    profile,
+    eff,
+    conso7,
+    store,
+    checkin,
+    checkinStore,
+    today,
+  ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
     grid.setAttribute('role', 'region');
@@ -87,6 +124,10 @@ export async function bindCoachDashboardUi({ mount }) {
       ),
     );
 
+    slots.appendChild(
+      buildCheckinSlot(eff.substance, today, checkin, checkinStore),
+    );
+
     if (eff.mode === 'arret') {
       slots.appendChild(buildCompteurSlot(profile, store));
     } else {
@@ -96,6 +137,93 @@ export async function bindCoachDashboardUi({ mount }) {
 
     grid.append(whyPanel, slots);
     return grid;
+  }
+
+  /**
+   * @param {import('./coach-profile.js').CoachSubstance} substance
+   * @param {string} today
+   * @param {CoachCheckin|null} checkin
+   * @param {ReturnType<typeof createIdbCheckinStore>} checkinStore
+   */
+  function buildCheckinSlot(substance, today, checkin, checkinStore) {
+    const level = checkin?.level || null;
+    const note = typeof checkin?.note === 'string' ? checkin.note : '';
+
+    const obj = document.createElement('div');
+    obj.className = 'coach-dash-slot coach-ck-slot';
+
+    const top = document.createElement('div');
+    top.className = 'coach-ck-top';
+    const name = document.createElement('span');
+    name.className = 'coach-dash-name';
+    name.textContent = 'Check-in';
+    const hint = document.createElement('span');
+    hint.className = 'coach-ck-hint';
+    hint.textContent = level
+      ? 'Modifiable aujourd’hui'
+      : 'Comment ça s’est passé ?';
+    top.append(name, hint);
+
+    const live = document.createElement('span');
+    live.className = 'coach-ck-live';
+    live.setAttribute('aria-live', 'polite');
+    live.textContent = level
+      ? 'Check-in : ' + checkinLevelLabel(level)
+      : 'Pas encore de check-in';
+
+    const grid = document.createElement('div');
+    grid.className = 'coach-ck-grid';
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Comment ça s’est passé');
+
+    for (const lv of CHECKIN_LEVELS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'coach-ck-pill' + (level === lv.id ? ' is-on' : '');
+      b.textContent = lv.label;
+      b.setAttribute('aria-pressed', level === lv.id ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        void (async () => {
+          await upsertCheckin(checkinStore, {
+            substance,
+            localDate: today,
+            level: lv.id,
+          });
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+      grid.appendChild(b);
+    }
+
+    obj.append(top, live, grid);
+
+    if (level) {
+      const ta = document.createElement('textarea');
+      ta.className = 'coach-ck-note';
+      ta.rows = 2;
+      ta.placeholder = 'Note optionnelle…';
+      ta.value = note;
+      ta.setAttribute('aria-label', 'Note du check-in');
+
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'btn btn-primary coach-ck-save';
+      save.textContent = 'Enregistrer la note';
+      save.addEventListener('click', () => {
+        void (async () => {
+          await upsertCheckin(checkinStore, {
+            substance,
+            localDate: today,
+            level,
+            note: String(ta.value || '').trim(),
+          });
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+      obj.append(ta, save);
+    }
+
+    return obj;
   }
 
   /**
