@@ -507,6 +507,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
       ui.phase = null;
       ui.err = '';
       await refresh();
+      document.dispatchEvent(new Event('conso:coach-changed'));
       onActivated?.();
     } catch (err) {
       const msg = err?.message;
@@ -530,6 +531,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
       await maybeSync();
       toast('Changements annulés');
       await refresh();
+      document.dispatchEvent(new Event('conso:coach-changed'));
     } catch (err) {
       console.error(err);
       toast('Annulation impossible');
@@ -793,6 +795,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
       ui.prix = 0;
       ui.err = '';
       await refresh();
+      document.dispatchEvent(new Event('conso:coach-changed'));
       onActivated?.();
     } catch (err) {
       ui.err = err?.message === 'conso_invalid' ? 'La conso doit être > 0.' : 'Activation impossible.';
@@ -813,6 +816,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
       ui.phase = null;
       ui.err = '';
       await refresh();
+      document.dispatchEvent(new Event('conso:coach-changed'));
       onActivated?.();
     } catch (err) {
       const msg = err?.message;

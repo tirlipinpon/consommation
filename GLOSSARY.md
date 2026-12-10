@@ -36,6 +36,10 @@ _Avoid_: Settings instantanés mid-day, onglet Profil
 Brouillon de cadre coach enregistré pour demain ; le cadre actif du jour en cours reste inchangé jusqu’à `applyPendingIfDue`.
 _Avoid_: Draft UI-only non persisté, soft delete
 
+**Tableau de bord mince**:
+Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, emplacements objectif ou compteur, économies si données réelles. Pas de santé / cagnotte / badges.
+_Avoid_: Dashboard riche, onglet dédié, stats inventées
+
 **Compte**:
 Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
 _Avoid_: Account cloud obligatoire, user profile métier
