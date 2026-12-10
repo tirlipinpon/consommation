@@ -36,6 +36,10 @@ const PENDING_DELETES_KEY = 'coach-profile-pending-deletes';
  * @property {CoachPendingSettings} [pending]
  * @property {number} [pendingSince]
  * @property {string} [pendingScheduledFor]
+ * @property {number} [objectifPlafondSemaine]
+ * @property {number} [pendingObjectifPlafond]
+ * @property {number} [pendingObjectifSince]
+ * @property {string} [pendingObjectifScheduledFor]
  * @property {number} updatedAt
  */
 
