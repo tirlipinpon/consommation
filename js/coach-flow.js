@@ -134,18 +134,35 @@ export async function abandonEnvie(store, id, now = Date.now()) {
 }
 
 /**
+ * Abandonne toute Envie encore `ouverte` (une seule ouverte à la fois).
+ * @param {ReturnType<typeof createMemoryEnvieStore>} store
+ */
+export async function abandonOpenEnvies(store, now = Date.now()) {
+  const all = await store.list();
+  /** @type {CoachEnvie[]} */
+  const out = [];
+  for (const cur of all) {
+    if (cur.status !== 'ouverte') continue;
+    out.push(await abandonEnvie(store, cur.id, now));
+  }
+  return out;
+}
+
+/**
  * @param {ReturnType<typeof createMemoryEnvieStore>} store
  * @param {string} id
  * @param {string} texte
  */
 export async function validateEnvie(store, id, texte, now = Date.now()) {
+  const trimmed = String(texte ?? '').trim();
+  if (!trimmed) return null;
   const all = await store.list();
   const cur = all.find((r) => r.id === id);
   if (!cur) return null;
   return store.put({
     ...cur,
     status: 'validee',
-    texteValide: String(texte),
+    texteValide: trimmed,
     updatedAt: now,
   });
 }
