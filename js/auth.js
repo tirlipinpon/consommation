@@ -1,5 +1,6 @@
 import { supabase } from './supabase-client.js';
 import { fullSync } from './sync.js';
+import { registerPushSubscription, requestPushSendTest, vapidPublicKeyBytes } from './push-api.js';
 
 /**
  * Bind login UI (magic link + OAuth).
@@ -149,5 +150,88 @@ export function bindAuthUi({ toast }) {
       return;
     }
     toast('Déconnecté');
+  });
+
+  const pushEnableBtn = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('push-enable')
+  );
+  const pushSendBtn = /** @type {HTMLButtonElement | null} */ (
+    document.getElementById('push-send-test')
+  );
+  const pushStatus = document.getElementById('push-spike-status');
+
+  /** @param {string} msg */
+  function setPushStatus(msg) {
+    if (pushStatus) pushStatus.textContent = msg;
+  }
+
+  pushEnableBtn?.addEventListener('click', async () => {
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushStatus('Push non supporté sur ce navigateur.');
+      toast('Push non supporté');
+      return;
+    }
+    pushEnableBtn.disabled = true;
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setPushStatus('Permission refusée — pas de push app fermée.');
+        toast('Permission notifications refusée');
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidPublicKeyBytes(),
+      });
+      const result = await registerPushSubscription(sub);
+      if (!result.ok) {
+        setPushStatus(
+          result.error === 'compte_required'
+            ? 'Compte requis pour le push serveur.'
+            : `Échec abonnement : ${result.error}`,
+        );
+        toast('Abonnement push impossible');
+        return;
+      }
+      setPushStatus('Abonnement enregistré. Tu peux envoyer un push test.');
+      toast('Notifs test activées');
+    } catch (err) {
+      console.error(err);
+      setPushStatus(err?.message || 'Échec activation push');
+      toast('Activation push impossible');
+    } finally {
+      pushEnableBtn.disabled = false;
+    }
+  });
+
+  pushSendBtn?.addEventListener('click', async () => {
+    pushSendBtn.disabled = true;
+    try {
+      const { status, body } = await requestPushSendTest();
+      if (status === 401) {
+        setPushStatus('Compte requis.');
+        toast('Connecte-toi d’abord');
+        return;
+      }
+      if (status === 400 && body?.error === 'no_subscriptions') {
+        setPushStatus('Aucun abonnement — active les notifs d’abord.');
+        toast('Active les notifs d’abord');
+        return;
+      }
+      if (status >= 200 && status < 300 && body?.ok) {
+        setPushStatus(`Push envoyé (${body.sent}). Tue l’app Android pour vérifier.`);
+        toast('Push test envoyé');
+        return;
+      }
+      setPushStatus(`Échec envoi (${status}) : ${body?.error || 'inconnu'}`);
+      toast('Envoi push impossible');
+    } catch (err) {
+      console.error(err);
+      setPushStatus(err?.message || 'Échec envoi');
+      toast('Envoi push impossible');
+    } finally {
+      pushSendBtn.disabled = false;
+    }
   });
 }

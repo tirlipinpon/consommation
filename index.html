@@ -207,6 +207,16 @@
           <div class="actions-row">
             <button class="btn" id="auth-sign-out" type="button">Se déconnecter</button>
           </div>
+          <div class="push-spike" id="push-spike">
+            <p class="muted">Spike Notification push (test Android, app fermée).</p>
+            <div class="actions-row">
+              <button class="btn" id="push-enable" type="button">Activer les notifs (test)</button>
+              <button class="btn btn-primary" id="push-send-test" type="button">
+                Envoyer un push test
+              </button>
+            </div>
+            <p class="muted" id="push-spike-status" role="status"></p>
+          </div>
         </div>
       </section>
 
@@ -248,6 +258,6 @@
     <script src="./vendor/chart.umd.min.js"></script>
     <script src="./vendor/qrcode.min.js"></script>
     <script src="./vendor/supabase.min.js"></script>
-    <script type="module" src="./js/app.js?v=32"></script>
+    <script type="module" src="./js/app.js?v=46"></script>
   </body>
 </html>
