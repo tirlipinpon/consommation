@@ -93,8 +93,12 @@ Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne
 _Avoid_: Enregistrement audio app, upload micro vers Supabase
 
 **Plan**:
-Engagement accepté par l’utilisateur (action, libellé, durée, éventuel lien vers un **Rappel**), distinct de la **Proposition IA** seulement affichée.
-_Avoid_: Suggestion, tip
+Engagement accepté par l’utilisateur (action, libellé de situation, durée en jours, éventuel **Rappel** à une heure choisie), distinct de la **Proposition IA** seulement affichée. Un seul **Plan** est actif à la fois ; un brouillon de remplacement n’écrase l’actif qu’à confirmation.
+_Avoid_: Suggestion, tip, remplacement silencieux mid-édition
+
+**Liste personnelle**:
+IDs d’actions ajoutés par la personne (hors **Catalogue** versionné) et autorisés dans une **Proposition IA** au même titre que le catalogue. Alimentée plus tard par les retours d’essai ; vide tant qu’aucun retour positif n’existe.
+_Avoid_: Custom tips free-text, catalogue éditable utilisateur
 
 **Rappel**:
 Intention planifiée du **Coach** (libellé, moment, activé ou non) — check-in, habitude, anticipation, ou fin d’essai ponctuelle. Peut être livré à l’ouverture de l’app et/ou via **Notification push**.

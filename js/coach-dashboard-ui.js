@@ -66,7 +66,34 @@ export async function bindCoachDashboardUi({ mount, toast }) {
 
   /** @type {HTMLElement | null} */
   let sheetRoot = null;
-  const envieSheet = createEnvieSheetController({ toast });
+  const envieSheet = createEnvieSheetController({
+    toast,
+    getProposeContext: async () => {
+      const store = createIdbProfileStore();
+      const profile = await getProfile(store);
+      if (!profile || !isCoachComplete(profile)) return null;
+      const eff = getEffectiveProfile(profile) || profile;
+      const now = Date.now();
+      const events = await getAllSmokes();
+      const conso7 = countCoachConso7d(
+        events,
+        eff.substance,
+        eff.timezone || 'UTC',
+        now,
+      );
+      return {
+        substance: eff.substance,
+        timezone: eff.timezone || 'UTC',
+        mode: eff.mode,
+        consoHabituelleJour: eff.consoHabituelleJour,
+        objectifSemaine: getEffectiveObjectif(profile) ?? undefined,
+        debutAbstinence:
+          typeof eff.debutAbstinence === 'number' ? eff.debutAbstinence : undefined,
+        conso7jConfirmes: conso7,
+        idsListePerso: [],
+      };
+    },
+  });
 
   async function refresh() {
     closeSheet();

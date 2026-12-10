@@ -8,6 +8,7 @@ import {
   createMemoryPlanStore,
   createMemoryPropStore,
   flowForExport,
+  getActivePlan,
   openEnvie,
   saveProposition,
   validateEnvie,
@@ -81,4 +82,39 @@ test('proposition et plan sont deux entités', async () => {
   assert.deepEqual(prop.catalogueIds, ['cat-1']);
   assert.equal(plan.actionId, 'cat-1');
   assert.deepEqual(flowForExport(await envies.list(), await props.list(), await plans.list()).plans[0].id, plan.id);
+});
+
+test('acceptPlan défaut 3 j sans rappelAt ; refuse libellé vide', async () => {
+  const plans = createMemoryPlanStore();
+  assert.equal(
+    await acceptPlan(plans, { actionId: 'walk_10', libelle: '   ' }, 1),
+    null,
+  );
+  const plan = await acceptPlan(
+    plans,
+    { actionId: 'walk_10', libelle: '  Pause marche  ' },
+    2,
+  );
+  assert.equal(plan?.dureeJours, 3);
+  assert.equal(plan?.rappelAt, undefined);
+  assert.equal(plan?.libelle, 'Pause marche');
+});
+
+test('getActivePlan = plus récent ; brouillon non écrit tant que pas accepté', async () => {
+  const plans = createMemoryPlanStore();
+  const old = await acceptPlan(
+    plans,
+    { actionId: 'tea', libelle: 'Tisane', dureeJours: 3 },
+    10,
+  );
+  assert.equal(getActivePlan(await plans.list())?.id, old.id);
+  // Pas d’écriture tant qu’on n’appelle pas acceptPlan une 2e fois
+  assert.equal((await plans.list()).length, 1);
+  const neu = await acceptPlan(
+    plans,
+    { actionId: 'walk_10', libelle: 'Marche', dureeJours: 5, rappelAt: 99 },
+    20,
+  );
+  assert.equal(getActivePlan(await plans.list())?.id, neu.id);
+  assert.equal(getActivePlan(await plans.list())?.rappelAt, 99);
 });

@@ -1,51 +1,110 @@
 /**
- * UI « J’ai envie » — CTA + bottom sheet (CONSO-29 / CONSO-64, variante A).
- * +1 reste dans le hero ; brouillon non persisté (ADR 0006).
+ * UI « J’ai envie » → propositions → plan (CONSO-30 / 65 / 66, variante C plein écran).
+ * +1 reste dans le hero ; brouillon non persisté (ADR 0006) ; plan remplacé à confirm (ADR 0007).
  */
+import { CATALOGUE, CATALOGUE_IDS } from './coach-catalogue.js';
+import { isDictationSupported, startDictation } from './coach-dictation.js';
 import {
   abandonEnvie,
   abandonOpenEnvies,
+  acceptPlan,
   createIdbEnvieStore,
+  createIdbPlanStore,
+  createIdbPropStore,
+  getActivePlan,
+  newCoachId,
   openEnvie,
+  saveProposition,
   validateEnvie,
 } from './coach-flow.js';
+import { requestCoachPropose } from './coach-propose-api.js';
+import { resolveDisplayProposeIds } from './coach-propose-resolve.js';
+import { AUDIO_SPEECH_BROWSER } from './privacy-copy.js';
+import { supabase } from './supabase-client.js';
+
+/**
+ * @param {string} id
+ */
+function catalogueLabel(id) {
+  const hit = CATALOGUE.find((x) => x.id === id);
+  return hit ? hit.label : id;
+}
 
 /**
  * @param {{
  *   toast?: (msg: string) => void,
+ *   getProposeContext?: () => Promise<{
+ *     substance: string,
+ *     timezone: string,
+ *     mode?: string,
+ *     consoHabituelleJour?: number,
+ *     objectifSemaine?: number,
+ *     debutAbstinence?: number,
+ *     conso7jConfirmes?: number,
+ *     idsListePerso?: string[],
+ *   }|null>,
  * }} [opts]
  */
 export function createEnvieSheetController(opts = {}) {
   const toast = typeof opts.toast === 'function' ? opts.toast : () => {};
+  const getProposeContext =
+    typeof opts.getProposeContext === 'function'
+      ? opts.getProposeContext
+      : async () => null;
+
   /** @type {HTMLElement | null} */
   let host = null;
   /** @type {string | null} */
-  let activeId = null;
+  let activeEnvieId = null;
+  /** @type {string | null} */
+  let activePropositionId = null;
+  /** @type {string[]} */
+  let proposedIds = [];
+  /** @type {string | null} */
+  let selectedActionId = null;
+  /** @type {'envie'|'propose'|'plan'} */
+  let step = 'envie';
+  /** @type {ReturnType<typeof startDictation> | null} */
+  let dictation = null;
   /** @type {Promise<void> | null} */
   let openLock = null;
+  let privacyShown = false;
 
   function clearDom() {
+    stopDictation();
     host?.remove();
     host = null;
   }
 
-  /**
-   * Ferme la feuille et abandonne l’Envie active si besoin (refresh / dismiss).
-   * @param {{ silent?: boolean }} [opts]
-   */
-  async function abandonActive(opts = {}) {
-    const id = activeId;
-    activeId = null;
-    clearDom();
-    if (!id) return;
-    await abandonEnvie(createIdbEnvieStore(), id);
-    if (!opts.silent) toast('Envie abandonnée');
+  function stopDictation() {
+    dictation?.stop();
+    dictation = null;
   }
 
   /**
-   * Ouvre le parcours : abandonne les ouvertes, crée une Envie, feuille de saisie.
-   * Sérialisé : un seul open à la fois (double-tap partage la même promesse).
+   * @param {{ silent?: boolean }} [o]
    */
+  async function abandonActive(o = {}) {
+    const id = activeEnvieId;
+    activeEnvieId = null;
+    activePropositionId = null;
+    proposedIds = [];
+    selectedActionId = null;
+    step = 'envie';
+    privacyShown = false;
+    clearDom();
+    if (!id) return;
+    const store = createIdbEnvieStore();
+    const all = await store.list();
+    const cur = all.find((r) => r.id === id);
+    if (cur?.status === 'ouverte') {
+      await abandonEnvie(store, id);
+      if (!o.silent) toast('Envie abandonnée');
+    } else if (!o.silent) {
+      toast('Parcours annulé — plan actif inchangé');
+    }
+  }
+
   function open() {
     if (openLock) return openLock;
     openLock = (async () => {
@@ -53,98 +112,499 @@ export function createEnvieSheetController(opts = {}) {
       const store = createIdbEnvieStore();
       await abandonOpenEnvies(store);
       const row = await openEnvie(store);
-      activeId = row.id;
-
-      host = document.createElement('div');
-      host.id = 'coach-envie-sheet-host';
-
-      const backdrop = document.createElement('button');
-      backdrop.type = 'button';
-      backdrop.className = 'coach-settings-backdrop';
-      backdrop.setAttribute('aria-label', 'Abandonner l’envie');
-      backdrop.addEventListener('click', () => {
-        void abandonActive();
-      });
-
-      const sheet = document.createElement('div');
-      sheet.className = 'coach-settings-sheet coach-envie-sheet';
-      sheet.setAttribute('role', 'dialog');
-      sheet.setAttribute('aria-modal', 'true');
-      sheet.setAttribute('aria-labelledby', 'coach-envie-title');
-
-      const grab = document.createElement('div');
-      grab.className = 'coach-settings-grab';
-      grab.setAttribute('aria-hidden', 'true');
-
-      const title = document.createElement('h2');
-      title.id = 'coach-envie-title';
-      title.className = 'coach-onboard-title';
-      title.textContent = 'J’ai envie';
-
-      const lede = document.createElement('p');
-      lede.className = 'coach-onboard-lede';
-      lede.textContent =
-        'Décris l’envie. Rien n’est enregistré tant que tu ne valides pas.';
-
-      const ta = document.createElement('textarea');
-      ta.className = 'coach-envie-draft';
-      ta.setAttribute('aria-label', 'Texte de l’envie');
-      ta.placeholder = 'Ex. pause café, stress…';
-      ta.rows = 5;
-
-      const actions = document.createElement('div');
-      actions.className = 'coach-onboard-actions';
-
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'btn';
-      cancel.textContent = 'Annuler';
-      cancel.addEventListener('click', () => {
-        void abandonActive();
-      });
-
-      const submit = document.createElement('button');
-      submit.type = 'button';
-      submit.className = 'btn btn-primary';
-      submit.textContent = 'Valider';
-      submit.disabled = true;
-
-      const syncDisabled = () => {
-        submit.disabled = !ta.value.trim();
-      };
-      ta.addEventListener('input', syncDisabled);
-
-      submit.addEventListener('click', () => {
-        void (async () => {
-          const id = activeId;
-          if (!id) return;
-          const saved = await validateEnvie(store, id, ta.value);
-          if (!saved) {
-            syncDisabled();
-            return;
-          }
-          activeId = null;
-          clearDom();
-          toast('Envie enregistrée');
-        })();
-      });
-
-      actions.append(cancel, submit);
-      sheet.append(grab, title, lede, ta, actions);
-      host.append(backdrop, sheet);
-      document.body.appendChild(host);
-      ta.focus();
+      activeEnvieId = row.id;
+      step = 'envie';
+      renderEnvie('');
     })().finally(() => {
       openLock = null;
     });
     return openLock;
   }
 
+  /**
+   * @param {string} draft
+   */
+  function renderEnvie(draft) {
+    clearDom();
+    host = document.createElement('div');
+    host.id = 'coach-envie-flow-host';
+    host.className = 'coach-flow-full';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-modal', 'true');
+    host.setAttribute('aria-labelledby', 'coach-envie-title');
+
+    const header = document.createElement('header');
+    header.className = 'coach-flow-full-header';
+    const titles = document.createElement('div');
+    const title = document.createElement('h2');
+    title.id = 'coach-envie-title';
+    title.className = 'coach-onboard-title';
+    title.textContent = 'J’ai envie';
+    const lede = document.createElement('p');
+    lede.className = 'coach-onboard-lede';
+    lede.textContent =
+      'Dicte ou tape. Rien n’est enregistré tant que tu ne valides pas.';
+    titles.append(title, lede);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'coach-flow-full-close';
+    close.setAttribute('aria-label', 'Abandonner l’envie');
+    close.textContent = '×';
+    close.addEventListener('click', () => {
+      void abandonActive();
+    });
+    header.append(titles, close);
+
+    const dictRow = document.createElement('div');
+    dictRow.className = 'coach-envie-dict-row';
+    const dictBtn = document.createElement('button');
+    dictBtn.type = 'button';
+    dictBtn.className = 'btn coach-envie-dict-btn';
+    dictBtn.textContent = isDictationSupported() ? 'Dicter' : 'Dictée indisponible';
+    dictBtn.disabled = !isDictationSupported();
+    dictRow.appendChild(dictBtn);
+
+    const privacy = document.createElement('p');
+    privacy.className = 'coach-envie-privacy';
+    privacy.hidden = !privacyShown;
+    privacy.textContent = AUDIO_SPEECH_BROWSER;
+
+    const ta = document.createElement('textarea');
+    ta.className = 'coach-envie-draft';
+    ta.setAttribute('aria-label', 'Texte de l’envie');
+    ta.placeholder = 'Ex. pause café, stress…';
+    ta.rows = 5;
+    ta.value = draft;
+
+    const actions = document.createElement('div');
+    actions.className = 'coach-onboard-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn';
+    cancel.textContent = 'Annuler';
+    cancel.addEventListener('click', () => {
+      void abandonActive();
+    });
+    const submit = document.createElement('button');
+    submit.type = 'button';
+    submit.className = 'btn btn-primary';
+    submit.textContent = 'Valider';
+    submit.disabled = !ta.value.trim();
+
+    const syncDisabled = () => {
+      submit.disabled = !ta.value.trim();
+    };
+    ta.addEventListener('input', syncDisabled);
+
+    dictBtn.addEventListener('click', () => {
+      privacyShown = true;
+      privacy.hidden = false;
+      if (dictation) {
+        stopDictation();
+        dictBtn.textContent = 'Dicter';
+        return;
+      }
+      dictBtn.textContent = 'Écoute…';
+      dictation = startDictation({
+        onPartial: (t) => {
+          ta.value = (ta.dataset.base || ta.value.replace(/\s*$/, '') + ' ' + t).trim();
+          syncDisabled();
+        },
+        onFinal: (t) => {
+          const base = ta.dataset.base || '';
+          const next = (base ? base + ' ' : '') + t;
+          ta.value = next.trim();
+          ta.dataset.base = ta.value;
+          syncDisabled();
+        },
+        onError: () => {
+          stopDictation();
+          dictBtn.textContent = 'Dicter';
+          toast('Dictée interrompue');
+        },
+        onEnd: () => {
+          dictation = null;
+          dictBtn.textContent = 'Dicter';
+        },
+      });
+      ta.dataset.base = ta.value.trim();
+    });
+
+    submit.addEventListener('click', () => {
+      void (async () => {
+        stopDictation();
+        const id = activeEnvieId;
+        if (!id) return;
+        const store = createIdbEnvieStore();
+        const saved = await validateEnvie(store, id, ta.value);
+        if (!saved) {
+          syncDisabled();
+          return;
+        }
+        await showPropose(saved);
+      })();
+    });
+
+    actions.append(cancel, submit);
+    host.append(header, dictRow, privacy, ta, actions);
+    document.body.appendChild(host);
+    ta.focus();
+  }
+
+  /**
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   */
+  async function showPropose(envie) {
+    step = 'propose';
+    clearDom();
+    host = document.createElement('div');
+    host.id = 'coach-envie-flow-host';
+    host.className = 'coach-flow-full';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-modal', 'true');
+    host.setAttribute('aria-labelledby', 'coach-propose-title');
+
+    const header = document.createElement('header');
+    header.className = 'coach-flow-full-header';
+    const titles = document.createElement('div');
+    const title = document.createElement('h2');
+    title.id = 'coach-propose-title';
+    title.className = 'coach-onboard-title';
+    title.textContent = 'Trois pistes';
+    const lede = document.createElement('p');
+    lede.className = 'coach-onboard-lede';
+    lede.textContent = 'Chargement des propositions…';
+    titles.append(title, lede);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'coach-flow-full-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '×';
+    close.addEventListener('click', () => {
+      void abandonActive();
+    });
+    header.append(titles, close);
+    host.appendChild(header);
+    document.body.appendChild(host);
+
+    const ctx = await getProposeContext();
+    if (!ctx?.substance || !ctx?.timezone) {
+      lede.textContent = 'Profil Coach introuvable — impossible de proposer.';
+      toast('Contexte Coach manquant');
+      const actionsOnly = document.createElement('div');
+      actionsOnly.className = 'coach-onboard-actions';
+      const fermerEarly = document.createElement('button');
+      fermerEarly.type = 'button';
+      fermerEarly.className = 'btn';
+      fermerEarly.textContent = 'Fermer';
+      fermerEarly.addEventListener('click', () => {
+        void abandonActive();
+      });
+      actionsOnly.appendChild(fermerEarly);
+      host.appendChild(actionsOnly);
+      return;
+    }
+    const { data: sessionData } = await supabase.auth.getSession();
+    const hasAuth = Boolean(sessionData.session?.access_token);
+    let localDate = new Date().toISOString().slice(0, 10);
+    try {
+      localDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: ctx.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    } catch {
+      /* keep ISO slice */
+    }
+    const summary = {
+      substance: ctx.substance,
+      timezone: ctx.timezone,
+      localDate,
+      texteEnvieValide: String(envie.texteValide || ''),
+      idsCatalogueAutorises: CATALOGUE_IDS,
+      idsListePerso: ctx.idsListePerso || [],
+      mode: ctx.mode,
+      consoHabituelleJour: ctx.consoHabituelleJour,
+      objectifSemaine: ctx.objectifSemaine,
+      debutAbstinence: ctx.debutAbstinence,
+      conso7jConfirmes: ctx.conso7jConfirmes,
+    };
+
+    const resolved = await resolveDisplayProposeIds({
+      hasAuth,
+      requestPropose: requestCoachPropose,
+      summary,
+      idempotencyKey: `envie-propose-${envie.id}`,
+    });
+    // Edge : ≤3 IDs. Catalogue local / repli : liste complète pour choisir (ADR 0008).
+    if (resolved.source === 'edge' && resolved.ids.length) {
+      proposedIds = resolved.ids;
+    } else {
+      proposedIds = [...CATALOGUE_IDS];
+    }
+
+    const prop = await saveProposition(createIdbPropStore(), {
+      envieId: envie.id,
+      catalogueIds: proposedIds.filter((id) => CATALOGUE_IDS.includes(id)),
+      persoIds: proposedIds.filter((id) => !CATALOGUE_IDS.includes(id)),
+    });
+    activePropositionId = prop.id;
+    activeEnvieId = envie.id;
+
+    if (resolved.source === 'edge') {
+      lede.textContent = 'Choisis une aide (proposition IA).';
+    } else if (resolved.error) {
+      lede.textContent =
+        'Catalogue local (IA indisponible). Choisis une action ou ferme.';
+      toast('Propositions IA indisponibles — catalogue local');
+    } else {
+      lede.textContent = 'Catalogue local — choisis une action.';
+    }
+
+    const cards = document.createElement('div');
+    cards.className = 'coach-propose-cards';
+    for (const id of proposedIds) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'coach-propose-card';
+      const strong = document.createElement('strong');
+      strong.textContent = catalogueLabel(id);
+      const meta = document.createElement('span');
+      meta.textContent = id;
+      btn.append(strong, meta);
+      btn.addEventListener('click', () => {
+        showPlan(envie, id);
+      });
+      cards.appendChild(btn);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'coach-onboard-actions';
+    const proche = document.createElement('button');
+    proche.type = 'button';
+    proche.className = 'btn';
+    proche.textContent = 'Situation proche…';
+    proche.addEventListener('click', () => {
+      const alt = CATALOGUE_IDS.find((id) => !proposedIds.includes(id));
+      if (alt) showPlan(envie, alt);
+      else toast('Aucune autre action catalogue');
+    });
+    const fermer = document.createElement('button');
+    fermer.type = 'button';
+    fermer.className = 'btn';
+    fermer.textContent = 'Fermer';
+    fermer.addEventListener('click', () => {
+      void abandonActive();
+    });
+    actions.append(proche, fermer);
+    host.append(cards, actions);
+  }
+
+  /**
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   * @param {string} actionId
+   */
+  async function showPlan(envie, actionId) {
+    step = 'plan';
+    selectedActionId = actionId;
+    const plans = await createIdbPlanStore().list();
+    const active = getActivePlan(plans);
+
+    clearDom();
+    host = document.createElement('div');
+    host.id = 'coach-envie-flow-host';
+    host.className = 'coach-flow-full';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-modal', 'true');
+    host.setAttribute('aria-labelledby', 'coach-plan-title');
+
+    const header = document.createElement('header');
+    header.className = 'coach-flow-full-header';
+    const titles = document.createElement('div');
+    const title = document.createElement('h2');
+    title.id = 'coach-plan-title';
+    title.className = 'coach-onboard-title';
+    title.textContent = 'Composer le plan';
+    const lede = document.createElement('p');
+    lede.className = 'coach-onboard-lede';
+    lede.textContent =
+      'Confirmer remplace l’actif. Annuler le laisse intact.';
+    titles.append(title, lede);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'coach-flow-full-close';
+    close.setAttribute('aria-label', 'Annuler');
+    close.textContent = '×';
+    close.addEventListener('click', () => {
+      void abandonActive();
+    });
+    header.append(titles, close);
+
+    const split = document.createElement('div');
+    split.className = 'coach-plan-split';
+
+    const form = document.createElement('div');
+    form.className = 'coach-plan-form';
+
+    if (active) {
+      const note = document.createElement('p');
+      note.className = 'coach-plan-active-note';
+      note.textContent = `Plan actif inchangé : ${active.libelle}`;
+      form.appendChild(note);
+    }
+
+    const fieldAction = field('Action', catalogueLabel(actionId), true);
+    const libelleInput = /** @type {HTMLInputElement} */ (
+      field('Libellé situation', String(envie.texteValide || ''), false).querySelector(
+        'input',
+      )
+    );
+    const dureeInput = /** @type {HTMLInputElement} */ (
+      field('Durée (jours)', '3', false, 'number').querySelector('input')
+    );
+    dureeInput.min = '1';
+    dureeInput.max = '30';
+
+    const toggle = document.createElement('div');
+    toggle.className = 'coach-plan-toggle';
+    const toggleLabel = document.createElement('span');
+    toggleLabel.textContent = 'Rappel';
+    const checkWrap = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    checkWrap.append(check, document.createTextNode(' activer'));
+    toggle.append(toggleLabel, checkWrap);
+
+    const timeField = field('Heure', '18:30', false, 'time');
+    timeField.hidden = true;
+    const timeInput = /** @type {HTMLInputElement} */ (
+      timeField.querySelector('input')
+    );
+    check.addEventListener('change', () => {
+      timeField.hidden = !check.checked;
+      refreshPreview();
+    });
+
+    form.append(
+      fieldAction,
+      libelleInput.parentElement,
+      dureeInput.parentElement,
+      toggle,
+      timeField,
+    );
+
+    const preview = document.createElement('div');
+    preview.className = 'coach-plan-preview';
+    const previewKicker = document.createElement('div');
+    previewKicker.className = 'coach-plan-preview-kicker';
+    previewKicker.textContent = 'Brouillon (pas encore actif)';
+    const previewTitle = document.createElement('p');
+    previewTitle.className = 'coach-plan-preview-title';
+    const previewMeta = document.createElement('p');
+    previewMeta.className = 'coach-plan-preview-meta';
+    const previewActive = document.createElement('p');
+    previewActive.className = 'coach-plan-preview-active';
+    preview.append(previewKicker, previewTitle, previewMeta, previewActive);
+
+    function refreshPreview() {
+      previewTitle.textContent = libelleInput.value.trim() || '…';
+      previewMeta.textContent = `${catalogueLabel(actionId)} · ${dureeInput.value || 3} j · rappel ${
+        check.checked ? timeInput.value || '—' : 'off'
+      }`;
+      previewActive.textContent = active
+        ? `Toujours actif : ${active.libelle}`
+        : 'Aucun plan actif pour l’instant';
+    }
+    libelleInput.addEventListener('input', () => {
+      confirm.disabled = !libelleInput.value.trim();
+      refreshPreview();
+    });
+    dureeInput.addEventListener('input', refreshPreview);
+    timeInput.addEventListener('input', refreshPreview);
+    refreshPreview();
+
+    const actions = document.createElement('div');
+    actions.className = 'coach-onboard-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn';
+    cancel.textContent = 'Annuler';
+    cancel.addEventListener('click', () => {
+      void abandonActive();
+    });
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'btn btn-primary';
+    confirm.textContent = 'Confirmer';
+    confirm.disabled = !libelleInput.value.trim();
+    confirm.addEventListener('click', () => {
+      void (async () => {
+        const duree = Number(dureeInput.value);
+        /** @type {{ envieId: string, propositionId?: string, actionId: string, libelle: string, dureeJours: number, rappelAt?: number }} */
+        const payload = {
+          envieId: envie.id,
+          actionId,
+          libelle: libelleInput.value,
+          dureeJours: Number.isFinite(duree) && duree > 0 ? duree : 3,
+        };
+        if (activePropositionId) payload.propositionId = activePropositionId;
+        if (check.checked && timeInput.value) {
+          const [hh, mm] = timeInput.value.split(':').map(Number);
+          const d = new Date();
+          d.setHours(hh || 0, mm || 0, 0, 0);
+          payload.rappelAt = d.getTime();
+        }
+        const saved = await acceptPlan(createIdbPlanStore(), payload);
+        if (!saved) {
+          toast('Libellé requis');
+          return;
+        }
+        activeEnvieId = null;
+        clearDom();
+        toast('Plan confirmé');
+      })();
+    });
+    actions.append(cancel, confirm);
+    form.appendChild(actions);
+
+    split.append(form, preview);
+    host.append(header, split);
+    document.body.appendChild(host);
+    libelleInput.focus();
+  }
+
+  /**
+   * @param {string} label
+   * @param {string} value
+   * @param {boolean} readOnly
+   * @param {string} [type]
+   */
+  function field(label, value, readOnly, type = 'text') {
+    const wrap = document.createElement('div');
+    wrap.className = 'coach-plan-field';
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.type = type;
+    input.value = value;
+    input.readOnly = readOnly;
+    if (readOnly) input.setAttribute('aria-readonly', 'true');
+    lab.appendChild(input);
+    // associate: put label text then input as siblings for CSS
+    wrap.textContent = '';
+    const span = document.createElement('span');
+    span.className = 'coach-plan-field-label';
+    span.textContent = label;
+    wrap.append(span, input);
+    return wrap;
+  }
+
   return { open, abandonActive };
 }
 
 /**
- * CTA pleine largeur sous le pourquoi (variante A).
+ * CTA pleine largeur sous le pourquoi (variante A CONSO-29).
  * @param {{ onOpen: () => void }} opts
  */
 export function buildEnvieCta(opts) {
