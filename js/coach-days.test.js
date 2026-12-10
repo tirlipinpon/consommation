@@ -4,12 +4,14 @@ import {
   assertLocalDate,
   checkinLevelLabel,
   clearZeroDayForLocalDate,
+  confirmZeroDay,
   createMemoryCheckinStore,
   createMemoryZeroStore,
   daysForExport,
   deleteCheckinTracking,
   getCheckinForDay,
   getZeroForDay,
+  reconcileZeroDaysWithEvents,
   syncCheckins,
   upsertCheckin,
   upsertZeroDay,
@@ -106,6 +108,40 @@ test('clearZeroDayForLocalDate retire et file le delete sync', async () => {
   assert.equal(cleared?.id, row.id);
   assert.equal((await store.list()).length, 0);
   assert.equal(await clearZeroDayForLocalDate(store, 'cigarette', '2026-03-09'), null);
+});
+
+test('confirmZeroDay refuse si conso du jour > 0', async () => {
+  const store = createMemoryZeroStore();
+  const events = [{ type: 'cigarette', ts: Date.parse('2026-03-09T12:00:00Z') }];
+  const refused = await confirmZeroDay(
+    store,
+    { substance: 'cigarette', localDate: '2026-03-09' },
+    events,
+    'UTC',
+    1000,
+  );
+  assert.equal(refused, null);
+  assert.equal((await store.list()).length, 0);
+  const ok = await confirmZeroDay(
+    store,
+    { substance: 'cigarette', localDate: '2026-03-09' },
+    [],
+    'UTC',
+    1000,
+  );
+  assert.equal(ok?.localDate, '2026-03-09');
+});
+
+test('reconcileZeroDaysWithEvents retire les zéros incompatibles', async () => {
+  const store = createMemoryZeroStore();
+  await upsertZeroDay(store, { substance: 'cigarette', localDate: '2026-03-09' }, 1);
+  await upsertZeroDay(store, { substance: 'cigarette', localDate: '2026-03-10' }, 2);
+  const events = [{ type: 'cigarette', ts: Date.parse('2026-03-09T12:00:00Z') }];
+  const n = await reconcileZeroDaysWithEvents(store, events, 'cigarette', 'UTC');
+  assert.equal(n, 1);
+  const left = await store.list();
+  assert.equal(left.length, 1);
+  assert.equal(left[0].localDate, '2026-03-10');
 });
 
 test('export days section', async () => {

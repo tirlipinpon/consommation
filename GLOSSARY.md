@@ -49,7 +49,7 @@ Nouveau plafond semaine programmé pour le prochain **Jour local** ; le plafond 
 _Avoid_: Édition instantanée mid-day, conflation avec pending réglages
 
 **Tableau de bord mince**:
-Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, emplacements objectif ou compteur, économies si données réelles. Pas de santé / cagnotte / badges.
+Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, Check-in, **Jour zéro**, emplacement Objectif ou Compteur. Économies seulement quand les données 7/7 existent. Pas de santé / cagnotte / badges.
 _Avoid_: Dashboard riche, onglet dédié, stats inventées
 
 **Compte**:

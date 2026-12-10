@@ -12,6 +12,7 @@ import {
   canConfirmZeroDay,
   coachConsoUnitLabel,
   countCoachConso7d,
+  effectiveZeroDay,
 } from './coach-dashboard.js';
 import {
   applyPendingObjectifIfDue,
@@ -29,12 +30,13 @@ import {
 import {
   checkinLevelLabel,
   clearZeroDayForLocalDate,
+  confirmZeroDay,
   createIdbCheckinStore,
   createIdbZeroStore,
   getCheckinForDay,
   getZeroForDay,
+  reconcileZeroDaysWithEvents,
   upsertCheckin,
-  upsertZeroDay,
 } from './coach-days.js';
 import { getAllSmokes } from './db.js';
 
@@ -88,8 +90,11 @@ export async function bindCoachDashboardUi({ mount }) {
     const checkinStore = createIdbCheckinStore();
     const zeroStore = createIdbZeroStore();
     const checkin = await getCheckinForDay(checkinStore, eff.substance, today);
-    const zero = await getZeroForDay(zeroStore, eff.substance, today);
     const canZero = canConfirmZeroDay(events, eff.substance, tz, today);
+    // Heal sync/LWW : Jour zéro incompatible avec conso → retire (ADR 0005)
+    await reconcileZeroDaysWithEvents(zeroStore, events, eff.substance, tz);
+    const zeroRaw = await getZeroForDay(zeroStore, eff.substance, today);
+    const zero = effectiveZeroDay(zeroRaw, canZero);
     mount.appendChild(
       buildDashboard(
         profile,
@@ -102,6 +107,8 @@ export async function bindCoachDashboardUi({ mount }) {
         zero,
         zeroStore,
         canZero,
+        events,
+        tz,
       ),
     );
   }
@@ -117,6 +124,8 @@ export async function bindCoachDashboardUi({ mount }) {
    * @param {CoachZeroDay|null} zero
    * @param {ReturnType<typeof createIdbZeroStore>} zeroStore
    * @param {boolean} canZero
+   * @param {{ type?: string, ts: number }[]} events
+   * @param {string} tz
    */
   function buildDashboard(
     profile,
@@ -129,6 +138,8 @@ export async function bindCoachDashboardUi({ mount }) {
     zero,
     zeroStore,
     canZero,
+    events,
+    tz,
   ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
@@ -164,7 +175,7 @@ export async function bindCoachDashboardUi({ mount }) {
       slots.appendChild(buildObjectifSlot(profile, conso7, store));
     }
     slots.appendChild(
-      buildZeroSlot(eff.substance, today, zero, zeroStore, canZero),
+      buildZeroSlot(eff.substance, today, zero, zeroStore, canZero, events, tz),
     );
 
     grid.append(whyPanel, slots);
@@ -178,9 +189,11 @@ export async function bindCoachDashboardUi({ mount }) {
    * @param {CoachZeroDay|null} zero
    * @param {ReturnType<typeof createIdbZeroStore>} zeroStore
    * @param {boolean} canZero
+   * @param {{ type?: string, ts: number }[]} events
+   * @param {string} tz
    */
-  function buildZeroSlot(substance, today, zero, zeroStore, canZero) {
-    const confirmed = Boolean(zero);
+  function buildZeroSlot(substance, today, zero, zeroStore, canZero, events, tz) {
+    const confirmed = Boolean(effectiveZeroDay(zero, canZero));
     const obj = document.createElement('div');
     obj.className =
       'coach-dash-slot coach-zero-slot' +
@@ -231,8 +244,13 @@ export async function bindCoachDashboardUi({ mount }) {
       }
       chip.addEventListener('click', () => {
         void (async () => {
-          if (!canZero) return;
-          await upsertZeroDay(zeroStore, { substance, localDate: today });
+          const row = await confirmZeroDay(
+            zeroStore,
+            { substance, localDate: today },
+            events,
+            tz,
+          );
+          if (!row) return;
           document.dispatchEvent(new Event('conso:coach-changed'));
         })();
       });

@@ -4,6 +4,7 @@ import {
   canConfirmZeroDay,
   countCoachConso7d,
   countCoachConsoOnLocalDay,
+  effectiveZeroDay,
 } from './coach-dashboard.js';
 
 test('countCoachConsoOnLocalDay : compte la substance sur un Jour local', () => {
@@ -30,6 +31,13 @@ test('canConfirmZeroDay : vrai seulement si conso du jour = 0', () => {
   assert.equal(canConfirmZeroDay(empty, 'cigarette', 'UTC', '2026-06-15'), true);
   assert.equal(canConfirmZeroDay(withSmoke, 'cigarette', 'UTC', '2026-06-15'), false);
   assert.equal(canConfirmZeroDay(withSmoke, 'verre', 'UTC', '2026-06-15'), true);
+});
+
+test('effectiveZeroDay : ignore un Jour zéro si conso incompatible', () => {
+  const zero = { id: 'z1', substance: 'cigarette', localDate: '2026-06-15', updatedAt: 1 };
+  assert.equal(effectiveZeroDay(zero, true), zero);
+  assert.equal(effectiveZeroDay(zero, false), null);
+  assert.equal(effectiveZeroDay(null, true), null);
 });
 
 test('countCoachConso7d : compte seulement la substance coachée dans la fenêtre', () => {

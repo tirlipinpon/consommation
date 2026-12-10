@@ -2288,6 +2288,9 @@ a {
   background: var(--sous-moyenne-soft, rgba(47, 107, 79, 0.22));
   border-color: rgba(47, 107, 79, 0.35);
 }
+.coach-zero-slot.is-blocked {
+  opacity: 0.92;
+}
 .coach-zero-meta {
   display: flex;
   flex-direction: column;

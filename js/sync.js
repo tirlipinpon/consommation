@@ -3,6 +3,7 @@ import { supabase } from './supabase-client.js';
 import {
   clearPendingProfileDeletes,
   createIdbProfileStore,
+  getProfile,
   readPendingProfileDeletes,
   syncProfile,
 } from './coach-profile.js';
@@ -12,12 +13,14 @@ import {
   clearZeroPendingDeletes,
   createIdbCheckinStore,
   createIdbZeroStore,
+  reconcileZeroDaysWithEvents,
   syncCheckins,
   syncZeroDays,
   takeCheckinPendingDeletes,
   takeZeroPendingDeletes,
 } from './coach-days.js';
 import { createSupabaseCheckinRemote, createSupabaseZeroRemote } from './coach-days-remote.js';
+import { getEffectiveProfile } from './coach-settings.js';
 import {
   clearEnviePending,
   clearPlanPending,
@@ -219,13 +222,25 @@ export async function fullSync() {
 
   try {
     const zeroPending = takeZeroPendingDeletes();
+    const zeroStore = createIdbZeroStore();
     const zeroResult = await syncZeroDays({
-      store: createIdbZeroStore(),
+      store: zeroStore,
       remote: createSupabaseZeroRemote(userId, withTimeout),
       userId,
       deletedIds: zeroPending,
     });
     if (zeroResult.deleted) clearZeroPendingDeletes();
+    // ADR 0005 — après pull events + zeros, retirer les Jour zéro incompatibles
+    const profile = await getProfile(createIdbProfileStore());
+    if (profile) {
+      const eff = getEffectiveProfile(profile) || profile;
+      await reconcileZeroDaysWithEvents(
+        zeroStore,
+        await getAllSmokes(),
+        eff.substance,
+        eff.timezone || 'UTC',
+      );
+    }
   } catch (err) {
     console.error('sync coach zero days', err);
   }
