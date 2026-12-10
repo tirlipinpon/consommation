@@ -33,6 +33,7 @@ URL déployée : https://black-sky-09690540f.6.azurestaticapps.net/
 
 ## Hors v1
 
-Objectifs anti-tabac / anti-alcool, notifications push, UI Dictée / Coach complète, raccourci +1 verre, polish iOS, stats avancées.
+Objectifs anti-tabac / anti-alcool, UI Dictée / Coach complète, CRUD Rappels produit, raccourci +1 verre, polish iOS, stats avancées.  
+Notification push serveur : possible avec Compte sur Android Chrome (spike go) ; pas promis sans Compte / hors Android.
 
 Compte optionnel = sync cloud (événements + profil coach). Détail données / audio / IA : page Confidentialité.
