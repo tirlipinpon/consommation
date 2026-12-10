@@ -17,11 +17,15 @@ Le suivi local des **Événements** (saisie +1, undo, calendrier, bilans). Exist
 _Avoid_: Journal, tracker, diary
 
 **Coach**:
-Couche optionnelle d’accompagnement (objectif, check-in, envie, plan) activée seulement après onboarding complet. N’impose pas un programme d’arrêt.
+Couche optionnelle d’accompagnement (objectif, check-in, envie, plan) activée seulement après onboarding **complet** (pourquoi non vide). N’impose pas un programme d’arrêt.
 _Avoid_: Coaching program, therapy, quit plan imposé
 
+**Onboarding coach**:
+Parcours opt-in qui crée puis complète le **Profil coach** (substance / conso / mode, puis pourquoi + prix). Sans pourquoi non vide, le Coach n’est pas « complet » (features gated) ; le **Carnet** reste utilisable.
+_Avoid_: Forced signup wall, onglet Profil
+
 **Profil coach**:
-Les réglages d’accompagnement pour **une** substance active (mode, conso habituelle/jour, prix, pourquoi, début d’abstinence). Distinct du compte de connexion.
+Les réglages d’accompagnement pour **une** substance active (mode, conso habituelle/jour, prix, pourquoi, début d’abstinence). Distinct du compte de connexion. Profil sans pourquoi = onboarding incomplet.
 _Avoid_: User profile, compte, settings génériques
 
 **Compte**:

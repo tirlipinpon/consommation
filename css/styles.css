@@ -1668,6 +1668,48 @@ a {
   color: var(--ink);
   font-size: 0.95rem;
 }
+.coach-onboard-pourquoi {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 5rem;
+  resize: vertical;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, var(--surface));
+  color: var(--ink);
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  line-height: 1.45;
+}
+.coach-onboard-pourquoi::placeholder {
+  color: var(--ink-soft);
+}
+.coach-onboard-pourquoi:focus-visible,
+.coach-onboard-prix:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.coach-onboard-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.coach-onboard-prix {
+  max-width: 7rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, var(--surface));
+  color: var(--ink);
+  padding: 0.65rem 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.coach-onboard-price-unit {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
