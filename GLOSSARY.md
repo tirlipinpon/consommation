@@ -48,6 +48,18 @@ _Avoid_: Craving log flou, « urge » sans statut
 Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.
 _Avoid_: Advice free-text, réponse LLM brute stockée
 
+**Catalogue**:
+Liste versionnée d’actions d’aide, chacune avec un ID stable. Seuls ces IDs (plus la liste perso) peuvent figurer dans une **Proposition IA**.
+_Avoid_: Free-text tips, prompts bruts stockés
+
+**Quota IA**:
+Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas.
+_Avoid_: Rate limit HTTP générique, quota mensuel
+
+**Clé d’idempotence**:
+Identifiant fourni par le client pour une demande de génération ; une même clé rejouée renvoie le même résultat sans second appel modèle.
+_Avoid_: Request id opaque non garanti
+
 **Plan**:
 Engagement accepté par l’utilisateur (action, libellé, rappel, durée), distinct de la **Proposition IA** seulement affichée.
 _Avoid_: Suggestion, tip
