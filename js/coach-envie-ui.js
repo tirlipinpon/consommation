@@ -21,113 +21,126 @@ export function createEnvieSheetController(opts = {}) {
   let host = null;
   /** @type {string | null} */
   let activeId = null;
+  /** @type {Promise<void> | null} */
+  let openLock = null;
 
-  function clear() {
+  function clearDom() {
     host?.remove();
     host = null;
   }
 
-  async function abandonActive() {
+  /**
+   * Ferme la feuille et abandonne l’Envie active si besoin (refresh / dismiss).
+   * @param {{ silent?: boolean }} [opts]
+   */
+  async function abandonActive(opts = {}) {
     const id = activeId;
     activeId = null;
-    clear();
+    clearDom();
     if (!id) return;
     await abandonEnvie(createIdbEnvieStore(), id);
-    toast('Envie abandonnée');
+    if (!opts.silent) toast('Envie abandonnée');
   }
 
   /**
    * Ouvre le parcours : abandonne les ouvertes, crée une Envie, feuille de saisie.
+   * Sérialisé : un seul open à la fois (double-tap partage la même promesse).
    */
-  async function open() {
-    clear();
-    const store = createIdbEnvieStore();
-    await abandonOpenEnvies(store);
-    const row = await openEnvie(store);
-    activeId = row.id;
+  function open() {
+    if (openLock) return openLock;
+    openLock = (async () => {
+      await abandonActive({ silent: true });
+      const store = createIdbEnvieStore();
+      await abandonOpenEnvies(store);
+      const row = await openEnvie(store);
+      activeId = row.id;
 
-    host = document.createElement('div');
-    host.id = 'coach-envie-sheet-host';
+      host = document.createElement('div');
+      host.id = 'coach-envie-sheet-host';
 
-    const backdrop = document.createElement('button');
-    backdrop.type = 'button';
-    backdrop.className = 'coach-settings-backdrop';
-    backdrop.setAttribute('aria-label', 'Abandonner l’envie');
-    backdrop.addEventListener('click', () => {
-      void abandonActive();
+      const backdrop = document.createElement('button');
+      backdrop.type = 'button';
+      backdrop.className = 'coach-settings-backdrop';
+      backdrop.setAttribute('aria-label', 'Abandonner l’envie');
+      backdrop.addEventListener('click', () => {
+        void abandonActive();
+      });
+
+      const sheet = document.createElement('div');
+      sheet.className = 'coach-settings-sheet coach-envie-sheet';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-labelledby', 'coach-envie-title');
+
+      const grab = document.createElement('div');
+      grab.className = 'coach-settings-grab';
+      grab.setAttribute('aria-hidden', 'true');
+
+      const title = document.createElement('h2');
+      title.id = 'coach-envie-title';
+      title.className = 'coach-onboard-title';
+      title.textContent = 'J’ai envie';
+
+      const lede = document.createElement('p');
+      lede.className = 'coach-onboard-lede';
+      lede.textContent =
+        'Décris l’envie. Rien n’est enregistré tant que tu ne valides pas.';
+
+      const ta = document.createElement('textarea');
+      ta.className = 'coach-envie-draft';
+      ta.setAttribute('aria-label', 'Texte de l’envie');
+      ta.placeholder = 'Ex. pause café, stress…';
+      ta.rows = 5;
+
+      const actions = document.createElement('div');
+      actions.className = 'coach-onboard-actions';
+
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn';
+      cancel.textContent = 'Annuler';
+      cancel.addEventListener('click', () => {
+        void abandonActive();
+      });
+
+      const submit = document.createElement('button');
+      submit.type = 'button';
+      submit.className = 'btn btn-primary';
+      submit.textContent = 'Valider';
+      submit.disabled = true;
+
+      const syncDisabled = () => {
+        submit.disabled = !ta.value.trim();
+      };
+      ta.addEventListener('input', syncDisabled);
+
+      submit.addEventListener('click', () => {
+        void (async () => {
+          const id = activeId;
+          if (!id) return;
+          const saved = await validateEnvie(store, id, ta.value);
+          if (!saved) {
+            syncDisabled();
+            return;
+          }
+          activeId = null;
+          clearDom();
+          toast('Envie enregistrée');
+        })();
+      });
+
+      actions.append(cancel, submit);
+      sheet.append(grab, title, lede, ta, actions);
+      host.append(backdrop, sheet);
+      document.body.appendChild(host);
+      ta.focus();
+    })().finally(() => {
+      openLock = null;
     });
-
-    const sheet = document.createElement('div');
-    sheet.className = 'coach-settings-sheet coach-envie-sheet';
-    sheet.setAttribute('role', 'dialog');
-    sheet.setAttribute('aria-modal', 'true');
-    sheet.setAttribute('aria-labelledby', 'coach-envie-title');
-
-    const grab = document.createElement('div');
-    grab.className = 'coach-settings-grab';
-    grab.setAttribute('aria-hidden', 'true');
-
-    const title = document.createElement('h2');
-    title.id = 'coach-envie-title';
-    title.className = 'coach-onboard-title';
-    title.textContent = 'J’ai envie';
-
-    const lede = document.createElement('p');
-    lede.className = 'coach-onboard-lede';
-    lede.textContent =
-      'Décris l’envie. Rien n’est enregistré tant que tu ne valides pas.';
-
-    const ta = document.createElement('textarea');
-    ta.className = 'coach-envie-draft';
-    ta.setAttribute('aria-label', 'Texte de l’envie');
-    ta.placeholder = 'Ex. pause café, stress…';
-    ta.rows = 5;
-
-    const actions = document.createElement('div');
-    actions.className = 'coach-onboard-actions';
-
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'btn';
-    cancel.textContent = 'Annuler';
-    cancel.addEventListener('click', () => {
-      void abandonActive();
-    });
-
-    const submit = document.createElement('button');
-    submit.type = 'button';
-    submit.className = 'btn btn-primary';
-    submit.textContent = 'Valider';
-    submit.disabled = true;
-
-    const syncDisabled = () => {
-      submit.disabled = !ta.value.trim();
-    };
-    ta.addEventListener('input', syncDisabled);
-
-    submit.addEventListener('click', () => {
-      void (async () => {
-        const id = activeId;
-        if (!id) return;
-        const saved = await validateEnvie(store, id, ta.value);
-        if (!saved) {
-          syncDisabled();
-          return;
-        }
-        activeId = null;
-        clear();
-        toast('Envie enregistrée');
-      })();
-    });
-
-    actions.append(cancel, submit);
-    sheet.append(grab, title, lede, ta, actions);
-    host.append(backdrop, sheet);
-    document.body.appendChild(host);
-    ta.focus();
+    return openLock;
   }
 
-  return { open, clear, abandonActive };
+  return { open, abandonActive };
 }
 
 /**

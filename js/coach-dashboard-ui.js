@@ -70,7 +70,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
 
   async function refresh() {
     closeSheet();
-    envieSheet.clear();
+    await envieSheet.abandonActive({ silent: true });
     const store = createIdbProfileStore();
     let profile = await getProfile(store);
     mount.innerHTML = '';
