@@ -1,12 +1,12 @@
-const CACHE = 'consommation-v50-settings';
+const CACHE = 'consommation-v51-dashboard';
 const ASSETS = [
   './',
   './index.html',
   './log.html',
   './privacy.html',
-  './css/styles.css?v=35',
+  './css/styles.css?v=36',
   './js/db.js',
-  './js/app.js?v=50',
+  './js/app.js?v=51',
   './js/bilan.js?v=1',
   './js/timeline.js?v=25',
   './js/theme.js',
@@ -21,6 +21,8 @@ const ASSETS = [
   './js/coach-onboarding.js',
   './js/coach-onboarding-ui.js',
   './js/coach-settings.js',
+  './js/coach-dashboard.js',
+  './js/coach-dashboard-ui.js',
   './js/coach-collection.js',
   './js/coach-profile.js',
   './js/coach-profile-remote.js',

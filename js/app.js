@@ -15,6 +15,9 @@ import {
 } from './db.js';
 import { bindAuthUi } from './auth.js';
 import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
+import { bindCoachDashboardUi } from './coach-dashboard-ui.js';
+import { isCoachComplete } from './coach-onboarding.js';
+import { getEffectiveProfile } from './coach-settings.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
@@ -192,9 +195,16 @@ async function refreshToday() {
   undoVerreBtn.disabled = !lastVerre;
 }
 
+/** @type {'cigarette'|'verre'|null} */
+let coachedTrackHiddenGoal = null;
+
 async function refreshViews() {
   await refreshToday();
   cachedEvents = await getAllSmokes();
+  const profile = await getProfile(createIdbProfileStore());
+  const eff =
+    profile && isCoachComplete(profile) ? getEffectiveProfile(profile) || profile : null;
+  coachedTrackHiddenGoal = eff?.substance === 'verre' ? 'verre' : eff ? 'cigarette' : null;
   renderBilan(cachedEvents);
   renderHomeChart(cachedEvents);
   await renderChart();
@@ -202,6 +212,7 @@ async function refreshViews() {
   if (dayDetailEl.dataset.day) {
     await showDay(new Date(dayDetailEl.dataset.day));
   }
+  document.dispatchEvent(new Event('conso:coach-changed'));
 }
 
 /**
@@ -1003,6 +1014,13 @@ function renderBilan(events) {
       copy.append(moment);
     }
 
+    if (coachedTrackHiddenGoal === track) {
+      goalHost.replaceChildren();
+      goalHost.hidden = true;
+      continue;
+    }
+    goalHost.hidden = false;
+
     const goal = goals[track];
     const open = Boolean(goal) && isGoalOpen(goal, now);
     let status = goalHost.querySelector('.goal-status');
@@ -1634,8 +1652,19 @@ document.addEventListener('conso:synced', () => {
 bindAuthUi({ toast });
 const coachOnboardRoot = document.getElementById('coach-onboard-root');
 if (coachOnboardRoot) {
-  bindCoachOnboardingUi({ mount: coachOnboardRoot, toast }).catch((err) =>
-    console.error('coach onboarding', err),
+  bindCoachOnboardingUi({
+    mount: coachOnboardRoot,
+    toast,
+    onActivated: () => {
+      document.dispatchEvent(new Event('conso:coach-changed'));
+      refreshViews().catch(() => {});
+    },
+  }).catch((err) => console.error('coach onboarding', err));
+}
+const coachDashboardRoot = document.getElementById('coach-dashboard-root');
+if (coachDashboardRoot) {
+  bindCoachDashboardUi({ mount: coachDashboardRoot }).catch((err) =>
+    console.error('coach dashboard', err),
   );
 }
 
