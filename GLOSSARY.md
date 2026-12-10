@@ -81,7 +81,7 @@ Liste versionnée d’actions d’aide, chacune avec un ID stable. Seuls ces IDs
 _Avoid_: Free-text tips, prompts bruts stockés
 
 **Quota IA**:
-Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas.
+Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas. Une fois le quota consommé, on réaffiche une **Proposition IA** déjà persistée plutôt que d’appeler à nouveau le modèle.
 _Avoid_: Rate limit HTTP générique, quota mensuel
 
 **Clé d’idempotence**:

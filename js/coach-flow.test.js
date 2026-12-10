@@ -65,9 +65,17 @@ test('proposition et plan sont deux entités', async () => {
   await validateEnvie(envies, e.id, 'envie de clope', 2);
   const prop = await saveProposition(
     props,
-    { envieId: e.id, catalogueIds: ['cat-1'], persoIds: [] },
+    {
+      envieId: e.id,
+      catalogueIds: ['cat-1'],
+      persoIds: [],
+      source: 'edge',
+      localDate: '2026-12-10',
+    },
     3,
   );
+  assert.equal(prop.source, 'edge');
+  assert.equal(prop.localDate, '2026-12-10');
   const plan = await acceptPlan(
     plans,
     {

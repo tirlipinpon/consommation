@@ -73,6 +73,8 @@ export function createSupabasePropRemote(userId, withTimeout) {
       catalogue_ids: row.catalogueIds,
       perso_ids: row.persoIds,
       updated_at: row.updatedAt,
+      ...(row.source ? { source: row.source } : {}),
+      ...(row.localDate ? { local_date: row.localDate } : {}),
     }),
     (r) => ({
       id: r.id,
@@ -80,8 +82,10 @@ export function createSupabasePropRemote(userId, withTimeout) {
       catalogueIds: r.catalogue_ids || [],
       persoIds: r.perso_ids || [],
       updatedAt: Number(r.updated_at),
+      ...(r.source ? { source: r.source } : {}),
+      ...(r.local_date ? { localDate: r.local_date } : {}),
     }),
-    'id, envie_id, catalogue_ids, perso_ids, updated_at',
+    'id, envie_id, catalogue_ids, perso_ids, updated_at, source, local_date',
   );
 }
 
