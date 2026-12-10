@@ -17,6 +17,22 @@ import { bindAuthUi } from './auth.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
+import {
+  createIdbCheckinStore,
+  createIdbZeroStore,
+  daysForExport,
+} from './coach-days.js';
+import {
+  createIdbEnvieStore,
+  createIdbPlanStore,
+  createIdbPropStore,
+  flowForExport,
+} from './coach-flow.js';
+import {
+  createIdbRappelStore,
+  createIdbRetourStore,
+  followupForExport,
+} from './coach-followup.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 import { paintDayTimeline, renderDayTimeline } from './timeline.js?v=25';
 import {
@@ -1448,6 +1464,13 @@ function download(filename, text, type) {
 async function exportJson() {
   const rows = await getAllSmokes();
   const profile = await getProfile(createIdbProfileStore());
+  const checkins = await createIdbCheckinStore().list();
+  const zeroDays = await createIdbZeroStore().list();
+  const envies = await createIdbEnvieStore().list();
+  const propositions = await createIdbPropStore().list();
+  const plans = await createIdbPlanStore().list();
+  const retours = await createIdbRetourStore().list();
+  const rappels = await createIdbRappelStore().list();
   const payload = {
     exportedAt: new Date().toISOString(),
     count: rows.length,
@@ -1457,7 +1480,12 @@ async function exportJson() {
       type: r.type,
       iso: new Date(r.ts).toISOString(),
     })),
-    coach: profileForExport(profile),
+    coach: {
+      ...profileForExport(profile),
+      ...daysForExport(checkins, zeroDays),
+      ...flowForExport(envies, propositions, plans),
+      ...followupForExport(retours, rappels),
+    },
   };
   download(
     `consommation-${dayKey()}.json`,

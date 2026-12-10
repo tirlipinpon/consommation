@@ -1,0 +1,218 @@
+/**
+ * Envie / Proposition IA / Plan — entités distinctes, IDs catalogue seulement.
+ */
+import {
+  createMemoryCollectionStore,
+  queuePendingDelete,
+  readPendingDeletes,
+  syncCollection,
+  writePendingDeletes,
+} from './coach-collection.js';
+import {
+  COACH_ENVIE_STORE,
+  COACH_PLAN_STORE,
+  COACH_PROP_STORE,
+  openConsommationDb,
+} from './db.js';
+
+/** @typedef {'ouverte'|'abandonnee'|'validee'} EnvieStatus */
+
+/**
+ * @typedef {object} CoachEnvie
+ * @property {string} id
+ * @property {EnvieStatus} status
+ * @property {string} [texteValide]
+ * @property {number} openedAt
+ * @property {number} updatedAt
+ */
+
+/**
+ * @typedef {object} CoachProposition
+ * @property {string} id
+ * @property {string} envieId
+ * @property {string[]} catalogueIds
+ * @property {string[]} persoIds
+ * @property {number} updatedAt
+ */
+
+/**
+ * @typedef {object} CoachPlan
+ * @property {string} id
+ * @property {string} [envieId]
+ * @property {string} [propositionId]
+ * @property {string} actionId
+ * @property {string} libelle
+ * @property {number} [rappelAt]
+ * @property {number} dureeJours
+ * @property {number} updatedAt
+ */
+
+const P_ENVIE = 'coach-envie-pending-deletes';
+const P_PROP = 'coach-prop-pending-deletes';
+const P_PLAN = 'coach-plan-pending-deletes';
+
+export function newCoachId() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return `coach-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createMemoryEnvieStore() {
+  return createMemoryCollectionStore();
+}
+export function createMemoryPropStore() {
+  return createMemoryCollectionStore();
+}
+export function createMemoryPlanStore() {
+  return createMemoryCollectionStore();
+}
+
+function idbStore(name) {
+  return {
+    async list() {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction(name, 'readonly').objectStore(name).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async put(row) {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction(name, 'readwrite').objectStore(name).put(row);
+        req.onsuccess = () => resolve(row);
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async remove(id) {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction(name, 'readwrite').objectStore(name).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    },
+  };
+}
+
+export function createIdbEnvieStore() {
+  return idbStore(COACH_ENVIE_STORE);
+}
+export function createIdbPropStore() {
+  return idbStore(COACH_PROP_STORE);
+}
+export function createIdbPlanStore() {
+  return idbStore(COACH_PLAN_STORE);
+}
+
+/** @param {ReturnType<typeof createMemoryEnvieStore>} store */
+export async function openEnvie(store, now = Date.now()) {
+  /** @type {CoachEnvie} */
+  const row = {
+    id: newCoachId(),
+    status: 'ouverte',
+    openedAt: now,
+    updatedAt: now,
+  };
+  return store.put(row);
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryEnvieStore>} store
+ * @param {string} id
+ */
+export async function abandonEnvie(store, id, now = Date.now()) {
+  const all = await store.list();
+  const cur = all.find((r) => r.id === id);
+  if (!cur) return null;
+  /** @type {CoachEnvie} */
+  const row = { ...cur, status: 'abandonnee', updatedAt: now };
+  delete row.texteValide;
+  return store.put(row);
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryEnvieStore>} store
+ * @param {string} id
+ * @param {string} texte
+ */
+export async function validateEnvie(store, id, texte, now = Date.now()) {
+  const all = await store.list();
+  const cur = all.find((r) => r.id === id);
+  if (!cur) return null;
+  return store.put({
+    ...cur,
+    status: 'validee',
+    texteValide: String(texte),
+    updatedAt: now,
+  });
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryPropStore>} store
+ * @param {{ envieId: string, catalogueIds?: string[], persoIds?: string[] }} input
+ */
+export async function saveProposition(store, input, now = Date.now()) {
+  /** @type {CoachProposition} */
+  const row = {
+    id: newCoachId(),
+    envieId: input.envieId,
+    catalogueIds: [...(input.catalogueIds || [])].map(String),
+    persoIds: [...(input.persoIds || [])].map(String),
+    updatedAt: now,
+  };
+  return store.put(row);
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryPlanStore>} store
+ * @param {{ envieId?: string, propositionId?: string, actionId: string, libelle: string, rappelAt?: number, dureeJours?: number }} input
+ */
+export async function acceptPlan(store, input, now = Date.now()) {
+  /** @type {CoachPlan} */
+  const row = {
+    id: newCoachId(),
+    actionId: String(input.actionId),
+    libelle: String(input.libelle),
+    dureeJours: Number.isFinite(input.dureeJours) ? Number(input.dureeJours) : 3,
+    updatedAt: now,
+  };
+  if (input.envieId) row.envieId = input.envieId;
+  if (input.propositionId) row.propositionId = input.propositionId;
+  if (typeof input.rappelAt === 'number') row.rappelAt = input.rappelAt;
+  return store.put(row);
+}
+
+export const syncEnvies = syncCollection;
+export const syncPropositions = syncCollection;
+export const syncPlans = syncCollection;
+
+export function flowForExport(envies, propositions, plans) {
+  return { envies, propositions, plans };
+}
+
+export function takeEnviePending() {
+  return readPendingDeletes(P_ENVIE);
+}
+export function clearEnviePending() {
+  writePendingDeletes(P_ENVIE, []);
+}
+export function takePropPending() {
+  return readPendingDeletes(P_PROP);
+}
+export function clearPropPending() {
+  writePendingDeletes(P_PROP, []);
+}
+export function takePlanPending() {
+  return readPendingDeletes(P_PLAN);
+}
+export function clearPlanPending() {
+  writePendingDeletes(P_PLAN, []);
+}
+
+export async function deleteEnvieTracking(store, id) {
+  await store.remove(id);
+  queuePendingDelete(P_ENVIE, id);
+}
