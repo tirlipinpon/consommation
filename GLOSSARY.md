@@ -28,6 +28,14 @@ _Avoid_: Forced signup wall, onglet Profil
 Les réglages d’accompagnement pour **une** substance active (mode, conso habituelle/jour, prix, pourquoi, début d’abstinence). Distinct du compte de connexion. Profil sans pourquoi = onboarding incomplet.
 _Avoid_: User profile, compte, settings génériques
 
+**Réglages coach**:
+Modification du **Profil coach** depuis le résumé sous le hero (pas d’onglet Profil). Les changements passent en **pending** et s’appliquent au prochain **Jour local** (effet J+1).
+_Avoid_: Settings instantanés mid-day, onglet Profil
+
+**Pending (réglages)**:
+Brouillon de cadre coach enregistré pour demain ; le cadre actif du jour en cours reste inchangé jusqu’à `applyPendingIfDue`.
+_Avoid_: Draft UI-only non persisté, soft delete
+
 **Compte**:
 Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
 _Avoid_: Account cloud obligatoire, user profile métier

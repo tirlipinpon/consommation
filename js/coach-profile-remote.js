@@ -25,6 +25,9 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
             pourquoi: row.pourquoi,
             timezone: row.timezone,
             debut_abstinence: row.debutAbstinence ?? null,
+            pending: row.pending ?? null,
+            pending_since: row.pendingSince ?? null,
+            pending_scheduled_for: row.pendingScheduledFor ?? null,
             updated_at: row.updatedAt,
           },
           { onConflict: 'user_id' },
@@ -46,7 +49,7 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
         supabase
           .from('coach_profiles')
           .select(
-            'id, substance, mode, conso_habituelle_jour, prix_unitaire, pourquoi, timezone, debut_abstinence, updated_at',
+            'id, substance, mode, conso_habituelle_jour, prix_unitaire, pourquoi, timezone, debut_abstinence, pending, pending_since, pending_scheduled_for, updated_at',
           )
           .eq('user_id', userId),
         8000,
@@ -65,6 +68,15 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
           updatedAt: Number(r.updated_at),
         };
         if (r.debut_abstinence != null) row.debutAbstinence = Number(r.debut_abstinence);
+        if (r.pending && typeof r.pending === 'object') {
+          row.pending = /** @type {import('./coach-profile.js').CoachPendingSettings} */ (
+            r.pending
+          );
+        }
+        if (r.pending_since != null) row.pendingSince = Number(r.pending_since);
+        if (r.pending_scheduled_for) {
+          row.pendingScheduledFor = String(r.pending_scheduled_for);
+        }
         return row;
       });
     },

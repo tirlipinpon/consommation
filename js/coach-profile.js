@@ -14,6 +14,16 @@ import { COACH_PROFILE_STORE, openConsommationDb } from './db.js';
 const PENDING_DELETES_KEY = 'coach-profile-pending-deletes';
 
 /**
+ * @typedef {object} CoachPendingSettings
+ * @property {CoachSubstance} substance
+ * @property {CoachMode} mode
+ * @property {number} consoHabituelleJour
+ * @property {number} prixUnitaire
+ * @property {string} pourquoi
+ * @property {number} [debutAbstinence]
+ */
+
+/**
  * @typedef {object} CoachProfile
  * @property {string} id
  * @property {CoachSubstance} substance
@@ -23,6 +33,9 @@ const PENDING_DELETES_KEY = 'coach-profile-pending-deletes';
  * @property {string} pourquoi
  * @property {string} timezone
  * @property {number} [debutAbstinence]
+ * @property {CoachPendingSettings} [pending]
+ * @property {number} [pendingSince]
+ * @property {string} [pendingScheduledFor]
  * @property {number} updatedAt
  */
 
@@ -150,9 +163,10 @@ export function clearPendingProfileDeletes() {
  *   timezone: string,
  * }} input
  * @param {number} now
- * @returns {CoachProfile}
+ * @param {string} [existingId]
+ * @param {CoachProfile|null} [current]
  */
-function normalizeInput(input, now, existingId) {
+function normalizeInput(input, now, existingId, current = null) {
   const substance = input.substance === 'verre' ? 'verre' : 'cigarette';
   const mode = input.mode === 'arret' ? 'arret' : 'reduction';
   /** @type {CoachProfile} */
@@ -169,6 +183,23 @@ function normalizeInput(input, now, existingId) {
   if (typeof input.debutAbstinence === 'number' && Number.isFinite(input.debutAbstinence)) {
     row.debutAbstinence = input.debutAbstinence;
   }
+  const pendingSource =
+    input.pending !== undefined ? input.pending : current?.pending;
+  if (pendingSource && typeof pendingSource === 'object') {
+    row.pending = /** @type {CoachPendingSettings} */ ({ ...pendingSource });
+  }
+  const pendingSince =
+    input.pendingSince !== undefined ? input.pendingSince : current?.pendingSince;
+  if (typeof pendingSince === 'number' && Number.isFinite(pendingSince)) {
+    row.pendingSince = pendingSince;
+  }
+  const pendingScheduledFor =
+    input.pendingScheduledFor !== undefined
+      ? input.pendingScheduledFor
+      : current?.pendingScheduledFor;
+  if (typeof pendingScheduledFor === 'string' && pendingScheduledFor) {
+    row.pendingScheduledFor = pendingScheduledFor;
+  }
   return row;
 }
 
@@ -179,7 +210,7 @@ function normalizeInput(input, now, existingId) {
  */
 export async function upsertProfile(store, input, now = Date.now()) {
   const current = await store.get();
-  const row = normalizeInput(input, now, current?.id);
+  const row = normalizeInput(input, now, current?.id, current);
   return store.put(row);
 }
 
