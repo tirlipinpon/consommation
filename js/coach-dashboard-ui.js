@@ -1,5 +1,5 @@
 /**
- * UI tableau de bord mince Coach — Objectif réduction direction B (CONSO-25 / CONSO-59).
+ * UI tableau de bord mince Coach — Objectif (CONSO-25) + Compteur arrêt (CONSO-26).
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
@@ -12,6 +12,12 @@ import {
   getEffectiveObjectif,
   schedulePendingObjectif,
 } from './coach-objectif.js';
+import {
+  ensureDebutAbstinence,
+  formatElapsed,
+  labelElapsed,
+  nudgeElapsedUnit,
+} from './coach-compteur.js';
 import { getAllSmokes } from './db.js';
 
 /**
@@ -32,11 +38,12 @@ export async function bindCoachDashboardUi({ mount }) {
     mount.innerHTML = '';
     if (!profile || !isCoachComplete(profile)) return;
 
-    // Un seul store : réglages puis objectif (évite écrasement LWW concurrent)
+    // Un seul store : réglages → objectif → compteur (évite écrasement LWW)
     await applyPendingIfDue(store);
     await applyPendingObjectifIfDue(store);
     profile = (await ensureObjectif(store)) || (await getProfile(store));
     if (!profile) return;
+    profile = (await ensureDebutAbstinence(store)) || profile;
 
     const eff = getEffectiveProfile(profile) || profile;
     const events = await getAllSmokes();
@@ -81,7 +88,7 @@ export async function bindCoachDashboardUi({ mount }) {
     );
 
     if (eff.mode === 'arret') {
-      slots.appendChild(slot('Compteur', 'À venir (temps d’arrêt)', true));
+      slots.appendChild(buildCompteurSlot(profile, store));
     } else {
       slots.appendChild(buildObjectifSlot(profile, conso7, store));
     }
@@ -89,6 +96,116 @@ export async function bindCoachDashboardUi({ mount }) {
 
     grid.append(whyPanel, slots);
     return grid;
+  }
+
+  /**
+   * @param {import('./coach-profile.js').CoachProfile} profile
+   * @param {import('./coach-profile.js').ProfileStore} store
+   */
+  function buildCompteurSlot(profile, store) {
+    const now = Date.now();
+    const debut =
+      typeof profile.debutAbstinence === 'number' &&
+      Number.isFinite(profile.debutAbstinence)
+        ? profile.debutAbstinence
+        : now;
+    const e = formatElapsed(debut, now);
+    const atZero = e.j === 0 && e.h === 0 && e.m === 0;
+
+    const obj = document.createElement('div');
+    obj.className = 'coach-dash-slot coach-cmp-slot';
+
+    const top = document.createElement('div');
+    top.className = 'coach-cmp-top';
+    const name = document.createElement('span');
+    name.className = 'coach-dash-name';
+    name.textContent = 'Compteur';
+    const hint = document.createElement('span');
+    hint.className = 'coach-cmp-hint';
+    hint.textContent = 'Corriger le début';
+    top.append(name, hint);
+
+    const live = document.createElement('span');
+    live.className = 'coach-cmp-live';
+    live.setAttribute('aria-live', 'polite');
+    live.textContent = 'Temps d’arrêt : ' + labelElapsed(e);
+
+    const units = document.createElement('div');
+    units.className = 'coach-cmp-units';
+    units.setAttribute('role', 'group');
+    units.setAttribute('aria-label', 'Temps d’arrêt');
+
+    /** @type {Array<['j'|'h'|'m', number, string]>} */
+    const cols = [
+      ['j', e.j, 'jours'],
+      ['h', e.h, 'heures'],
+      ['m', e.m, 'min'],
+    ];
+    for (const [unit, n, label] of cols) {
+      const box = document.createElement('div');
+      box.className = 'coach-cmp-unit';
+
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'coach-cmp-spin';
+      up.setAttribute('aria-label', 'Augmenter ' + label);
+      up.appendChild(chevronSvg('up'));
+      up.addEventListener('click', () => {
+        void (async () => {
+          await nudgeElapsedUnit(store, unit, 1);
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+
+      const num = document.createElement('span');
+      num.className = 'coach-cmp-n';
+      num.textContent = String(n);
+      num.setAttribute('aria-hidden', 'true');
+
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'coach-cmp-spin';
+      down.setAttribute('aria-label', 'Diminuer ' + label);
+      down.appendChild(chevronSvg('down'));
+      down.disabled = atZero;
+      down.addEventListener('click', () => {
+        void (async () => {
+          await nudgeElapsedUnit(store, unit, -1);
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+
+      const u = document.createElement('span');
+      u.className = 'coach-cmp-u';
+      u.textContent = label;
+      box.append(up, num, down, u);
+      units.appendChild(box);
+    }
+
+    obj.append(top, live, units);
+    return obj;
+  }
+
+  /**
+   * @param {'up'|'down'} dir
+   */
+  function chevronSvg(dir) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute(
+      'd',
+      dir === 'up' ? 'M3.5 10.5 L8 6 L12.5 10.5' : 'M3.5 5.5 L8 10 L12.5 5.5',
+    );
+    svg.appendChild(path);
+    return svg;
   }
 
   /**
