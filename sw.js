@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v47-onboard';
+const CACHE = 'consommation-v48-onboard';
 const ASSETS = [
   './',
   './index.html',
