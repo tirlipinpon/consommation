@@ -1521,6 +1521,154 @@ a {
   }
 }
 
+/* Coach onboarding — panneau sous hero (CONSO-21) */
+.coach-onboard-cta {
+  margin-top: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+.coach-onboard-hint {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.coach-onboard-panel {
+  margin-top: 1rem;
+  padding: 1.15rem 1.1rem 1.2rem;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach-onboard-panel {
+    animation: coach-onboard-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes coach-onboard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.coach-onboard-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem;
+  color: var(--ink);
+}
+.coach-onboard-lede {
+  margin: 0 0 1.1rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.coach-onboard-block + .coach-onboard-block {
+  margin-top: 1.15rem;
+}
+.coach-onboard-block h3 {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+.coach-onboard-seg {
+  display: flex;
+  gap: 0.5rem;
+}
+.coach-onboard-seg button {
+  flex: 1;
+  min-height: 2.85rem;
+}
+.coach-onboard-seg button:focus-visible,
+.coach-onboard-conso button:focus-visible,
+.coach-onboard-actions button:focus-visible,
+.coach-onboard-cta button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.coach-onboard-seg button.is-cig {
+  background: var(--accent);
+  color: var(--on-accent, #fff8f0);
+  border-color: transparent;
+}
+.coach-onboard-seg button.is-verre {
+  background: var(--accent-verre);
+  color: #f4f8fb;
+  border-color: transparent;
+}
+.coach-onboard-seg button.is-mode {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: transparent;
+}
+.coach-onboard-conso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.coach-onboard-conso-mid {
+  text-align: center;
+}
+.coach-onboard-n {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  min-width: 3ch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.coach-onboard-unit {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin-top: 0.2rem;
+}
+.coach-onboard-conso button {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 999px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.coach-onboard-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+.coach-onboard-actions .btn-primary {
+  flex: 1.2;
+}
+.coach-onboard-actions .btn {
+  flex: 1;
+}
+.coach-onboard-err {
+  margin: 0.65rem 0 0;
+  color: var(--err);
+  font-size: 0.9rem;
+}
+.coach-onboard-done {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: var(--below-soft);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

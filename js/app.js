@@ -14,6 +14,7 @@ import {
   getSmokesBetween,
 } from './db.js';
 import { bindAuthUi } from './auth.js';
+import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
@@ -1631,6 +1632,12 @@ document.addEventListener('conso:synced', () => {
   refreshViews().catch(() => {});
 });
 bindAuthUi({ toast });
+const coachOnboardRoot = document.getElementById('coach-onboard-root');
+if (coachOnboardRoot) {
+  bindCoachOnboardingUi({ mount: coachOnboardRoot, toast }).catch((err) =>
+    console.error('coach onboarding', err),
+  );
+}
 
 const appVersionEl = document.getElementById('app-version');
 if (appVersionEl) {

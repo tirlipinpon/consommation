@@ -36,7 +36,7 @@ Suivi multi-pistes (cigarette + verre) local-first : +1 immédiat, undo par pist
 - Stockage local IndexedDB ; export avec `type` (`cigarette` | `verre`) ; anciens exports sans type = cigarettes ; export JSON inclut la section `coach` (profil) quand présente.
 - Compte optionnel → sync Événements + Profil coach.
 - Pas de raccourci PWA « +1 verre » pour l’instant.
-- UI en français. Pas d’écran Coach dans le socle data (CRUD/sync seulement).
+- UI en français. Onboarding Coach opt-in sous le hero (substance, conso/jour, mode) ; carnet utilisable sans Coach.
 - Page **Confidentialité** (`privacy.html`) : carnet local + sync si compte ; aucun audio stocké par l’app ; Coach optionnel = résumé limité → Edge / modèle, réponse = IDs d’actions. Lien depuis l’accueil.
 - **Notification push** (Web Push) : **go** sur Android Chrome PWA avec **Compte** (app fermée prouvée en spike CONSO-20 / 46). Payload minimal ; multi-appareils. Sans Compte ou permission refusée → pas de push ; les **Rappels** pourront se montrer au moins à l’ouverture (CONSO-33). iOS hors critère.
 
