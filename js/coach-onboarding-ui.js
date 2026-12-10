@@ -21,7 +21,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
     open: false,
     substance: null,
     conso: 10,
-    mode: null,
+    mode: 'reduction',
     err: '',
   };
 
@@ -50,7 +50,7 @@ export async function bindCoachOnboardingUi({ mount, toast, onActivated }) {
       btn.className = 'btn';
       btn.textContent = 'Activer le Coach';
       btn.addEventListener('click', () => {
-        ui = { open: true, substance: null, conso: 10, mode: null, err: '' };
+        ui = { open: true, substance: null, conso: 10, mode: 'reduction', err: '' };
         void refresh();
       });
       const hint = document.createElement('p');
