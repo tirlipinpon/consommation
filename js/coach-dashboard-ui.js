@@ -3,7 +3,7 @@
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
-import { getEffectiveProfile } from './coach-settings.js';
+import { applyPendingIfDue, getEffectiveProfile } from './coach-settings.js';
 import { coachConsoUnitLabel, countCoachConso7d } from './coach-dashboard.js';
 import {
   applyPendingObjectifIfDue,
@@ -32,6 +32,8 @@ export async function bindCoachDashboardUi({ mount }) {
     mount.innerHTML = '';
     if (!profile || !isCoachComplete(profile)) return;
 
+    // Un seul store : réglages puis objectif (évite écrasement LWW concurrent)
+    await applyPendingIfDue(store);
     await applyPendingObjectifIfDue(store);
     profile = (await ensureObjectif(store)) || (await getProfile(store));
     if (!profile) return;
@@ -97,7 +99,8 @@ export async function bindCoachDashboardUi({ mount }) {
   function buildObjectifSlot(profile, conso7, store) {
     const active = getEffectiveObjectif(profile);
     const pending =
-      typeof profile.pendingObjectifPlafond === 'number'
+      typeof profile.pendingObjectifPlafond === 'number' &&
+      Number.isFinite(profile.pendingObjectifPlafond)
         ? profile.pendingObjectifPlafond
         : null;
     const shown = pending != null ? pending : active;

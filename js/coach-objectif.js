@@ -116,6 +116,7 @@ export async function applyPendingObjectifIfDue(store, now = Date.now()) {
   if (
     current == null ||
     typeof current.pendingObjectifPlafond !== 'number' ||
+    !Number.isFinite(current.pendingObjectifPlafond) ||
     !current.pendingObjectifScheduledFor
   ) {
     return current;
@@ -127,11 +128,10 @@ export async function applyPendingObjectifIfDue(store, now = Date.now()) {
   }
 
   /** @type {CoachProfile} */
-  const next = {
-    ...current,
-    objectifPlafondSemaine: current.pendingObjectifPlafond,
-    updatedAt: now,
-  };
+  const next = { ...current, updatedAt: now };
+  if (current.mode === 'reduction') {
+    next.objectifPlafondSemaine = current.pendingObjectifPlafond;
+  }
   delete next.pendingObjectifPlafond;
   delete next.pendingObjectifSince;
   delete next.pendingObjectifScheduledFor;

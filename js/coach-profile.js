@@ -204,6 +204,41 @@ function normalizeInput(input, now, existingId, current = null) {
   if (typeof pendingScheduledFor === 'string' && pendingScheduledFor) {
     row.pendingScheduledFor = pendingScheduledFor;
   }
+
+  const objectifPlafond =
+    input.objectifPlafondSemaine !== undefined
+      ? input.objectifPlafondSemaine
+      : current?.objectifPlafondSemaine;
+  if (typeof objectifPlafond === 'number' && Number.isFinite(objectifPlafond)) {
+    row.objectifPlafondSemaine = objectifPlafond;
+  }
+  const pendingObjectifPlafond =
+    input.pendingObjectifPlafond !== undefined
+      ? input.pendingObjectifPlafond
+      : current?.pendingObjectifPlafond;
+  if (
+    typeof pendingObjectifPlafond === 'number' &&
+    Number.isFinite(pendingObjectifPlafond)
+  ) {
+    row.pendingObjectifPlafond = pendingObjectifPlafond;
+  }
+  const pendingObjectifSince =
+    input.pendingObjectifSince !== undefined
+      ? input.pendingObjectifSince
+      : current?.pendingObjectifSince;
+  if (typeof pendingObjectifSince === 'number' && Number.isFinite(pendingObjectifSince)) {
+    row.pendingObjectifSince = pendingObjectifSince;
+  }
+  const pendingObjectifScheduledFor =
+    input.pendingObjectifScheduledFor !== undefined
+      ? input.pendingObjectifScheduledFor
+      : current?.pendingObjectifScheduledFor;
+  if (
+    typeof pendingObjectifScheduledFor === 'string' &&
+    pendingObjectifScheduledFor
+  ) {
+    row.pendingObjectifScheduledFor = pendingObjectifScheduledFor;
+  }
   return row;
 }
 
