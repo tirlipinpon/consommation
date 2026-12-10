@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>PROTOTYPE — Quota IA / rejeu (jetable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=41" />
+    <style>
+      /* PROTOTYPE ONLY — throwaway CONSO-31 / 67 / 68
+         Question: quota IA épuisé — comment présenter la Proposition
+         du jour (rejeu) + le Catalogue toujours utilisable, sans Plan actif ?
+         Variantes A|B|C via ?variant= — pas de persistence métier. */
+      .proto-banner {
+        background: #9b2c2c;
+        color: #fff8f0;
+        text-align: center;
+        padding: 0.45rem 1rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .proto-shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 1rem 1.1rem 7rem;
+      }
+      .proto-hero {
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 1.1rem 1.15rem 1.25rem;
+        margin-bottom: 0.7rem;
+      }
+      .proto-hero .brand {
+        margin: 0 0 0.35rem;
+        font-size: 1rem;
+      }
+      .proto-hero .fake-count {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 3.2rem;
+        letter-spacing: -0.05em;
+        line-height: 0.9;
+        margin: 0.2rem 0 0.6rem;
+      }
+      .proto-why {
+        font-size: 0.92rem;
+        color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+        margin: 0 0 0.55rem;
+      }
+      .proto-cta {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        padding: 0.95rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.15rem;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+        margin-bottom: 0.65rem;
+      }
+      .proto-dump {
+        margin-top: 1rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 12px;
+        background: #1a3a32;
+        color: #f7f3ea;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        z-index: 80;
+        display: flex;
+        gap: 0.35rem;
+        padding: 0.4rem;
+        border-radius: 999px;
+        background: rgba(26, 58, 50, 0.92);
+        box-shadow: 0 8px 28px rgba(26, 58, 50, 0.28);
+      }
+      .proto-switcher a {
+        color: #f7f3ea;
+        text-decoration: none;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 999px;
+      }
+      .proto-switcher a[aria-current='true'] {
+        background: var(--accent, #c45c26);
+      }
+      .proto-meta {
+        font-size: 0.78rem;
+        opacity: 0.75;
+        margin: 0 0 0.8rem;
+      }
+
+      /* —— A: bandeau + cartes rejeu puis accordion catalogue —— */
+      .v-a-quota {
+        border-radius: 14px;
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 0.85rem;
+        background: rgba(155, 44, 44, 0.1);
+        border: 1px solid rgba(155, 44, 44, 0.28);
+      }
+      .v-a-quota strong {
+        display: block;
+        font-family: var(--font-display);
+        margin-bottom: 0.2rem;
+      }
+      .v-a-section-label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        opacity: 0.65;
+        margin: 0.4rem 0 0.45rem;
+      }
+      .v-a-details {
+        margin-top: 0.85rem;
+        border-top: 1px solid var(--line);
+        padding-top: 0.65rem;
+      }
+      .v-a-details summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-family: var(--font-display);
+        list-style: none;
+      }
+      .v-a-details summary::-webkit-details-marker {
+        display: none;
+      }
+      .v-a-cat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+      }
+      .v-a-cat-list button {
+        text-align: left;
+        border: 1px solid var(--line);
+        background: rgba(255, 252, 246, 0.65);
+        border-radius: 12px;
+        padding: 0.65rem 0.75rem;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      /* —— B: deux panneaux empilés (retenue) —— */
+      .v-b-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 1.1rem;
+        animation: coach-quota-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes coach-quota-rise {
+        from {
+          opacity: 0.55;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .v-b-stack {
+          animation: none;
+        }
+      }
+      .v-b-lede-quota {
+        margin: 0 0 0.85rem;
+        padding: 0.75rem 0.85rem;
+        border-radius: 14px;
+        background: rgba(155, 44, 44, 0.1);
+        border: 1px solid rgba(155, 44, 44, 0.22);
+        font-size: 0.92rem;
+        color: var(--ink, #1a3a32);
+      }
+      .v-b-lede-quota strong {
+        display: block;
+        font-family: var(--font-display);
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+      }
+      .v-b-panel {
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        padding: 0.95rem 1rem 1.05rem;
+        background: rgba(255, 252, 246, 0.72);
+      }
+      .v-b-panel h3 {
+        margin: 0 0 0.35rem;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+      }
+      .v-b-panel p {
+        margin: 0 0 0.75rem;
+        font-size: 0.9rem;
+        color: rgba(26, 58, 50, 0.72);
+      }
+      .v-b-panel.replay {
+        border-color: rgba(196, 92, 38, 0.4);
+        background: rgba(196, 92, 38, 0.08);
+      }
+      .v-b-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .v-b-row button {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.85rem 1rem;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        background: rgba(255, 250, 243, 0.9);
+        min-height: 48px;
+      }
+      .v-b-row button:focus-visible {
+        outline: 2px solid var(--accent, #c45c26);
+        outline-offset: 2px;
+      }
+      .v-b-row button.primary {
+        border: none;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        font-family: var(--font-display);
+        font-weight: 700;
+      }
+
+      /* —— C: alerte inline + une seule liste mixte —— */
+      .v-c-strip {
+        display: flex;
+        gap: 0.65rem;
+        align-items: flex-start;
+        padding: 0.65rem 0.75rem;
+        margin-bottom: 0.75rem;
+        border-left: 4px solid #9b2c2c;
+        background: rgba(155, 44, 44, 0.07);
+        border-radius: 0 12px 12px 0;
+        font-size: 0.9rem;
+      }
+      .v-c-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+      }
+      .v-c-list button {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.25rem 0.5rem;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.75rem 0.85rem;
+        background: rgba(255, 252, 246, 0.72);
+        font: inherit;
+        cursor: pointer;
+      }
+      .v-c-list button.replayed {
+        border-color: rgba(196, 92, 38, 0.55);
+        background: rgba(196, 92, 38, 0.1);
+      }
+      .v-c-list button strong {
+        font-family: var(--font-display);
+        grid-column: 1;
+      }
+      .v-c-list button .tag {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.7;
+      }
+      .v-c-list button .id {
+        grid-column: 1;
+        font-size: 0.78rem;
+        opacity: 0.65;
+      }
+
+      .proto-chosen {
+        margin-top: 0.75rem;
+        padding: 0.65rem 0.75rem;
+        border-radius: 12px;
+        background: rgba(47, 107, 79, 0.15);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE JETABLE — CONSO-31 quota / rejeu — ne pas confondre avec l’app
+    </div>
+    <div class="proto-shell">
+      <div class="proto-hero">
+        <p class="brand">Consommation · Coach</p>
+        <p class="fake-count">3</p>
+        <p class="proto-why">
+          Scénario : Quota IA déjà consommé aujourd’hui. Pas de Plan actif.
+          Proposition edge du matin : marche 10 min, boire de l’eau.
+        </p>
+        <button type="button" class="proto-cta" id="open-flow">
+          J’ai envie (quota atteint)
+        </button>
+        <p class="proto-meta" id="variant-label"></p>
+      </div>
+      <div id="mount"></div>
+      <pre class="proto-dump" id="dump"></pre>
+    </div>
+    <nav class="proto-switcher" aria-label="Variantes prototype">
+      <a href="?variant=A">A</a>
+      <a href="?variant=B">B</a>
+      <a href="?variant=C">C</a>
+    </nav>
+    <script>
+      const CATALOGUE = [
+        { id: 'walk_10', label: 'Marche 10 min' },
+        { id: 'water', label: 'Boire de l’eau' },
+        { id: 'breath_4_7_8', label: 'Respiration 4-7-8' },
+        { id: 'delay_5', label: 'Attendre 5 min' },
+        { id: 'call_friend', label: 'Appeler quelqu’un' },
+        { id: 'gum', label: 'Chewing-gum' },
+      ];
+      const REPLAY_IDS = ['walk_10', 'water'];
+
+      const params = new URLSearchParams(location.search);
+      let variant = (params.get('variant') || 'A').toUpperCase();
+      if (!['A', 'B', 'C'].includes(variant)) variant = 'A';
+
+      document.querySelectorAll('.proto-switcher a').forEach((a) => {
+        const v = a.textContent.trim();
+        a.href = `?variant=${v}`;
+        if (v === variant) a.setAttribute('aria-current', 'true');
+      });
+
+      const state = {
+        variant,
+        step: 'idle',
+        quota: 'exhausted',
+        activePlan: null,
+        lastEdgeProp: { ids: [...REPLAY_IDS], source: 'edge', localDate: '2026-12-10' },
+        edgeCalls: 0,
+        chosen: null,
+        source: null,
+      };
+
+      const mount = document.getElementById('mount');
+      const dump = document.getElementById('dump');
+      const label = document.getElementById('variant-label');
+      label.textContent =
+        {
+          A: 'A — Bandeau quota + cartes rejeu, catalogue en accordéon',
+          B: 'B — Deux panneaux égaux : rejeu vs catalogue complet',
+          C: 'C — Alerte inline + liste unique (rejeu marqué puis catalogue)',
+        }[variant];
+
+      function dumpState() {
+        dump.textContent = JSON.stringify(state, null, 2);
+      }
+
+      function labelOf(id) {
+        return CATALOGUE.find((c) => c.id === id)?.label || id;
+      }
+
+      function choose(id, source) {
+        state.chosen = id;
+        state.source = source;
+        state.step = 'chosen';
+        const box = document.createElement('div');
+        box.className = 'proto-chosen';
+        box.textContent = `Choix proto → ${labelOf(id)} (${id}) · via ${source} · Plan sheet hors scope (CONSO-30)`;
+        mount.appendChild(box);
+        dumpState();
+      }
+
+      function actionsBar() {
+        const actions = document.createElement('div');
+        actions.className = 'coach-onboard-actions';
+        actions.style.marginTop = '0.85rem';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn';
+        close.textContent = 'Fermer';
+        close.addEventListener('click', () => {
+          state.step = 'idle';
+          state.chosen = null;
+          renderIdleHint();
+          dumpState();
+        });
+        actions.appendChild(close);
+        return actions;
+      }
+
+      function renderIdleHint() {
+        mount.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'proto-why';
+        p.textContent = 'Ouvre le parcours pour juger la variante.';
+        mount.appendChild(p);
+        dumpState();
+      }
+
+      function renderA() {
+        mount.innerHTML = '';
+        const host = document.createElement('div');
+        host.className = 'coach-flow-full';
+        host.setAttribute('role', 'dialog');
+
+        const header = document.createElement('div');
+        header.className = 'coach-flow-full-header';
+        const title = document.createElement('h2');
+        title.className = 'coach-onboard-title';
+        title.textContent = 'Choisir une aide';
+        const lede = document.createElement('p');
+        lede.className = 'coach-onboard-lede';
+        lede.textContent = 'Quota du jour atteint — rejeu + catalogue.';
+        header.append(title, lede);
+
+        const quota = document.createElement('div');
+        quota.className = 'v-a-quota';
+        quota.innerHTML =
+          '<strong>Quota IA du jour atteint</strong><span>Pas de nouvel appel modèle. Voici ta proposition de ce matin — le catalogue reste ouvert.</span>';
+
+        const sec = document.createElement('p');
+        sec.className = 'v-a-section-label';
+        sec.textContent = 'Proposition du jour';
+
+        const cards = document.createElement('div');
+        cards.className = 'coach-propose-cards';
+        for (const id of REPLAY_IDS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'coach-propose-card';
+          btn.innerHTML = `<strong>${labelOf(id)}</strong><span>${id}</span>`;
+          btn.addEventListener('click', () => choose(id, 'replay'));
+          cards.appendChild(btn);
+        }
+
+        const details = document.createElement('details');
+        details.className = 'v-a-details';
+        details.open = false;
+        const sum = document.createElement('summary');
+        sum.textContent = 'Autres actions du catalogue';
+        const list = document.createElement('div');
+        list.className = 'v-a-cat-list';
+        for (const c of CATALOGUE.filter((x) => !REPLAY_IDS.includes(x.id))) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = c.label;
+          b.addEventListener('click', () => choose(c.id, 'catalogue'));
+          list.appendChild(b);
+        }
+        details.append(sum, list);
+
+        host.append(header, quota, sec, cards, details, actionsBar());
+        mount.appendChild(host);
+        dumpState();
+      }
+
+      function renderB() {
+        mount.innerHTML = '';
+        const host = document.createElement('div');
+        host.className = 'coach-flow-full';
+
+        const header = document.createElement('div');
+        header.className = 'coach-flow-full-header';
+        const title = document.createElement('h2');
+        title.className = 'coach-onboard-title';
+        title.textContent = 'Choisir une aide';
+        header.append(title);
+
+        const quotaNote = document.createElement('div');
+        quotaNote.className = 'v-b-lede-quota';
+        quotaNote.innerHTML =
+          '<strong>Quota IA du jour atteint</strong><span>Pas de nouvel appel modèle. Tu peux rejouer la proposition enregistrée ou choisir dans le catalogue — même sans plan actif.</span>';
+
+        const stack = document.createElement('div');
+        stack.className = 'v-b-stack';
+
+        const replay = document.createElement('section');
+        replay.className = 'v-b-panel replay';
+        replay.setAttribute('aria-label', 'Proposition du jour');
+        replay.innerHTML =
+          '<h3>Proposition du jour</h3><p>Dernière génération réussie — aucun nouvel appel.</p>';
+        const rowR = document.createElement('div');
+        rowR.className = 'v-b-row';
+        if (!REPLAY_IDS.length) {
+          const empty = document.createElement('p');
+          empty.textContent = 'Aucune proposition enregistrée aujourd’hui.';
+          rowR.appendChild(empty);
+        }
+        for (const id of REPLAY_IDS) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'primary';
+          b.textContent = labelOf(id);
+          b.addEventListener('click', () => choose(id, 'replay'));
+          rowR.appendChild(b);
+        }
+        replay.appendChild(rowR);
+
+        const cat = document.createElement('section');
+        cat.className = 'v-b-panel';
+        cat.setAttribute('aria-label', 'Catalogue');
+        cat.innerHTML =
+          '<h3>Catalogue</h3><p>Toutes les actions, y compris celles déjà proposées.</p>';
+        const rowC = document.createElement('div');
+        rowC.className = 'v-b-row';
+        for (const c of CATALOGUE) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = c.label;
+          b.addEventListener('click', () => choose(c.id, 'catalogue'));
+          rowC.appendChild(b);
+        }
+        cat.appendChild(rowC);
+
+        stack.append(replay, cat);
+        host.append(header, quotaNote, stack, actionsBar());
+        mount.appendChild(host);
+        dumpState();
+      }
+
+      function renderC() {
+        mount.innerHTML = '';
+        const host = document.createElement('div');
+        host.className = 'coach-flow-full';
+
+        const header = document.createElement('div');
+        header.className = 'coach-flow-full-header';
+        const title = document.createElement('h2');
+        title.className = 'coach-onboard-title';
+        title.textContent = 'Choisir une aide';
+        const lede = document.createElement('p');
+        lede.className = 'coach-onboard-lede';
+        lede.textContent = 'Une seule liste — les propositions du jour sont marquées.';
+        header.append(title, lede);
+
+        const strip = document.createElement('div');
+        strip.className = 'v-c-strip';
+        strip.innerHTML =
+          '<div><strong>Quota IA atteint</strong><br />Pas de nouvel appel. Les actions marquées « du jour » viennent de ta dernière proposition enregistrée.</div>';
+
+        const list = document.createElement('div');
+        list.className = 'v-c-list';
+        const ordered = [
+          ...REPLAY_IDS.map((id) => ({ id, replayed: true })),
+          ...CATALOGUE.filter((c) => !REPLAY_IDS.includes(c.id)).map((c) => ({
+            id: c.id,
+            replayed: false,
+          })),
+        ];
+        for (const item of ordered) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          if (item.replayed) b.classList.add('replayed');
+          b.innerHTML = `<strong>${labelOf(item.id)}</strong><span class="tag">${
+            item.replayed ? 'Du jour' : 'Catalogue'
+          }</span><span class="id">${item.id}</span>`;
+          b.addEventListener('click', () =>
+            choose(item.id, item.replayed ? 'replay' : 'catalogue')
+          );
+          list.appendChild(b);
+        }
+
+        host.append(header, strip, list, actionsBar());
+        mount.appendChild(host);
+        dumpState();
+      }
+
+      function openFlow() {
+        state.step = 'propose';
+        state.edgeCalls = 0; // skip Edge (quota known)
+        state.chosen = null;
+        if (variant === 'A') renderA();
+        else if (variant === 'B') renderB();
+        else renderC();
+      }
+
+      document.getElementById('open-flow').addEventListener('click', openFlow);
+      renderIdleHint();
+    </script>
+  </body>
+</html>

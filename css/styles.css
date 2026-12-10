@@ -2001,6 +2001,83 @@ a {
   font-size: 0.8rem;
   color: var(--ink-soft, rgba(26, 58, 50, 0.62));
 }
+
+/* CONSO-31 variante B — quota : rejeu + catalogue */
+.coach-quota-note {
+  margin: 0 0 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(155, 44, 44, 0.1);
+  border: 1px solid rgba(155, 44, 44, 0.22);
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+.coach-quota-note strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+.coach-quota-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin-bottom: 0.85rem;
+  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-quota-stack {
+    animation: none;
+  }
+}
+.coach-quota-panel {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: 0.95rem 1rem 1.05rem;
+  background: rgba(255, 252, 246, 0.72);
+}
+.coach-quota-panel h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.coach-quota-panel p {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+}
+.coach-quota-panel-replay {
+  border-color: rgba(196, 92, 38, 0.4);
+  background: rgba(196, 92, 38, 0.08);
+}
+.coach-quota-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.coach-quota-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(255, 250, 243, 0.9);
+  color: inherit;
+  min-height: 48px;
+}
+.coach-quota-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-quota-btn-primary {
+  border: none;
+  background: var(--accent);
+  color: var(--on-accent, #fff8f0);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
 .coach-plan-split {
   display: grid;
   gap: 0.85rem;

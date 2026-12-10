@@ -1,6 +1,6 @@
 # Proposition IA via Edge seulement avec Compte ; sinon catalogue local
 
-La génération d’une **Proposition IA** passe par `coach-propose` (JWT **Compte**, ADR 0002). Sans session, hors ligne, ou 401 : on n’invente pas d’IDs — la personne choisit dans le **Catalogue** (et la **Liste personnelle** locale si elle existe). Le quota et l’idempotence restent côté serveur ; CONSO-31 couvre le rejeu quand le quota est déjà consommé.
+La génération d’une **Proposition IA** passe par `coach-propose` (JWT **Compte**, ADR 0002). Sans session, hors ligne, ou 401 : on n’invente pas d’IDs — la personne choisit dans le **Catalogue** (et la **Liste personnelle** locale si elle existe). Le quota et l’idempotence restent côté serveur ; le rejeu hors **Quota IA** est tranché dans ADR 0009.
 
 ## Considered Options
 

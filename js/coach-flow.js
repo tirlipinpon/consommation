@@ -27,11 +27,16 @@ import {
  */
 
 /**
+ * @typedef {'edge'|'catalogue'|'quota_replay'} PropositionSource
+ *
  * @typedef {object} CoachProposition
  * @property {string} id
  * @property {string} envieId
  * @property {string[]} catalogueIds
  * @property {string[]} persoIds
+ * @property {PropositionSource} [source]
+ * @property {string} [localDate]
+ * @property {string} [substance]
  * @property {number} updatedAt
  */
 
@@ -169,7 +174,14 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
 
 /**
  * @param {ReturnType<typeof createMemoryPropStore>} store
- * @param {{ envieId: string, catalogueIds?: string[], persoIds?: string[] }} input
+ * @param {{
+ *   envieId: string,
+ *   catalogueIds?: string[],
+ *   persoIds?: string[],
+ *   source?: PropositionSource,
+ *   localDate?: string,
+ *   substance?: string,
+ * }} input
  */
 export async function saveProposition(store, input, now = Date.now()) {
   /** @type {CoachProposition} */
@@ -180,6 +192,9 @@ export async function saveProposition(store, input, now = Date.now()) {
     persoIds: [...(input.persoIds || [])].map(String),
     updatedAt: now,
   };
+  if (input.source) row.source = input.source;
+  if (input.localDate) row.localDate = String(input.localDate);
+  if (input.substance) row.substance = String(input.substance);
   return store.put(row);
 }
 

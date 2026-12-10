@@ -1,6 +1,7 @@
 /**
- * UI « J’ai envie » → propositions → plan (CONSO-30 / 65 / 66, variante C plein écran).
+ * UI « J’ai envie » → propositions → plan (CONSO-30 + CONSO-31 quota / variante B).
  * +1 reste dans le hero ; brouillon non persisté (ADR 0006) ; plan remplacé à confirm (ADR 0007).
+ * Quota épuisé : deux panneaux rejeu + catalogue (ADR 0009).
  */
 import { CATALOGUE, CATALOGUE_IDS } from './coach-catalogue.js';
 import { isDictationSupported, startDictation } from './coach-dictation.js';
@@ -18,7 +19,14 @@ import {
   validateEnvie,
 } from './coach-flow.js';
 import { requestCoachPropose } from './coach-propose-api.js';
-import { resolveDisplayProposeIds } from './coach-propose-resolve.js';
+import {
+  findLatestEdgeProposition,
+  resolveDisplayProposeIds,
+} from './coach-propose-resolve.js';
+import {
+  isQuotaExhaustedKnown,
+  markQuotaExhausted,
+} from './coach-quota-session.js';
 import { AUDIO_SPEECH_BROWSER } from './privacy-copy.js';
 import { supabase } from './supabase-client.js';
 
@@ -331,26 +339,67 @@ export function createEnvieSheetController(opts = {}) {
       conso7jConfirmes: ctx.conso7jConfirmes,
     };
 
+    const propStore = createIdbPropStore();
+    const existingProps = await propStore.list();
+    const lastEdge = findLatestEdgeProposition(existingProps, {
+      localDate,
+      substance: ctx.substance,
+    });
+    const userId = sessionData.session?.user?.id || undefined;
+    const quotaKey = { userId, substance: ctx.substance, localDate };
+    const quotaKnown = isQuotaExhaustedKnown(quotaKey);
+
     const resolved = await resolveDisplayProposeIds({
       hasAuth,
       requestPropose: requestCoachPropose,
       summary,
       idempotencyKey: `envie-propose-${envie.id}`,
+      quotaKnownExhausted: quotaKnown,
+      lastEdgeIds: lastEdge?.ids || [],
+      onQuotaExhausted: () => markQuotaExhausted(quotaKey),
     });
-    // Edge : ≤3 IDs. Catalogue local / repli : liste complète pour choisir (ADR 0008).
+
+    /** @type {import('./coach-flow.js').PropositionSource} */
+    let propSource = 'catalogue';
+    let replayIds = [];
+
     if (resolved.source === 'edge' && resolved.ids.length) {
       proposedIds = resolved.ids;
+      propSource = 'edge';
+    } else if (resolved.source === 'quota_replay') {
+      propSource = 'quota_replay';
+      replayIds = [...resolved.ids];
+      proposedIds = [...CATALOGUE_IDS];
+      markQuotaExhausted(quotaKey);
     } else {
       proposedIds = [...CATALOGUE_IDS];
+      propSource = 'catalogue';
     }
 
-    const prop = await saveProposition(createIdbPropStore(), {
+    const idsToPersist =
+      propSource === 'quota_replay' && replayIds.length
+        ? replayIds
+        : proposedIds;
+
+    const prop = await saveProposition(propStore, {
       envieId: envie.id,
-      catalogueIds: proposedIds.filter((id) => CATALOGUE_IDS.includes(id)),
-      persoIds: proposedIds.filter((id) => !CATALOGUE_IDS.includes(id)),
+      catalogueIds: idsToPersist.filter((id) => CATALOGUE_IDS.includes(id)),
+      persoIds: idsToPersist.filter((id) => !CATALOGUE_IDS.includes(id)),
+      source: propSource,
+      localDate,
+      substance: ctx.substance,
     });
     activePropositionId = prop.id;
     activeEnvieId = envie.id;
+
+    title.textContent = 'Choisir une aide';
+
+    if (resolved.source === 'quota_replay') {
+      lede.textContent = '';
+      renderQuotaReplayPanels(envie, replayIds);
+      toast('Quota IA du jour atteint — rejeu + catalogue');
+      return;
+    }
 
     if (resolved.source === 'edge') {
       lede.textContent = 'Choisis une aide (proposition IA).';
@@ -365,18 +414,7 @@ export function createEnvieSheetController(opts = {}) {
     const cards = document.createElement('div');
     cards.className = 'coach-propose-cards';
     for (const id of proposedIds) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'coach-propose-card';
-      const strong = document.createElement('strong');
-      strong.textContent = catalogueLabel(id);
-      const meta = document.createElement('span');
-      meta.textContent = id;
-      btn.append(strong, meta);
-      btn.addEventListener('click', () => {
-        showPlan(envie, id);
-      });
-      cards.appendChild(btn);
+      cards.appendChild(makeProposeCard(envie, id));
     }
 
     const actions = document.createElement('div');
@@ -399,6 +437,99 @@ export function createEnvieSheetController(opts = {}) {
     });
     actions.append(proche, fermer);
     host.append(cards, actions);
+  }
+
+  /**
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   * @param {string} id
+   */
+  function makeProposeCard(envie, id) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'coach-propose-card';
+    const strong = document.createElement('strong');
+    strong.textContent = catalogueLabel(id);
+    const meta = document.createElement('span');
+    meta.textContent = id;
+    btn.append(strong, meta);
+    btn.addEventListener('click', () => {
+      showPlan(envie, id);
+    });
+    return btn;
+  }
+
+  /**
+   * Variante B — deux panneaux : proposition du jour + catalogue (CONSO-31).
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   * @param {string[]} replayIds
+   */
+  function renderQuotaReplayPanels(envie, replayIds) {
+    if (!host) return;
+
+    const note = document.createElement('div');
+    note.className = 'coach-quota-note';
+    note.innerHTML =
+      '<strong>Quota IA du jour atteint</strong><span>Pas de nouvel appel modèle. Tu peux rejouer la proposition enregistrée ou choisir dans le catalogue — même sans plan actif.</span>';
+
+    const stack = document.createElement('div');
+    stack.className = 'coach-quota-stack';
+
+    const replay = document.createElement('section');
+    replay.className = 'coach-quota-panel coach-quota-panel-replay';
+    replay.setAttribute('aria-label', 'Proposition du jour');
+    const hReplay = document.createElement('h3');
+    hReplay.textContent = 'Proposition du jour';
+    const pReplay = document.createElement('p');
+    pReplay.textContent =
+      replayIds.length > 0
+        ? 'Dernière génération réussie — aucun nouvel appel.'
+        : 'Aucune proposition enregistrée aujourd’hui — utilise le catalogue.';
+    const rowR = document.createElement('div');
+    rowR.className = 'coach-quota-row';
+    for (const id of replayIds) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'coach-quota-btn coach-quota-btn-primary';
+      b.textContent = catalogueLabel(id);
+      b.addEventListener('click', () => showPlan(envie, id));
+      rowR.appendChild(b);
+    }
+    replay.append(hReplay, pReplay, rowR);
+
+    const cat = document.createElement('section');
+    cat.className = 'coach-quota-panel';
+    cat.setAttribute('aria-label', 'Catalogue');
+    const hCat = document.createElement('h3');
+    hCat.textContent = 'Catalogue';
+    const pCat = document.createElement('p');
+    pCat.textContent =
+      'Toutes les actions, y compris celles déjà proposées.';
+    const rowC = document.createElement('div');
+    rowC.className = 'coach-quota-row';
+    for (const c of CATALOGUE) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'coach-quota-btn';
+      b.textContent = c.label;
+      b.addEventListener('click', () => showPlan(envie, c.id));
+      rowC.appendChild(b);
+    }
+    cat.append(hCat, pCat, rowC);
+
+    stack.append(replay, cat);
+
+    const actions = document.createElement('div');
+    actions.className = 'coach-onboard-actions';
+    const fermer = document.createElement('button');
+    fermer.type = 'button';
+    fermer.className = 'btn';
+    fermer.textContent = 'Fermer';
+    fermer.addEventListener('click', () => {
+      void abandonActive();
+    });
+    actions.appendChild(fermer);
+
+    host.append(note, stack, actions);
   }
 
   /**

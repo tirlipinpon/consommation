@@ -1,6 +1,6 @@
 /**
- * Résolution des IDs à afficher après Envie validée (Edge ou catalogue local).
- * ADR 0008 : sans Compte / erreur → catalogue, jamais d’IDs inventés hors liste.
+ * Résolution des IDs à afficher après Envie validée (Edge, catalogue, ou rejeu quota).
+ * ADR 0008 / 0009 : jamais d’IDs inventés hors catalogue ∪ perso.
  */
 import { CATALOGUE_IDS, filterProposeIds } from './coach-catalogue.js';
 
@@ -40,13 +40,33 @@ export function buildProposeRequestBody(s) {
 
 /**
  * @param {{
+ *   candidates?: string[],
+ *   allowedCatalogueIds?: string[],
+ *   persoIds?: string[],
+ *   max?: number,
+ * }} opts
+ */
+function filterReplayIds(opts) {
+  return filterProposeIds({
+    candidates: opts.candidates || [],
+    allowedCatalogueIds: opts.allowedCatalogueIds || CATALOGUE_IDS,
+    persoIds: opts.persoIds || [],
+    max: opts.max ?? 3,
+  });
+}
+
+/**
+ * @param {{
  *   hasAuth: boolean,
  *   requestPropose?: (body: Record<string, unknown>, key: string) => Promise<{ status: number, body: any }>,
  *   summary: Parameters<typeof buildProposeRequestBody>[0],
  *   idempotencyKey: string,
  *   max?: number,
+ *   quotaKnownExhausted?: boolean,
+ *   lastEdgeIds?: string[],
+ *   onQuotaExhausted?: () => void,
  * }} opts
- * @returns {Promise<{ source: 'edge'|'catalogue', ids: string[], error: string|null }>}
+ * @returns {Promise<{ source: 'edge'|'catalogue'|'quota_replay', ids: string[], error: string|null }>}
  */
 export async function resolveDisplayProposeIds(opts) {
   const max = opts.max ?? 3;
@@ -61,6 +81,19 @@ export async function resolveDisplayProposeIds(opts) {
 
   if (!opts.hasAuth || typeof opts.requestPropose !== 'function') {
     return { source: 'catalogue', ids: localIds, error: null };
+  }
+
+  if (opts.quotaKnownExhausted) {
+    return {
+      source: 'quota_replay',
+      ids: filterReplayIds({
+        candidates: opts.lastEdgeIds || [],
+        allowedCatalogueIds: allowed,
+        persoIds: perso,
+        max,
+      }),
+      error: 'quota_exhausted',
+    };
   }
 
   try {
@@ -78,6 +111,19 @@ export async function resolveDisplayProposeIds(opts) {
     const err =
       (res.body && (res.body.error || res.body.message)) ||
       `http_${res.status}`;
+    if (res.status === 429 || String(err) === 'quota_exhausted') {
+      if (typeof opts.onQuotaExhausted === 'function') opts.onQuotaExhausted();
+      return {
+        source: 'quota_replay',
+        ids: filterReplayIds({
+          candidates: opts.lastEdgeIds || [],
+          allowedCatalogueIds: allowed,
+          persoIds: perso,
+          max,
+        }),
+        error: 'quota_exhausted',
+      };
+    }
     return {
       source: 'catalogue',
       ids: localIds,
@@ -86,4 +132,32 @@ export async function resolveDisplayProposeIds(opts) {
   } catch {
     return { source: 'catalogue', ids: localIds, error: 'network' };
   }
+}
+
+/**
+ * Dernière Proposition IA edge du Jour local (ou heuristique ≤3 IDs).
+ * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], updatedAt?: number }>} propositions
+ * @param {{ localDate: string, substance?: string }} opts
+ * @returns {{ ids: string[], proposition: object }|null}
+ */
+export function findLatestEdgeProposition(propositions, opts) {
+  if (!Array.isArray(propositions) || !propositions.length) return null;
+  const day = opts.localDate;
+  const substance = opts.substance;
+  const ranked = [...propositions]
+    .filter((p) => {
+      if (substance && p.substance && p.substance !== substance) return false;
+      if (p.source === 'edge') {
+        return !p.localDate || p.localDate === day;
+      }
+      if (p.source && p.source !== 'edge') return false;
+      // Heuristique pré-CONSO-31 : courte liste ≠ catalogue complet
+      const ids = [...(p.catalogueIds || []), ...(p.persoIds || [])];
+      return ids.length >= 1 && ids.length <= 3;
+    })
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const hit = ranked[0];
+  if (!hit) return null;
+  const ids = [...(hit.catalogueIds || []), ...(hit.persoIds || [])];
+  return { ids, proposition: hit };
 }
