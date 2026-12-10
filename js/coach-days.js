@@ -9,6 +9,8 @@ import {
   writePendingDeletes,
 } from './coach-collection.js';
 import { COACH_CHECKIN_STORE, COACH_ZERO_STORE, openConsommationDb } from './db.js';
+import { getProfile } from './coach-profile.js';
+import { formatLocalDate, getEffectiveProfile } from './coach-settings.js';
 
 /** @typedef {'cigarette'|'verre'} CoachSubstance */
 /** @typedef {'difficile'|'moyen'|'bien'|'tres_bien'} CheckinLevel */
@@ -145,6 +147,101 @@ export async function clearZeroDayForLocalDate(store, substance, localDate) {
   if (!existing) return null;
   await deleteZeroDayTracking(store, existing.id);
   return existing;
+}
+
+/**
+ * Total d'événements de la substance sur un Jour local précis.
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {CoachSubstance | string} substance
+ * @param {string} timeZone
+ * @param {string} localDate
+ */
+export function countCoachConsoOnLocalDay(events, substance, timeZone, localDate) {
+  const track = substance === 'verre' ? 'verre' : 'cigarette';
+  let n = 0;
+  for (const e of events || []) {
+    if (e?.type !== track) continue;
+    if (formatLocalDate(Number(e.ts), timeZone) === localDate) n += 1;
+  }
+  return n;
+}
+
+/**
+ * Un Jour zéro n’est confirmable que si aucune conso de la substance ce jour-là.
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {CoachSubstance | string} substance
+ * @param {string} timeZone
+ * @param {string} localDate
+ */
+export function canConfirmZeroDay(events, substance, timeZone, localDate) {
+  return countCoachConsoOnLocalDay(events, substance, timeZone, localDate) === 0;
+}
+
+/**
+ * Upsert Jour zéro seulement si aucune conso ce Jour local (ADR 0005).
+ * @param {ReturnType<typeof createMemoryCollectionStore>} store
+ * @param {Parameters<typeof normalizeZeroDay>[0]} input
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {string} timeZone
+ * @param {number} [now]
+ * @returns {Promise<CoachZeroDay|null>}
+ */
+export async function confirmZeroDay(store, input, events, timeZone, now = Date.now()) {
+  const substance = input.substance === 'verre' ? 'verre' : 'cigarette';
+  assertLocalDate(input.localDate);
+  if (!canConfirmZeroDay(events, substance, timeZone, input.localDate)) {
+    return null;
+  }
+  return upsertZeroDay(store, { ...input, substance }, now);
+}
+
+/**
+ * ADR 0005 — un +1 sur la Substance coachée retire le Jour zéro du jour.
+ * @param {import('./coach-profile.js').ProfileStore} profileStore
+ * @param {ReturnType<typeof createMemoryCollectionStore>} zeroStore
+ * @param {CoachSubstance | string} eventType
+ * @param {number} [now]
+ */
+export async function invalidateZeroDayOnCoachPlus(
+  profileStore,
+  zeroStore,
+  eventType,
+  now = Date.now(),
+) {
+  const profile = await getProfile(profileStore);
+  if (!profile) return null;
+  const eff = getEffectiveProfile(profile) || profile;
+  const track = eventType === 'verre' ? 'verre' : 'cigarette';
+  if (eff.substance !== track) return null;
+  const today = formatLocalDate(now, eff.timezone || 'UTC');
+  return clearZeroDayForLocalDate(zeroStore, track, today);
+}
+
+/**
+ * Retire tout Jour zéro de la substance incompatible avec les Événements
+ * (heal sync / LWW).
+ * @param {ReturnType<typeof createMemoryCollectionStore>} zeroStore
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {CoachSubstance | string} substance
+ * @param {string} timeZone
+ * @returns {Promise<number>} nombre de jours retirés
+ */
+export async function reconcileZeroDaysWithEvents(
+  zeroStore,
+  events,
+  substance,
+  timeZone,
+) {
+  const track = substance === 'verre' ? 'verre' : 'cigarette';
+  const all = await zeroStore.list();
+  let n = 0;
+  for (const row of all) {
+    if (row.substance !== track) continue;
+    if (canConfirmZeroDay(events, track, timeZone, row.localDate)) continue;
+    await deleteZeroDayTracking(zeroStore, row.id);
+    n += 1;
+  }
+  return n;
 }
 
 /**

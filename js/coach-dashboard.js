@@ -2,8 +2,14 @@
  * Tableau de bord mince Coach — helpers purs (CONSO-24 / CONSO-56).
  */
 import { addCalendarDays, formatLocalDate } from './coach-settings.js';
+import {
+  canConfirmZeroDay,
+  countCoachConsoOnLocalDay,
+} from './coach-days.js';
 
 /** @typedef {import('./coach-profile.js').CoachSubstance} CoachSubstance */
+
+export { canConfirmZeroDay, countCoachConsoOnLocalDay };
 
 /**
  * Total d'événements de la substance coachée sur 7 jours locaux glissants
@@ -29,34 +35,14 @@ export function countCoachConso7d(events, substance, timeZone, now = Date.now())
 }
 
 /**
- * Total d'événements de la substance coachée sur un Jour local précis.
+ * ADR 0005 — un Jour zéro ne « compte » à l’affichage que s’il reste compatible
+ * avec la conso du jour (sinon on le traite comme absent).
  *
- * @param {{ type?: string, ts: number }[]} events
- * @param {CoachSubstance|string} substance
- * @param {string} timeZone
- * @param {string} localDate YYYY-MM-DD
- * @returns {number}
+ * @param {import('./coach-days.js').CoachZeroDay | null | undefined} zero
+ * @param {boolean} canZero
  */
-export function countCoachConsoOnLocalDay(events, substance, timeZone, localDate) {
-  const track = substance === 'verre' ? 'verre' : 'cigarette';
-  let n = 0;
-  for (const e of events || []) {
-    if (e?.type !== track) continue;
-    if (formatLocalDate(Number(e.ts), timeZone) === localDate) n += 1;
-  }
-  return n;
-}
-
-/**
- * Un Jour zéro n’est confirmable que si aucune conso de la substance ce jour-là.
- *
- * @param {{ type?: string, ts: number }[]} events
- * @param {CoachSubstance|string} substance
- * @param {string} timeZone
- * @param {string} localDate
- */
-export function canConfirmZeroDay(events, substance, timeZone, localDate) {
-  return countCoachConsoOnLocalDay(events, substance, timeZone, localDate) === 0;
+export function effectiveZeroDay(zero, canZero) {
+  return zero && canZero ? zero : null;
 }
 
 /**
