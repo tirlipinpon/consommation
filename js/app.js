@@ -17,12 +17,11 @@ import { bindAuthUi } from './auth.js';
 import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
 import { bindCoachDashboardUi } from './coach-dashboard-ui.js';
 import { isCoachComplete } from './coach-onboarding.js';
-import { getEffectiveProfile } from './coach-settings.js';
+import { formatLocalDate, getEffectiveProfile } from './coach-settings.js';
 import { resetOnCoachPlus } from './coach-compteur.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
-import { formatLocalDate } from './coach-settings.js';
 import {
   clearZeroDayForLocalDate,
   createIdbCheckinStore,
