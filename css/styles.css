@@ -1861,7 +1861,10 @@ a {
   background: var(--below-soft);
   border: 1px solid var(--line);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.85rem;
 }
 .coach-dash-why p {
   margin: 0;
@@ -1871,6 +1874,40 @@ a {
   letter-spacing: -0.025em;
   line-height: 1.28;
   max-width: 18ch;
+}
+.coach-envie-cta-wrap {
+  width: 100%;
+}
+.coach-envie-cta {
+  width: 100%;
+  min-height: 3rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+.coach-envie-draft {
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  margin-top: 0.35rem;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+  line-height: 1.45;
+  background: var(--surface-soft, #fffaf3);
+  color: var(--ink);
+  caret-color: var(--accent);
+  resize: vertical;
+}
+.coach-envie-draft:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-envie-sheet .coach-onboard-actions {
+  margin-top: 1rem;
 }
 .coach-dash-slots {
   display: flex;

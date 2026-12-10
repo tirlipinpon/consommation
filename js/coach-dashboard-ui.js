@@ -1,5 +1,5 @@
 /**
- * UI tableau de bord mince Coach — Objectif, Compteur, Check-in, Zéro (CONSO-28).
+ * UI tableau de bord mince Coach — Objectif, Compteur, Check-in, Zéro, Envie (CONSO-29).
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
@@ -39,6 +39,10 @@ import {
   upsertCheckin,
 } from './coach-days.js';
 import { getAllSmokes } from './db.js';
+import {
+  buildEnvieCta,
+  createEnvieSheetController,
+} from './coach-envie-ui.js';
 
 /** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
 /** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
@@ -54,16 +58,19 @@ const CHECKIN_LEVELS = /** @type {Array<{ id: CheckinLevel, label: string }>} */
 /**
  * @param {{
  *   mount: HTMLElement,
+ *   toast?: (msg: string) => void,
  * }} opts
  */
-export async function bindCoachDashboardUi({ mount }) {
+export async function bindCoachDashboardUi({ mount, toast }) {
   if (!mount) return;
 
   /** @type {HTMLElement | null} */
   let sheetRoot = null;
+  const envieSheet = createEnvieSheetController({ toast });
 
   async function refresh() {
     closeSheet();
+    envieSheet.clear();
     const store = createIdbProfileStore();
     let profile = await getProfile(store);
     mount.innerHTML = '';
@@ -152,6 +159,14 @@ export async function bindCoachDashboardUi({ mount }) {
     const text = String(eff.pourquoi || '').trim();
     why.textContent = text ? '« ' + text + ' »' : '';
     whyPanel.appendChild(why);
+    whyPanel.appendChild(
+      buildEnvieCta({
+        onOpen: () => {
+          closeSheet();
+          void envieSheet.open();
+        },
+      }),
+    );
 
     const slots = document.createElement('div');
     slots.className = 'coach-dash-slots';

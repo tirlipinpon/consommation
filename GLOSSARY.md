@@ -69,8 +69,8 @@ Relevé quotidien d’état (4 niveaux + note optionnelle) pour la **Substance c
 _Avoid_: Mood, journal émotionnel, daily review
 
 **Envie**:
-Trace d’une envie ouverte par l’utilisateur ; peut rester ouverte, être abandonnée, ou validée avec un texte.
-_Avoid_: Craving log flou, « urge » sans statut
+Trace d’une envie ouverte par l’utilisateur. Statuts : `ouverte` (parcours en cours), `abandonnee` (fermeture avant validation), `validee` (texte accepté). Seul le texte validé (`texteValide`) est une donnée métier ; un brouillon de saisie n’est pas persisté.
+_Avoid_: Craving log flou, « urge » sans statut, brouillon autosauvegardé
 
 **Proposition IA**:
 Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.

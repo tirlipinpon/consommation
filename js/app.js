@@ -1671,7 +1671,7 @@ if (coachOnboardRoot) {
 }
 const coachDashboardRoot = document.getElementById('coach-dashboard-root');
 if (coachDashboardRoot) {
-  bindCoachDashboardUi({ mount: coachDashboardRoot }).catch((err) =>
+  bindCoachDashboardUi({ mount: coachDashboardRoot, toast }).catch((err) =>
     console.error('coach dashboard', err),
   );
 }
