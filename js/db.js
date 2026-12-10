@@ -1,6 +1,7 @@
 const DB_NAME = 'consommation';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE = 'smokes';
+export const COACH_PROFILE_STORE = 'coach_profile';
 
 export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
@@ -53,11 +54,19 @@ function openDb() {
         };
       }
       // v3: optional remote_id field on rows (no schema change required)
+      if (event.oldVersion < 4 && !db.objectStoreNames.contains(COACH_PROFILE_STORE)) {
+        db.createObjectStore(COACH_PROFILE_STORE, { keyPath: 'id' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
+}
+
+/** Shared DB open for Carnet + Coach stores. */
+export function openConsommationDb() {
+  return openDb();
 }
 
 /**

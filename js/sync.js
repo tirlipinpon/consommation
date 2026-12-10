@@ -1,5 +1,12 @@
 import { getAllSmokes, addEvent, updateEventRemoteId } from './db.js';
 import { supabase } from './supabase-client.js';
+import {
+  clearPendingProfileDeletes,
+  createIdbProfileStore,
+  readPendingProfileDeletes,
+  syncProfile,
+} from './coach-profile.js';
+import { createSupabaseProfileRemote } from './coach-profile-remote.js';
 
 /**
  * @returns {Promise<string|null>}
@@ -138,6 +145,21 @@ export async function fullSync() {
     await updateEventRemoteId(created.id, row.id);
     localKeys.add(key);
     pulled += 1;
+  }
+
+  try {
+    const profileStore = createIdbProfileStore();
+    const pending = readPendingProfileDeletes();
+    const remote = createSupabaseProfileRemote(userId, withTimeout);
+    const profileResult = await syncProfile({
+      store: profileStore,
+      remote,
+      userId,
+      deletedIds: pending,
+    });
+    if (profileResult.deleted) clearPendingProfileDeletes();
+  } catch (err) {
+    console.error('sync coach profile', err);
   }
 
   return { pushed, pulled };

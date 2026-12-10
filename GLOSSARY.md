@@ -1,0 +1,61 @@
+# Consommation
+
+Suivi personnel de consommation (carnet) avec un **Coach** optionnel.
+
+## Language
+
+**Événement**:
+Une unité horodatée de consommation sur une **Piste** (`cigarette` ou `verre`). C’est la donnée du carnet.
+_Avoid_: Smoke, log, hit, entry
+
+**Piste**:
+Une catégorie de consommation suivie dans le carnet : cigarette ou verre. Les deux coexistent dans la même app.
+_Avoid_: Track, substance (sauf dans le **Profil coach**)
+
+**Carnet**:
+Le suivi local des **Événements** (saisie +1, undo, calendrier, bilans). Existe sans **Coach**.
+_Avoid_: Journal, tracker, diary
+
+**Coach**:
+Couche optionnelle d’accompagnement (objectif, check-in, envie, plan) activée seulement après onboarding complet. N’impose pas un programme d’arrêt.
+_Avoid_: Coaching program, therapy, quit plan imposé
+
+**Profil coach**:
+Les réglages d’accompagnement pour **une** substance active (mode, conso habituelle/jour, prix, pourquoi, début d’abstinence). Distinct du compte de connexion.
+_Avoid_: User profile, compte, settings génériques
+
+**Compte**:
+Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
+_Avoid_: Account cloud obligatoire, user profile métier
+
+**Sync**:
+Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Le local reste utilisable hors ligne.
+_Avoid_: Backup seul, « toujours online »
+
+**Substance coachée**:
+La seule **Piste** pour laquelle le **Profil coach** est actif (cigarette **ou** verre). L’autre piste reste **Carnet** seul.
+_Avoid_: Dual coach, multi-substance coach
+
+**Check-in**:
+Relevé quotidien d’état (4 niveaux + note optionnelle) pour la **Substance coachée**. Pas d’appel IA.
+_Avoid_: Mood, journal émotionnel, daily review
+
+**Envie**:
+Trace d’une envie ouverte par l’utilisateur ; peut rester ouverte, être abandonnée, ou validée avec un texte.
+_Avoid_: Craving log flou, « urge » sans statut
+
+**Proposition IA**:
+Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.
+_Avoid_: Advice free-text, réponse LLM brute stockée
+
+**Plan**:
+Engagement accepté par l’utilisateur (action, libellé, rappel, durée), distinct de la **Proposition IA** seulement affichée.
+_Avoid_: Suggestion, tip
+
+**Jour zéro**:
+Jour local explicitement confirmé sans consommation pour la **Substance coachée** (ce n’est pas « aucune saisie »).
+_Avoid_: Jour vide, jour sans événement déduit
+
+**Jour local**:
+Calendrier civil de l’utilisateur (`YYYY-MM-DD` dans son fuseau), utilisé pour **Check-in**, **Jour zéro** et fenêtres d’objectif — pas le jour UTC serveur.
+_Avoid_: Jour UTC, midnight serveur

@@ -16,6 +16,7 @@ import {
 import { bindAuthUi } from './auth.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
+import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 import { paintDayTimeline, renderDayTimeline } from './timeline.js?v=25';
 import {
@@ -1446,6 +1447,7 @@ function download(filename, text, type) {
 
 async function exportJson() {
   const rows = await getAllSmokes();
+  const profile = await getProfile(createIdbProfileStore());
   const payload = {
     exportedAt: new Date().toISOString(),
     count: rows.length,
@@ -1455,6 +1457,7 @@ async function exportJson() {
       type: r.type,
       iso: new Date(r.ts).toISOString(),
     })),
+    coach: profileForExport(profile),
   };
   download(
     `consommation-${dayKey()}.json`,
@@ -1469,6 +1472,23 @@ async function exportCsv() {
   const lines = ['id,type,timestamp_iso,timestamp_ms'];
   for (const r of rows) {
     lines.push(`${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts}`);
+  }
+  const profile = await getProfile(createIdbProfileStore());
+  if (profile) {
+    lines.push('');
+    lines.push('coach_profile_id,substance,mode,conso_habituelle_jour,prix_unitaire,pourquoi,timezone,updated_at');
+    lines.push(
+      [
+        profile.id,
+        profile.substance,
+        profile.mode,
+        profile.consoHabituelleJour,
+        profile.prixUnitaire,
+        JSON.stringify(profile.pourquoi),
+        profile.timezone,
+        profile.updatedAt,
+      ].join(','),
+    );
   }
   download(`consommation-${dayKey()}.csv`, lines.join('\n'), 'text/csv');
   toast('Export CSV prêt');
