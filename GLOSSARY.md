@@ -38,7 +38,11 @@ _Avoid_: Draft UI-only non persisté, soft delete
 
 **Objectif (réduction)**:
 Plafond semaine de la **Substance coachée** en mode réduction, dérivé par défaut de `floor(consoHabituelleJour × 7 × 0,9)`, affiché face à la conso 7 j sur le **Tableau de bord mince**.
-_Avoid_: Goal carnet (petit pas), compteur d’arrêt, plafond inventé hors formule / profil
+_Avoid_: Goal carnet (petit pas), Compteur d’arrêt, plafond inventé hors formule / profil
+
+**Compteur d’arrêt**:
+Temps écoulé (j / h / min) depuis `debutAbstinence` sur le **Profil coach** en mode arrêt, affiché dans le slot Compteur du **Tableau de bord mince**. Début corrigeable immédiatement ; un **+1** sur la **Substance coachée** remet le début à maintenant. Ne crée pas d’entité « réussite » : l’historique reste les **Événements** (et jours zéro s’ils existent).
+_Avoid_: Streak gamifié, segments d’abstinence séparés, reset sur l’autre piste
 
 **Pending (objectif)**:
 Nouveau plafond semaine programmé pour le prochain **Jour local** ; le plafond actif du jour reste inchangé jusqu’à `applyPendingObjectifIfDue`. Indépendant du **Pending (réglages)**.
