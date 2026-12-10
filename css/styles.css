@@ -1416,6 +1416,111 @@ a {
   }
 }
 
+/* Confidentialité — deux voies (Carnet | Coach & voix) */
+.privacy-page > h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.5rem, 5vw, 1.85rem);
+  letter-spacing: -0.03em;
+  margin: 0 0 0.45rem;
+}
+
+.privacy-intro {
+  margin: 0 0 1.35rem;
+  max-width: 36ch;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.privacy-lanes {
+  display: grid;
+  gap: 1.1rem;
+}
+
+@media (min-width: 720px) {
+  .privacy-lanes {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+}
+
+.privacy-lane {
+  border-radius: var(--radius);
+  padding: 1.15rem 1.15rem 1.05rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.privacy-lane--coach {
+  border-color: rgba(196, 92, 38, 0.28);
+  background: var(--accent-soft);
+}
+
+.privacy-lane h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.85rem;
+}
+
+.privacy-lane p {
+  margin: 0 0 0.85rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  max-width: 42ch;
+}
+
+.privacy-lane p:last-child {
+  margin-bottom: 0;
+}
+
+.privacy-lane--coach p {
+  color: rgba(90, 40, 16, 0.78);
+}
+
+[data-theme="dark"] .privacy-lane--coach p {
+  color: rgba(243, 194, 160, 0.88);
+}
+
+.privacy-callout {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.privacy-lane--coach .privacy-callout {
+  color: #8a3c14;
+}
+
+[data-theme="dark"] .privacy-lane--coach .privacy-callout {
+  color: #f3c2a0;
+}
+
+.privacy-back {
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .privacy-lane {
+    animation: lane-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .privacy-lane--coach {
+    animation-delay: 80ms;
+  }
+}
+
+@keyframes lane-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

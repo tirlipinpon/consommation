@@ -37,9 +37,10 @@ Suivi multi-pistes (cigarette + verre) local-first : +1 immédiat, undo par pist
 - Compte optionnel → sync Événements + Profil coach.
 - Pas de raccourci PWA « +1 verre » pour l’instant.
 - UI en français. Pas d’écran Coach dans le socle data (CRUD/sync seulement).
+- Page **Confidentialité** (`privacy.html`) : carnet local + sync si compte ; aucun audio stocké par l’app ; Coach optionnel = résumé limité → Edge / modèle, réponse = IDs d’actions. Lien depuis l’accueil.
 
 **Hors scope actuel (README)**
-- Programme d’arrêt imposé, polish iOS poussé, stats avancées. UI Coach / Edge IA / push : tickets suivants.
+- Programme d’arrêt imposé, polish iOS poussé, stats avancées. UI Coach / Dictée / push : tickets suivants.
 
 **Confirmé (UI)**
 - Accent verre : bleu ardoise `#3d6b8a` (distinct de la terre cuite clope).
