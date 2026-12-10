@@ -1,6 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countCoachConso7d } from './coach-dashboard.js';
+import {
+  canConfirmZeroDay,
+  countCoachConso7d,
+  countCoachConsoOnLocalDay,
+} from './coach-dashboard.js';
+
+test('countCoachConsoOnLocalDay : compte la substance sur un Jour local', () => {
+  const events = [
+    { type: 'cigarette', ts: Date.parse('2026-06-15T08:00:00Z') },
+    { type: 'cigarette', ts: Date.parse('2026-06-15T18:00:00Z') },
+    { type: 'cigarette', ts: Date.parse('2026-06-14T08:00:00Z') },
+    { type: 'verre', ts: Date.parse('2026-06-15T09:00:00Z') },
+  ];
+  assert.equal(
+    countCoachConsoOnLocalDay(events, 'cigarette', 'UTC', '2026-06-15'),
+    2,
+  );
+  assert.equal(countCoachConsoOnLocalDay(events, 'verre', 'UTC', '2026-06-15'), 1);
+  assert.equal(
+    countCoachConsoOnLocalDay(events, 'cigarette', 'UTC', '2026-06-14'),
+    1,
+  );
+});
+
+test('canConfirmZeroDay : vrai seulement si conso du jour = 0', () => {
+  const empty = [];
+  const withSmoke = [{ type: 'cigarette', ts: Date.parse('2026-06-15T08:00:00Z') }];
+  assert.equal(canConfirmZeroDay(empty, 'cigarette', 'UTC', '2026-06-15'), true);
+  assert.equal(canConfirmZeroDay(withSmoke, 'cigarette', 'UTC', '2026-06-15'), false);
+  assert.equal(canConfirmZeroDay(withSmoke, 'verre', 'UTC', '2026-06-15'), true);
+});
 
 test('countCoachConso7d : compte seulement la substance coachée dans la fenêtre', () => {
   const now = Date.parse('2026-06-15T12:00:00Z');

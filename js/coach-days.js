@@ -119,6 +119,35 @@ export async function getCheckinForDay(store, substance, localDate) {
 }
 
 /**
+ * @param {ReturnType<typeof createMemoryCollectionStore>} store
+ * @param {CoachSubstance | string} substance
+ * @param {string} localDate
+ * @returns {Promise<CoachZeroDay|null>}
+ */
+export async function getZeroForDay(store, substance, localDate) {
+  assertLocalDate(localDate);
+  const key = substance === 'verre' ? 'verre' : 'cigarette';
+  const all = await store.list();
+  return (
+    all.find((r) => r.substance === key && r.localDate === localDate) || null
+  );
+}
+
+/**
+ * Retire le Jour zéro du jour (si présent) et file le delete sync.
+ * @param {ReturnType<typeof createMemoryCollectionStore>} store
+ * @param {CoachSubstance | string} substance
+ * @param {string} localDate
+ * @returns {Promise<CoachZeroDay|null>}
+ */
+export async function clearZeroDayForLocalDate(store, substance, localDate) {
+  const existing = await getZeroForDay(store, substance, localDate);
+  if (!existing) return null;
+  await deleteZeroDayTracking(store, existing.id);
+  return existing;
+}
+
+/**
  * Upsert check-in for substance+localDate (one per day).
  * `note` omitted → conserve la note existante ; `note: ''` → efface.
  * @param {ReturnType<typeof createMemoryCollectionStore>} store

@@ -29,6 +29,37 @@ export function countCoachConso7d(events, substance, timeZone, now = Date.now())
 }
 
 /**
+ * Total d'événements de la substance coachée sur un Jour local précis.
+ *
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {CoachSubstance|string} substance
+ * @param {string} timeZone
+ * @param {string} localDate YYYY-MM-DD
+ * @returns {number}
+ */
+export function countCoachConsoOnLocalDay(events, substance, timeZone, localDate) {
+  const track = substance === 'verre' ? 'verre' : 'cigarette';
+  let n = 0;
+  for (const e of events || []) {
+    if (e?.type !== track) continue;
+    if (formatLocalDate(Number(e.ts), timeZone) === localDate) n += 1;
+  }
+  return n;
+}
+
+/**
+ * Un Jour zéro n’est confirmable que si aucune conso de la substance ce jour-là.
+ *
+ * @param {{ type?: string, ts: number }[]} events
+ * @param {CoachSubstance|string} substance
+ * @param {string} timeZone
+ * @param {string} localDate
+ */
+export function canConfirmZeroDay(events, substance, timeZone, localDate) {
+  return countCoachConsoOnLocalDay(events, substance, timeZone, localDate) === 0;
+}
+
+/**
  * Libellé unité pour affichage.
  * @param {CoachSubstance|string} substance
  * @param {number} n

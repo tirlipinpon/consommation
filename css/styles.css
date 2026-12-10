@@ -2276,6 +2276,83 @@ a {
   border: 0;
 }
 
+/* Zéro aujourd’hui — pastille compacte (CONSO-28 / CONSO-63, variante B) */
+.coach-zero-slot {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-height: 3.25rem;
+}
+.coach-zero-slot.is-confirmed {
+  background: var(--sous-moyenne-soft, rgba(47, 107, 79, 0.22));
+  border-color: rgba(47, 107, 79, 0.35);
+}
+.coach-zero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+.coach-zero-status {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+.coach-zero-slot.is-confirmed .coach-zero-status {
+  color: var(--sous-moyenne, #2f6b4f);
+  font-weight: 700;
+}
+.coach-zero-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.coach-zero-chip {
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.88rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
+}
+.coach-zero-chip:hover:not(:disabled) {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-zero-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.coach-zero-chip.is-on {
+  background: var(--ink);
+  color: var(--bg0);
+  border-color: var(--ink);
+}
+.coach-zero-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.coach-zero-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

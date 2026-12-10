@@ -22,7 +22,9 @@ import { resetOnCoachPlus } from './coach-compteur.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
 import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
+import { formatLocalDate } from './coach-settings.js';
 import {
+  clearZeroDayForLocalDate,
   createIdbCheckinStore,
   createIdbZeroStore,
   daysForExport,
@@ -220,12 +222,28 @@ async function refreshViews() {
  * @param {typeof TYPE_CIGARETTE | typeof TYPE_VERRE} type
  * @param {HTMLButtonElement} btn
  */
+/**
+ * ADR 0005 — un +1 sur la Substance coachée retire le Jour zéro du jour.
+ * @param {typeof TYPE_CIGARETTE | typeof TYPE_VERRE} type
+ */
+async function invalidateZeroDayOnPlus(type) {
+  const store = createIdbProfileStore();
+  const profile = await getProfile(store);
+  if (!profile) return;
+  const eff = getEffectiveProfile(profile) || profile;
+  const track = type === TYPE_VERRE ? 'verre' : 'cigarette';
+  if (eff.substance !== track) return;
+  const today = formatLocalDate(Date.now(), eff.timezone || 'UTC');
+  await clearZeroDayForLocalDate(createIdbZeroStore(), track, today);
+}
+
 async function logNow(type, btn) {
   btn.disabled = true;
   try {
     const created = await addEvent(type);
     pushEventBackground(created);
     await resetOnCoachPlus(createIdbProfileStore(), type);
+    await invalidateZeroDayOnPlus(type);
     toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
     await refreshViews();
   } catch (err) {
@@ -536,6 +554,7 @@ async function showDay(date) {
       const created = await addEvent(type, stamp.getTime());
       pushEventBackground(created);
       await resetOnCoachPlus(createIdbProfileStore(), type);
+      await invalidateZeroDayOnPlus(type);
       toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
       await refreshViews();
     } catch (err) {
