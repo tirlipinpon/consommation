@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v48-onboard';
+const CACHE = 'consommation-v49-complete';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   './privacy.html',
   './css/styles.css?v=33',
   './js/db.js',
-  './js/app.js?v=47',
+  './js/app.js?v=49',
   './js/bilan.js?v=1',
   './js/timeline.js?v=25',
   './js/theme.js',

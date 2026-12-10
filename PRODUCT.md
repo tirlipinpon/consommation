@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Personne qui veut suivre sa propre consommation au quotidien, surtout sur téléphone Android (PWA). Le job : noter un geste en une seconde, puis relire le jour, le mois et la tendance — prise de conscience d’abord. Un **Coach** optionnel peut s’ajouter après onboarding (substance, objectif, check-in, envie).
+Personne qui veut suivre sa propre consommation au quotidien, surtout sur téléphone Android (PWA). Le job : noter un geste en une seconde, puis relire le jour, le mois et la tendance — prise de conscience d’abord. Un **Coach** optionnel peut s’ajouter après onboarding (substance / conso / mode, puis pourquoi + prix ; features Coach seulement une fois le pourquoi renseigné).
 
 ## Product Purpose
 
