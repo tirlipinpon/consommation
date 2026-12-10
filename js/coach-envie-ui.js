@@ -288,44 +288,61 @@ export function createEnvieSheetController(opts = {}) {
     document.body.appendChild(host);
 
     const ctx = await getProposeContext();
+    if (!ctx?.substance || !ctx?.timezone) {
+      lede.textContent = 'Profil Coach introuvable — impossible de proposer.';
+      toast('Contexte Coach manquant');
+      const actionsOnly = document.createElement('div');
+      actionsOnly.className = 'coach-onboard-actions';
+      const fermerEarly = document.createElement('button');
+      fermerEarly.type = 'button';
+      fermerEarly.className = 'btn';
+      fermerEarly.textContent = 'Fermer';
+      fermerEarly.addEventListener('click', () => {
+        void abandonActive();
+      });
+      actionsOnly.appendChild(fermerEarly);
+      host.appendChild(actionsOnly);
+      return;
+    }
     const { data: sessionData } = await supabase.auth.getSession();
     const hasAuth = Boolean(sessionData.session?.access_token);
+    let localDate = new Date().toISOString().slice(0, 10);
+    try {
+      localDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: ctx.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    } catch {
+      /* keep ISO slice */
+    }
     const summary = {
-      substance: ctx?.substance || 'cigarette',
-      timezone: ctx?.timezone || 'UTC',
-      localDate: new Date().toISOString().slice(0, 10),
+      substance: ctx.substance,
+      timezone: ctx.timezone,
+      localDate,
       texteEnvieValide: String(envie.texteValide || ''),
       idsCatalogueAutorises: CATALOGUE_IDS,
-      idsListePerso: ctx?.idsListePerso || [],
-      mode: ctx?.mode,
-      consoHabituelleJour: ctx?.consoHabituelleJour,
-      objectifSemaine: ctx?.objectifSemaine,
-      debutAbstinence: ctx?.debutAbstinence,
-      conso7jConfirmes: ctx?.conso7jConfirmes,
+      idsListePerso: ctx.idsListePerso || [],
+      mode: ctx.mode,
+      consoHabituelleJour: ctx.consoHabituelleJour,
+      objectifSemaine: ctx.objectifSemaine,
+      debutAbstinence: ctx.debutAbstinence,
+      conso7jConfirmes: ctx.conso7jConfirmes,
     };
-    // Jour local via timezone du profil si dispo
-    if (ctx?.timezone) {
-      try {
-        summary.localDate = new Intl.DateTimeFormat('en-CA', {
-          timeZone: ctx.timezone,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(new Date());
-      } catch {
-        /* keep ISO slice */
-      }
-    }
 
     const resolved = await resolveDisplayProposeIds({
       hasAuth,
       requestPropose: requestCoachPropose,
       summary,
-      idempotencyKey: newCoachId(),
+      idempotencyKey: `envie-propose-${envie.id}`,
     });
-    proposedIds = resolved.ids.length
-      ? resolved.ids
-      : CATALOGUE_IDS.slice(0, 3);
+    // Edge : ≤3 IDs. Catalogue local / repli : liste complète pour choisir (ADR 0008).
+    if (resolved.source === 'edge' && resolved.ids.length) {
+      proposedIds = resolved.ids;
+    } else {
+      proposedIds = [...CATALOGUE_IDS];
+    }
 
     const prop = await saveProposition(createIdbPropStore(), {
       envieId: envie.id,
