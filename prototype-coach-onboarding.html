@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PROTOTYPE — Onboarding Coach (jetable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=32" />
+    <style>
+      /* PROTOTYPE ONLY — not production */
+      .proto-banner {
+        background: #9b2c2c;
+        color: #fff8f0;
+        text-align: center;
+        padding: 0.4rem 0.75rem;
+        font-size: 0.8rem;
+        font-family: var(--font-body);
+      }
+      .proto-home {
+        opacity: 0.55;
+        pointer-events: none;
+        filter: grayscale(0.15);
+      }
+      .proto-home.is-live {
+        opacity: 1;
+        pointer-events: auto;
+        filter: none;
+      }
+      .proto-state {
+        margin: 1rem 0 5rem;
+        padding: 0.75rem 1rem;
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        font-family: ui-monospace, monospace;
+        font-size: 0.75rem;
+        white-space: pre-wrap;
+        color: var(--ink-soft);
+      }
+      .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: calc(0.75rem + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.6rem;
+        border-radius: 999px;
+        background: #111;
+        color: #f7f3ea;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+        font-family: var(--font-body);
+        font-size: 0.85rem;
+      }
+      .proto-switcher button {
+        border: 0;
+        background: #2a2a2a;
+        color: inherit;
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 999px;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .proto-switcher .label {
+        min-width: 11rem;
+        text-align: center;
+      }
+
+      /* A — wizard steps */
+      .var-a-overlay {
+        position: fixed;
+        inset: 0;
+        background: var(--bg0);
+        z-index: 40;
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem 1.1rem 5rem;
+      }
+      .var-a-overlay[hidden] { display: none; }
+      .var-a-step {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1.25rem;
+      }
+      .var-a-step h2 {
+        font-family: var(--font-display);
+        font-size: clamp(1.8rem, 7vw, 2.4rem);
+        margin: 0;
+      }
+      .var-a-choices {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .var-a-choices button {
+        min-height: 3.5rem;
+        font-size: 1.1rem;
+      }
+      .var-a-nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      /* B — bottom sheet all-in-one */
+      .var-b-scrim {
+        position: fixed;
+        inset: 0;
+        background: rgba(26, 58, 50, 0.45);
+        z-index: 40;
+      }
+      .var-b-scrim[hidden] { display: none; }
+      .var-b-sheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 41;
+        background: var(--surface);
+        border-radius: 22px 22px 0 0;
+        padding: 1rem 1.1rem calc(5.5rem + env(safe-area-inset-bottom));
+        box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.2);
+        max-height: 85vh;
+        overflow: auto;
+      }
+      .var-b-sheet[hidden] { display: none; }
+      .var-b-sheet h2 {
+        font-family: var(--font-display);
+        margin: 0 0 0.35rem;
+      }
+      .var-b-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        margin: 0.75rem 0;
+      }
+      .var-b-field { margin: 0.75rem 0; }
+      .var-b-field label {
+        display: block;
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin-bottom: 0.35rem;
+      }
+
+      /* C — panneau sous hero (variante retenue + passe impeccable Operate) */
+      .var-c-cta-wrap {
+        margin-top: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.45rem;
+      }
+      .var-c-cta-wrap .hint {
+        margin: 0;
+        max-width: 28ch;
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+        line-height: 1.35;
+      }
+      .var-c-panel {
+        margin-top: 1rem;
+        padding: 1.15rem 1.1rem 1.2rem;
+        border-radius: 22px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        animation: var-c-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes var-c-in {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .var-c-panel { animation: none; }
+      }
+      .var-c-panel h2 {
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0 0 0.35rem;
+        color: var(--ink);
+      }
+      .var-c-panel .lede {
+        margin: 0 0 1.1rem;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+        line-height: 1.4;
+      }
+      .var-c-block + .var-c-block { margin-top: 1.15rem; }
+      .var-c-block h3 {
+        font-family: var(--font-body);
+        font-size: 0.95rem;
+        font-weight: 700;
+        margin: 0 0 0.5rem;
+        color: var(--ink);
+      }
+      .var-c-seg {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .var-c-seg button {
+        flex: 1;
+        min-height: 2.85rem;
+      }
+      .var-c-seg button:focus-visible,
+      .var-c-conso button:focus-visible,
+      .var-c-actions button:focus-visible,
+      .var-c-cta-wrap button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .var-c-seg button.is-cig {
+        background: var(--accent);
+        color: var(--on-accent, #fff8f0);
+        border-color: transparent;
+      }
+      .var-c-seg button.is-verre {
+        background: var(--accent-verre);
+        color: #f4f8fb;
+        border-color: transparent;
+      }
+      .var-c-seg button.is-mode {
+        background: var(--ink);
+        color: var(--on-ink);
+        border-color: transparent;
+      }
+      .var-c-conso {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        margin: 0.15rem 0 0;
+      }
+      .var-c-conso .n {
+        font-family: var(--font-display);
+        font-size: clamp(2.8rem, 12vw, 3.6rem);
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 0.95;
+        min-width: 3ch;
+        text-align: center;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .var-c-conso .unit {
+        display: block;
+        font-family: var(--font-body);
+        font-size: 0.8rem;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        margin-top: 0.2rem;
+      }
+      .var-c-conso button {
+        width: 2.85rem;
+        height: 2.85rem;
+        border-radius: 999px;
+        font-size: 1.35rem;
+        line-height: 1;
+      }
+      .var-c-actions {
+        display: flex;
+        gap: 0.6rem;
+        margin-top: 1.25rem;
+      }
+      .var-c-actions .btn-primary { flex: 1.2; }
+      .var-c-actions .btn { flex: 1; }
+      .var-c-err {
+        margin: 0.65rem 0 0;
+        color: var(--err);
+        font-size: 0.9rem;
+      }
+      .var-c-done {
+        margin-top: 1rem;
+        padding: 0.85rem 1rem;
+        border-radius: 14px;
+        background: var(--below-soft);
+        color: var(--ink);
+        font-size: 0.95rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      PROTOTYPE throwaway — CONSO-21 onboarding Coach
+      Question: What should Activer le Coach look like?
+      Three variants via #A|#B|#C (hash — serve drops ?query) — no persistence.
+      Run: npx --yes serve . -p 4173  →  http://127.0.0.1:4173/prototype-coach-onboarding.html#C
+      Direction retenue: C (panneau sous hero) + passe impeccable Operate.
+    -->
+    <div class="proto-banner">PROTOTYPE JETABLE — onboarding Coach · pas de données réelles</div>
+
+    <main class="app">
+      <header class="app-header">
+        <h1 class="brand">Consommation</h1>
+      </header>
+
+      <section class="hero section" aria-label="Accueil factice">
+        <p class="muted">Aujourd’hui · démo</p>
+        <div class="hero-counts" style="display: flex; gap: 1.5rem; align-items: baseline">
+          <div>
+            <div class="hero-count" style="font-family: var(--font-display); font-size: 3rem; font-weight: 800">3</div>
+            <div class="muted">cigarettes</div>
+          </div>
+          <div>
+            <div class="hero-count" style="font-family: var(--font-display); font-size: 3rem; font-weight: 800; color: var(--accent-verre)">1</div>
+            <div class="muted">verres</div>
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top: 1rem">
+          <button class="btn btn-primary" type="button" disabled>+1 cigarette</button>
+          <button class="btn" type="button" disabled style="background: var(--accent-verre-soft); color: var(--accent-verre)">+1 verre</button>
+        </div>
+
+        <div id="cta-slot" style="margin-top: 1.25rem"></div>
+      </section>
+
+      <pre class="proto-state" id="proto-state" aria-live="polite"></pre>
+    </main>
+
+    <!-- Variant A host -->
+    <div class="var-a-overlay" id="var-a" hidden></div>
+    <!-- Variant B host -->
+    <div class="var-b-scrim" id="var-b-scrim" hidden></div>
+    <div class="var-b-sheet" id="var-b" hidden></div>
+
+    <div class="proto-switcher" role="toolbar" aria-label="Variantes prototype">
+      <button type="button" id="proto-prev" aria-label="Variante précédente">←</button>
+      <div class="label" id="proto-label">A</div>
+      <button type="button" id="proto-next" aria-label="Variante suivante">→</button>
+    </div>
+
+    <script>
+      const VARIANTS = [
+        { key: 'A', name: 'Wizard plein écran' },
+        { key: 'B', name: 'Feuille bas compacte' },
+        { key: 'C', name: 'Panneau sous le hero' },
+      ];
+
+      /** @type {{ open: boolean, step: number, substance: string|null, conso: number, mode: string|null, done: boolean }} */
+      let state = {
+        open: false,
+        step: 0,
+        substance: null,
+        conso: 10,
+        mode: null,
+        done: false,
+        err: '',
+      };
+
+      function currentVariant() {
+        // Hash (not ?query): `serve` redirects drop search params.
+        const fromHash = (location.hash || '').replace(/^#/, '').toUpperCase();
+        const fromQuery = new URLSearchParams(location.search).get('variant');
+        const v = (fromHash || fromQuery || 'C').toUpperCase();
+        return VARIANTS.some((x) => x.key === v) ? v : 'C';
+      }
+
+      function setVariant(key) {
+        const url = new URL(location.href);
+        url.search = '';
+        url.hash = key;
+        history.replaceState(null, '', url);
+        state = { open: false, step: 0, substance: null, conso: 10, mode: null, done: false, err: '' };
+        render();
+      }
+
+      function dumpState() {
+        document.getElementById('proto-state').textContent =
+          'STATE (mémoire prototype)\n' + JSON.stringify({ variant: currentVariant(), ...state }, null, 2);
+      }
+
+      function complete() {
+        state.done = true;
+        state.open = false;
+        render();
+      }
+
+      function renderCta(slot) {
+        slot.innerHTML = '';
+        if (state.done) {
+          const p = document.createElement('p');
+          p.className = 'muted';
+          p.textContent = 'Coach activé (factice) · ' + state.substance + ' · ' + state.mode + ' · ' + state.conso + '/j';
+          slot.appendChild(p);
+          return;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn';
+        btn.textContent = 'Activer le Coach';
+        btn.addEventListener('click', () => {
+          state.open = true;
+          state.step = 0;
+          render();
+        });
+        slot.appendChild(btn);
+      }
+
+      function renderA() {
+        const root = document.getElementById('var-a');
+        const scrim = document.getElementById('var-b-scrim');
+        const sheet = document.getElementById('var-b');
+        scrim.hidden = true;
+        sheet.hidden = true;
+        if (!state.open || state.done) {
+          root.hidden = true;
+          root.innerHTML = '';
+          return;
+        }
+        root.hidden = false;
+        const steps = [
+          {
+            title: 'Quelle piste coacher ?',
+            body: () => {
+              const wrap = document.createElement('div');
+              wrap.className = 'var-a-choices';
+              for (const [val, label] of [
+                ['cigarette', 'Cigarette'],
+                ['verre', 'Verre'],
+              ]) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn' + (state.substance === val ? ' btn-primary' : '');
+                b.textContent = label;
+                b.addEventListener('click', () => {
+                  state.substance = val;
+                  state.step = 1;
+                  render();
+                });
+                wrap.appendChild(b);
+              }
+              return wrap;
+            },
+          },
+          {
+            title: 'Conso habituelle / jour ?',
+            body: () => {
+              const wrap = document.createElement('div');
+              const input = document.createElement('input');
+              input.type = 'number';
+              input.min = '0.1';
+              input.step = '1';
+              input.value = String(state.conso);
+              input.className = 'btn';
+              input.style.width = '100%';
+              input.style.textAlign = 'center';
+              input.style.fontSize = '2rem';
+              input.addEventListener('input', () => {
+                state.conso = Number(input.value);
+                dumpState();
+              });
+              const next = document.createElement('button');
+              next.type = 'button';
+              next.className = 'btn btn-primary';
+              next.textContent = 'Continuer';
+              next.addEventListener('click', () => {
+                if (!(state.conso > 0)) {
+                  alert('Conso > 0 requise (proto)');
+                  return;
+                }
+                state.step = 2;
+                render();
+              });
+              wrap.appendChild(input);
+              wrap.appendChild(document.createElement('br'));
+              wrap.appendChild(next);
+              return wrap;
+            },
+          },
+          {
+            title: 'Réduction ou arrêt ?',
+            body: () => {
+              const wrap = document.createElement('div');
+              wrap.className = 'var-a-choices';
+              for (const [val, label] of [
+                ['reduction', 'Réduction'],
+                ['arret', 'Arrêt'],
+              ]) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn' + (state.mode === val ? ' btn-primary' : '');
+                b.textContent = label;
+                b.addEventListener('click', () => {
+                  state.mode = val;
+                  complete();
+                });
+                wrap.appendChild(b);
+              }
+              return wrap;
+            },
+          },
+        ];
+        const step = steps[state.step] || steps[0];
+        root.innerHTML = '';
+        const block = document.createElement('div');
+        block.className = 'var-a-step';
+        const h = document.createElement('h2');
+        h.textContent = step.title;
+        block.appendChild(h);
+        block.appendChild(step.body());
+        const nav = document.createElement('div');
+        nav.className = 'var-a-nav';
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'btn';
+        back.textContent = state.step === 0 ? 'Fermer' : 'Retour';
+        back.addEventListener('click', () => {
+          if (state.step === 0) {
+            state.open = false;
+          } else {
+            state.step -= 1;
+          }
+          render();
+        });
+        nav.appendChild(back);
+        const hint = document.createElement('span');
+        hint.className = 'muted';
+        hint.textContent = 'Étape ' + (state.step + 1) + '/3';
+        nav.appendChild(hint);
+        block.appendChild(nav);
+        root.appendChild(block);
+      }
+
+      function renderB() {
+        const rootA = document.getElementById('var-a');
+        rootA.hidden = true;
+        rootA.innerHTML = '';
+        const scrim = document.getElementById('var-b-scrim');
+        const sheet = document.getElementById('var-b');
+        if (!state.open || state.done) {
+          scrim.hidden = true;
+          sheet.hidden = true;
+          sheet.innerHTML = '';
+          return;
+        }
+        scrim.hidden = false;
+        sheet.hidden = false;
+        scrim.onclick = () => {
+          state.open = false;
+          render();
+        };
+        sheet.innerHTML = '';
+        const h = document.createElement('h2');
+        h.textContent = 'Activer le Coach';
+        const sub = document.createElement('p');
+        sub.className = 'muted';
+        sub.textContent = 'Une substance. L’autre piste reste carnet seul.';
+        sheet.appendChild(h);
+        sheet.appendChild(sub);
+
+        const rowS = document.createElement('div');
+        rowS.className = 'var-b-row';
+        for (const [val, label] of [
+          ['cigarette', 'Cigarette'],
+          ['verre', 'Verre'],
+        ]) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn' + (state.substance === val ? ' btn-primary' : '');
+          b.textContent = label;
+          b.addEventListener('click', () => {
+            state.substance = val;
+            render();
+          });
+          rowS.appendChild(b);
+        }
+        sheet.appendChild(rowS);
+
+        const field = document.createElement('div');
+        field.className = 'var-b-field';
+        field.innerHTML = '<label for="b-conso">Conso / jour</label>';
+        const input = document.createElement('input');
+        input.id = 'b-conso';
+        input.type = 'number';
+        input.min = '0.1';
+        input.value = String(state.conso);
+        input.className = 'btn';
+        input.style.width = '100%';
+        input.addEventListener('input', () => {
+          state.conso = Number(input.value);
+          dumpState();
+        });
+        field.appendChild(input);
+        sheet.appendChild(field);
+
+        const rowM = document.createElement('div');
+        rowM.className = 'var-b-row';
+        for (const [val, label] of [
+          ['reduction', 'Réduction'],
+          ['arret', 'Arrêt'],
+        ]) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn' + (state.mode === val ? ' btn-primary' : '');
+          b.textContent = label;
+          b.addEventListener('click', () => {
+            state.mode = val;
+            render();
+          });
+          rowM.appendChild(b);
+        }
+        sheet.appendChild(rowM);
+
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'btn btn-primary';
+        go.style.width = '100%';
+        go.style.marginTop = '0.75rem';
+        go.textContent = 'Enregistrer';
+        go.addEventListener('click', () => {
+          if (!state.substance || !state.mode || !(state.conso > 0)) {
+            alert('Complète substance, conso > 0 et mode');
+            return;
+          }
+          complete();
+        });
+        sheet.appendChild(go);
+      }
+
+      function renderC() {
+        document.getElementById('var-a').hidden = true;
+        document.getElementById('var-b-scrim').hidden = true;
+        document.getElementById('var-b').hidden = true;
+        const slot = document.getElementById('cta-slot');
+        slot.innerHTML = '';
+        if (state.done) {
+          const done = document.createElement('div');
+          done.className = 'var-c-done';
+          done.textContent =
+            'Coach prêt · ' +
+            (state.substance === 'verre' ? 'verre' : 'cigarette') +
+            ' · ' +
+            (state.mode === 'arret' ? 'arrêt' : 'réduction') +
+            ' · ' +
+            state.conso +
+            '/jour';
+          slot.appendChild(done);
+          return;
+        }
+        if (!state.open) {
+          const wrap = document.createElement('div');
+          wrap.className = 'var-c-cta-wrap';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = 'Activer le Coach';
+          btn.addEventListener('click', () => {
+            state.open = true;
+            state.err = '';
+            render();
+          });
+          const hint = document.createElement('p');
+          hint.className = 'hint';
+          hint.textContent = 'Optionnel. Une piste coachée ; l’autre reste carnet seul.';
+          wrap.appendChild(btn);
+          wrap.appendChild(hint);
+          slot.appendChild(wrap);
+          return;
+        }
+
+        const panel = document.createElement('div');
+        panel.className = 'var-c-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', 'Activer le Coach');
+
+        const title = document.createElement('h2');
+        title.textContent = 'Quelle piste accompagner ?';
+        const lede = document.createElement('p');
+        lede.className = 'lede';
+        lede.textContent = 'Trois choix. Tu pourras ajuster plus tard.';
+        panel.appendChild(title);
+        panel.appendChild(lede);
+
+        const b1 = document.createElement('div');
+        b1.className = 'var-c-block';
+        b1.innerHTML = '<h3>Substance</h3>';
+        const segS = document.createElement('div');
+        segS.className = 'var-c-seg';
+        segS.setAttribute('role', 'group');
+        segS.setAttribute('aria-label', 'Substance coachée');
+        for (const [val, label] of [
+          ['cigarette', 'Cigarette'],
+          ['verre', 'Verre'],
+        ]) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn';
+          if (state.substance === val) {
+            b.classList.add(val === 'verre' ? 'is-verre' : 'is-cig');
+            b.setAttribute('aria-pressed', 'true');
+          } else {
+            b.setAttribute('aria-pressed', 'false');
+          }
+          b.textContent = label;
+          b.addEventListener('click', () => {
+            state.substance = val;
+            state.err = '';
+            render();
+          });
+          segS.appendChild(b);
+        }
+        b1.appendChild(segS);
+        panel.appendChild(b1);
+
+        const b2 = document.createElement('div');
+        b2.className = 'var-c-block';
+        b2.innerHTML = '<h3>Conso habituelle</h3>';
+        const conso = document.createElement('div');
+        conso.className = 'var-c-conso';
+        const minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'btn';
+        minus.setAttribute('aria-label', 'Diminuer');
+        minus.textContent = '−';
+        minus.addEventListener('click', () => {
+          state.conso = Math.max(1, (state.conso || 1) - 1);
+          state.err = '';
+          render();
+        });
+        const mid = document.createElement('div');
+        mid.style.textAlign = 'center';
+        const n = document.createElement('div');
+        n.className = 'n';
+        n.textContent = String(state.conso);
+        n.setAttribute('aria-live', 'polite');
+        const unit = document.createElement('span');
+        unit.className = 'unit';
+        unit.textContent = 'par jour';
+        mid.appendChild(n);
+        mid.appendChild(unit);
+        const plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'btn';
+        plus.setAttribute('aria-label', 'Augmenter');
+        plus.textContent = '+';
+        plus.addEventListener('click', () => {
+          state.conso = (state.conso || 0) + 1;
+          state.err = '';
+          render();
+        });
+        conso.appendChild(minus);
+        conso.appendChild(mid);
+        conso.appendChild(plus);
+        b2.appendChild(conso);
+        panel.appendChild(b2);
+
+        const b3 = document.createElement('div');
+        b3.className = 'var-c-block';
+        b3.innerHTML = '<h3>Mode</h3>';
+        const segM = document.createElement('div');
+        segM.className = 'var-c-seg';
+        segM.setAttribute('role', 'group');
+        segM.setAttribute('aria-label', 'Mode coach');
+        for (const [val, label] of [
+          ['reduction', 'Réduction'],
+          ['arret', 'Arrêt'],
+        ]) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn' + (state.mode === val ? ' is-mode' : '');
+          b.setAttribute('aria-pressed', state.mode === val ? 'true' : 'false');
+          b.textContent = label;
+          b.addEventListener('click', () => {
+            state.mode = val;
+            state.err = '';
+            render();
+          });
+          segM.appendChild(b);
+        }
+        b3.appendChild(segM);
+        panel.appendChild(b3);
+
+        if (state.err) {
+          const err = document.createElement('p');
+          err.className = 'var-c-err';
+          err.textContent = state.err;
+          panel.appendChild(err);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'var-c-actions';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn';
+        cancel.textContent = 'Plus tard';
+        cancel.addEventListener('click', () => {
+          state.open = false;
+          state.err = '';
+          render();
+        });
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'btn btn-primary';
+        save.textContent = 'Activer le Coach';
+        save.addEventListener('click', () => {
+          if (!state.substance || !state.mode || !(state.conso > 0)) {
+            state.err = 'Choisis une substance, une conso > 0 et un mode.';
+            render();
+            return;
+          }
+          complete();
+        });
+        actions.appendChild(cancel);
+        actions.appendChild(save);
+        panel.appendChild(actions);
+        slot.appendChild(panel);
+      }
+
+      function render() {
+        const v = currentVariant();
+        const meta = VARIANTS.find((x) => x.key === v);
+        document.getElementById('proto-label').textContent = v + ' · ' + meta.name;
+        const slot = document.getElementById('cta-slot');
+        if (v === 'A') {
+          renderCta(slot);
+          renderA();
+        } else if (v === 'B') {
+          renderCta(slot);
+          renderB();
+        } else {
+          renderC();
+        }
+        dumpState();
+      }
+
+      document.getElementById('proto-prev').addEventListener('click', () => {
+        const i = VARIANTS.findIndex((x) => x.key === currentVariant());
+        setVariant(VARIANTS[(i - 1 + VARIANTS.length) % VARIANTS.length].key);
+      });
+      document.getElementById('proto-next').addEventListener('click', () => {
+        const i = VARIANTS.findIndex((x) => x.key === currentVariant());
+        setVariant(VARIANTS[(i + 1) % VARIANTS.length].key);
+      });
+      window.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        if (e.key === 'ArrowLeft') document.getElementById('proto-prev').click();
+        if (e.key === 'ArrowRight') document.getElementById('proto-next').click();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
