@@ -1,12 +1,12 @@
-const CACHE = 'consommation-v46-push';
+const CACHE = 'consommation-v47-onboard';
 const ASSETS = [
   './',
   './index.html',
   './log.html',
   './privacy.html',
-  './css/styles.css?v=32',
+  './css/styles.css?v=33',
   './js/db.js',
-  './js/app.js?v=46',
+  './js/app.js?v=47',
   './js/bilan.js?v=1',
   './js/timeline.js?v=25',
   './js/theme.js',
@@ -18,6 +18,8 @@ const ASSETS = [
   './js/push-payload.js',
   './js/push-subscription.js',
   './js/push-api.js',
+  './js/coach-onboarding.js',
+  './js/coach-onboarding-ui.js',
   './js/coach-collection.js',
   './js/coach-profile.js',
   './js/coach-profile-remote.js',
