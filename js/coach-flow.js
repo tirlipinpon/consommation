@@ -188,11 +188,14 @@ export async function saveProposition(store, input, now = Date.now()) {
  * @param {{ envieId?: string, propositionId?: string, actionId: string, libelle: string, rappelAt?: number, dureeJours?: number }} input
  */
 export async function acceptPlan(store, input, now = Date.now()) {
+  const actionId = String(input.actionId ?? '').trim();
+  const libelle = String(input.libelle ?? '').trim();
+  if (!actionId || !libelle) return null;
   /** @type {CoachPlan} */
   const row = {
     id: newCoachId(),
-    actionId: String(input.actionId),
-    libelle: String(input.libelle),
+    actionId,
+    libelle,
     dureeJours: Number.isFinite(input.dureeJours) ? Number(input.dureeJours) : 3,
     updatedAt: now,
   };
@@ -200,6 +203,16 @@ export async function acceptPlan(store, input, now = Date.now()) {
   if (input.propositionId) row.propositionId = input.propositionId;
   if (typeof input.rappelAt === 'number') row.rappelAt = input.rappelAt;
   return store.put(row);
+}
+
+/**
+ * Plan actif = engagement le plus récemment mis à jour (ADR 0007).
+ * @param {CoachPlan[]} plans
+ * @returns {CoachPlan|null}
+ */
+export function getActivePlan(plans) {
+  if (!Array.isArray(plans) || !plans.length) return null;
+  return [...plans].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
 }
 
 export const syncEnvies = syncCollection;

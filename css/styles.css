@@ -1909,6 +1909,187 @@ a {
 .coach-envie-sheet .coach-onboard-actions {
   margin-top: 1rem;
 }
+
+/* CONSO-30 variante C — parcours plein écran envie → propositions → plan */
+.coach-flow-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  padding: 1rem 1.1rem 2.5rem;
+  background: var(--bg0, #f3efe6);
+  color: var(--ink);
+  animation: rise 0.35s ease-out both;
+}
+.coach-flow-full-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+.coach-flow-full-header .coach-onboard-title {
+  margin: 0 0 0.25rem;
+}
+.coach-flow-full-header .coach-onboard-lede {
+  margin: 0;
+  max-width: 28ch;
+}
+.coach-flow-full-close {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.7rem;
+  line-height: 1;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.coach-flow-full-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-envie-dict-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+.coach-envie-dict-btn {
+  border-radius: 999px;
+}
+.coach-envie-privacy {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+  max-width: 42ch;
+}
+.coach-propose-cards {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.35rem 0 1rem;
+}
+.coach-propose-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.1rem 1.05rem;
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.coach-propose-card:hover {
+  transform: translateY(-1px);
+}
+.coach-propose-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-propose-card strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.2rem;
+}
+.coach-propose-card span {
+  font-size: 0.8rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+}
+.coach-plan-split {
+  display: grid;
+  gap: 0.85rem;
+}
+@media (min-width: 640px) {
+  .coach-plan-split {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.coach-plan-active-note {
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(61, 107, 138, 0.12);
+  font-size: 0.88rem;
+}
+.coach-plan-field {
+  margin-bottom: 0.55rem;
+}
+.coach-plan-field-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+  margin-bottom: 0.25rem;
+}
+.coach-plan-field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  background: var(--surface-soft, #fffaf3);
+  color: var(--ink);
+}
+.coach-plan-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-plan-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.45rem 0 0.65rem;
+  font-size: 0.92rem;
+}
+.coach-plan-preview {
+  border-radius: 18px;
+  padding: 1rem 1.05rem;
+  background: var(--ink);
+  color: var(--on-ink, #f7f3ea);
+}
+.coach-plan-preview-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.coach-plan-preview-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  margin: 0.4rem 0 0.25rem;
+}
+.coach-plan-preview-meta,
+.coach-plan-preview-active {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.88;
+}
+.coach-plan-preview-active {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(247, 243, 234, 0.2);
+  opacity: 0.75;
+  font-size: 0.82rem;
+}
+.coach-flow-full .coach-onboard-actions {
+  margin-top: 0.85rem;
+}
+.coach-flow-full .coach-onboard-actions .btn {
+  flex: 1;
+}
+
 .coach-dash-slots {
   display: flex;
   flex-direction: column;
