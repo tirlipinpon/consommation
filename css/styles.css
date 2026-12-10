@@ -1910,6 +1910,166 @@ a {
   line-height: 1.3;
   max-width: 14ch;
 }
+
+/* Objectif réduction — direction B (CONSO-59) */
+.coach-obj-slot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-height: 3.25rem;
+}
+.coach-obj-slot.is-pending {
+  border-color: rgba(196, 92, 38, 0.28);
+  background: var(--accent-soft);
+}
+.coach-obj-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.coach-obj-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.coach-obj-round {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.coach-obj-round:hover {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-obj-round:active {
+  transform: scale(0.96);
+}
+.coach-obj-round:focus-visible,
+.coach-obj-ratio:focus-visible,
+.coach-obj-hint button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-obj-ratio {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0.2rem;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  border-radius: 8px;
+}
+.coach-obj-slash {
+  opacity: 0.4;
+  font-weight: 700;
+  margin: 0 0.12rem;
+}
+.coach-obj-ceiling.is-pending {
+  color: var(--accent);
+}
+.coach-obj-hint {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 1.5rem;
+}
+.coach-obj-hint button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem 0.15rem;
+  min-height: 2rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.coach-obj-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+.coach-obj-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(26, 58, 50, 0.38);
+  cursor: pointer;
+}
+.coach-obj-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 28rem;
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--bg0);
+  border: 1px solid var(--line);
+  padding: 1.1rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 28px rgba(26, 58, 50, 0.14);
+}
+.coach-obj-sheet h2 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.coach-obj-sheet-big {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 10vw, 3rem);
+  letter-spacing: -0.04em;
+  text-align: center;
+  margin: 0.35rem 0 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.coach-obj-sheet-stepper {
+  display: flex;
+  justify-content: center;
+  gap: 1.1rem;
+  margin-bottom: 1rem;
+}
+.coach-obj-sheet-actions {
+  display: grid;
+  gap: 0.45rem;
+}
+.coach-obj-sheet-actions .btn {
+  min-height: 2.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-obj-round {
+    transition: none;
+  }
+  .coach-obj-round:active {
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .coach-dash {
     animation: coach-dash-in 260ms cubic-bezier(0.16, 1, 0.3, 1);

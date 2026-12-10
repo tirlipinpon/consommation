@@ -70,6 +70,9 @@ export function getEffectiveProfile(profile) {
   if (typeof profile.debutAbstinence === 'number') {
     out.debutAbstinence = profile.debutAbstinence;
   }
+  if (typeof profile.objectifPlafondSemaine === 'number') {
+    out.objectifPlafondSemaine = profile.objectifPlafondSemaine;
+  }
   return out;
 }
 
@@ -155,19 +158,10 @@ export async function cancelPending(store, now = Date.now()) {
   if (!current) throw new Error('profile_missing');
 
   /** @type {CoachProfile} */
-  const next = {
-    id: current.id,
-    substance: current.substance,
-    mode: current.mode,
-    consoHabituelleJour: current.consoHabituelleJour,
-    prixUnitaire: current.prixUnitaire,
-    pourquoi: current.pourquoi,
-    timezone: current.timezone,
-    updatedAt: now,
-  };
-  if (typeof current.debutAbstinence === 'number') {
-    next.debutAbstinence = current.debutAbstinence;
-  }
+  const next = { ...current, updatedAt: now };
+  delete next.pending;
+  delete next.pendingSince;
+  delete next.pendingScheduledFor;
   return store.put(next);
 }
 
@@ -189,7 +183,7 @@ export async function applyPendingIfDue(store, now = Date.now()) {
   const p = current.pending;
   /** @type {CoachProfile} */
   const next = {
-    id: current.id,
+    ...current,
     substance: p.substance === 'verre' ? 'verre' : 'cigarette',
     mode: p.mode === 'arret' ? 'arret' : 'reduction',
     consoHabituelleJour: Number(p.consoHabituelleJour),
@@ -200,6 +194,11 @@ export async function applyPendingIfDue(store, now = Date.now()) {
   };
   if (typeof p.debutAbstinence === 'number' && Number.isFinite(p.debutAbstinence)) {
     next.debutAbstinence = p.debutAbstinence;
+  } else {
+    delete next.debutAbstinence;
   }
+  delete next.pending;
+  delete next.pendingSince;
+  delete next.pendingScheduledFor;
   return store.put(next);
 }

@@ -28,6 +28,10 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
             pending: row.pending ?? null,
             pending_since: row.pendingSince ?? null,
             pending_scheduled_for: row.pendingScheduledFor ?? null,
+            objectif_plafond_semaine: row.objectifPlafondSemaine ?? null,
+            pending_objectif_plafond: row.pendingObjectifPlafond ?? null,
+            pending_objectif_since: row.pendingObjectifSince ?? null,
+            pending_objectif_scheduled_for: row.pendingObjectifScheduledFor ?? null,
             updated_at: row.updatedAt,
           },
           { onConflict: 'user_id' },
@@ -49,7 +53,7 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
         supabase
           .from('coach_profiles')
           .select(
-            'id, substance, mode, conso_habituelle_jour, prix_unitaire, pourquoi, timezone, debut_abstinence, pending, pending_since, pending_scheduled_for, updated_at',
+            'id, substance, mode, conso_habituelle_jour, prix_unitaire, pourquoi, timezone, debut_abstinence, pending, pending_since, pending_scheduled_for, objectif_plafond_semaine, pending_objectif_plafond, pending_objectif_since, pending_objectif_scheduled_for, updated_at',
           )
           .eq('user_id', userId),
         8000,
@@ -76,6 +80,18 @@ export function createSupabaseProfileRemote(userId, withTimeout) {
         if (r.pending_since != null) row.pendingSince = Number(r.pending_since);
         if (r.pending_scheduled_for) {
           row.pendingScheduledFor = String(r.pending_scheduled_for);
+        }
+        if (r.objectif_plafond_semaine != null) {
+          row.objectifPlafondSemaine = Number(r.objectif_plafond_semaine);
+        }
+        if (r.pending_objectif_plafond != null) {
+          row.pendingObjectifPlafond = Number(r.pending_objectif_plafond);
+        }
+        if (r.pending_objectif_since != null) {
+          row.pendingObjectifSince = Number(r.pending_objectif_since);
+        }
+        if (r.pending_objectif_scheduled_for) {
+          row.pendingObjectifScheduledFor = String(r.pending_objectif_scheduled_for);
         }
         return row;
       });

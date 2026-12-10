@@ -36,6 +36,14 @@ _Avoid_: Settings instantanés mid-day, onglet Profil
 Brouillon de cadre coach enregistré pour demain ; le cadre actif du jour en cours reste inchangé jusqu’à `applyPendingIfDue`.
 _Avoid_: Draft UI-only non persisté, soft delete
 
+**Objectif (réduction)**:
+Plafond semaine de la **Substance coachée** en mode réduction, dérivé par défaut de `floor(consoHabituelleJour × 7 × 0,9)`, affiché face à la conso 7 j sur le **Tableau de bord mince**.
+_Avoid_: Goal carnet (petit pas), compteur d’arrêt, plafond inventé hors formule / profil
+
+**Pending (objectif)**:
+Nouveau plafond semaine programmé pour le prochain **Jour local** ; le plafond actif du jour reste inchangé jusqu’à `applyPendingObjectifIfDue`. Indépendant du **Pending (réglages)**.
+_Avoid_: Édition instantanée mid-day, conflation avec pending réglages
+
 **Tableau de bord mince**:
 Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, emplacements objectif ou compteur, économies si données réelles. Pas de santé / cagnotte / badges.
 _Avoid_: Dashboard riche, onglet dédié, stats inventées
