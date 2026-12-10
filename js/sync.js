@@ -1,5 +1,54 @@
 import { getAllSmokes, addEvent, updateEventRemoteId } from './db.js';
 import { supabase } from './supabase-client.js';
+import {
+  clearPendingProfileDeletes,
+  createIdbProfileStore,
+  readPendingProfileDeletes,
+  syncProfile,
+} from './coach-profile.js';
+import { createSupabaseProfileRemote } from './coach-profile-remote.js';
+import {
+  clearCheckinPendingDeletes,
+  clearZeroPendingDeletes,
+  createIdbCheckinStore,
+  createIdbZeroStore,
+  syncCheckins,
+  syncZeroDays,
+  takeCheckinPendingDeletes,
+  takeZeroPendingDeletes,
+} from './coach-days.js';
+import { createSupabaseCheckinRemote, createSupabaseZeroRemote } from './coach-days-remote.js';
+import {
+  clearEnviePending,
+  clearPlanPending,
+  clearPropPending,
+  createIdbEnvieStore,
+  createIdbPlanStore,
+  createIdbPropStore,
+  syncEnvies,
+  syncPlans,
+  syncPropositions,
+  takeEnviePending,
+  takePlanPending,
+  takePropPending,
+} from './coach-flow.js';
+import {
+  clearRappelPending,
+  clearRetourPending,
+  createIdbRappelStore,
+  createIdbRetourStore,
+  syncRappels,
+  syncRetours,
+  takeRappelPending,
+  takeRetourPending,
+} from './coach-followup.js';
+import {
+  createSupabaseEnvieRemote,
+  createSupabasePlanRemote,
+  createSupabasePropRemote,
+  createSupabaseRappelRemote,
+  createSupabaseRetourRemote,
+} from './coach-flow-remote.js';
 
 /**
  * @returns {Promise<string|null>}
@@ -139,6 +188,103 @@ export async function fullSync() {
     localKeys.add(key);
     pulled += 1;
   }
+
+  try {
+    const profileStore = createIdbProfileStore();
+    const pending = readPendingProfileDeletes();
+    const remote = createSupabaseProfileRemote(userId, withTimeout);
+    const profileResult = await syncProfile({
+      store: profileStore,
+      remote,
+      userId,
+      deletedIds: pending,
+    });
+    if (profileResult.deleted) clearPendingProfileDeletes();
+  } catch (err) {
+    console.error('sync coach profile', err);
+  }
+
+  try {
+    const checkinPending = takeCheckinPendingDeletes();
+    const checkinResult = await syncCheckins({
+      store: createIdbCheckinStore(),
+      remote: createSupabaseCheckinRemote(userId, withTimeout),
+      userId,
+      deletedIds: checkinPending,
+    });
+    if (checkinResult.deleted) clearCheckinPendingDeletes();
+  } catch (err) {
+    console.error('sync coach checkins', err);
+  }
+
+  try {
+    const zeroPending = takeZeroPendingDeletes();
+    const zeroResult = await syncZeroDays({
+      store: createIdbZeroStore(),
+      remote: createSupabaseZeroRemote(userId, withTimeout),
+      userId,
+      deletedIds: zeroPending,
+    });
+    if (zeroResult.deleted) clearZeroPendingDeletes();
+  } catch (err) {
+    console.error('sync coach zero days', err);
+  }
+
+  async function syncCoachCollection(label, syncFn, store, remoteFn, takePending, clearPending) {
+    try {
+      const pending = takePending();
+      const result = await syncFn({
+        store,
+        remote: remoteFn(userId, withTimeout),
+        userId,
+        deletedIds: pending,
+      });
+      if (result.deleted) clearPending();
+    } catch (err) {
+      console.error(`sync coach ${label}`, err);
+    }
+  }
+
+  await syncCoachCollection(
+    'envies',
+    syncEnvies,
+    createIdbEnvieStore(),
+    createSupabaseEnvieRemote,
+    takeEnviePending,
+    clearEnviePending,
+  );
+  await syncCoachCollection(
+    'propositions',
+    syncPropositions,
+    createIdbPropStore(),
+    createSupabasePropRemote,
+    takePropPending,
+    clearPropPending,
+  );
+  await syncCoachCollection(
+    'plans',
+    syncPlans,
+    createIdbPlanStore(),
+    createSupabasePlanRemote,
+    takePlanPending,
+    clearPlanPending,
+  );
+  await syncCoachCollection(
+    'retours',
+    syncRetours,
+    createIdbRetourStore(),
+    createSupabaseRetourRemote,
+    takeRetourPending,
+    clearRetourPending,
+  );
+  await syncCoachCollection(
+    'rappels',
+    syncRappels,
+    createIdbRappelStore(),
+    createSupabaseRappelRemote,
+    takeRappelPending,
+    clearRappelPending,
+  );
 
   return { pushed, pulled };
 }

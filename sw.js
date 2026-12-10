@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v35';
+const CACHE = 'consommation-v37';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   './privacy.html',
   './css/styles.css?v=31',
   './js/db.js',
-  './js/app.js?v=29',
+  './js/app.js?v=31',
   './js/bilan.js?v=1',
   './js/timeline.js?v=25',
   './js/theme.js',
@@ -14,6 +14,14 @@ const ASSETS = [
   './js/version.js',
   './js/auth.js',
   './js/sync.js',
+  './js/coach-collection.js',
+  './js/coach-profile.js',
+  './js/coach-profile-remote.js',
+  './js/coach-days.js',
+  './js/coach-days-remote.js',
+  './js/coach-flow.js',
+  './js/coach-flow-remote.js',
+  './js/coach-followup.js',
   './js/supabase-config.js',
   './js/supabase-client.js',
   './vendor/chart.umd.min.js',

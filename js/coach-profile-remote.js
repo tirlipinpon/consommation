@@ -1,0 +1,72 @@
+/**
+ * Adaptateur Supabase pour le Profil coach.
+ */
+import { supabase } from './supabase-client.js';
+
+/**
+ * @param {string} userId
+ * @param {(p: Promise<unknown>, ms: number) => Promise<any>} withTimeout
+ */
+export function createSupabaseProfileRemote(userId, withTimeout) {
+  return {
+    /**
+     * @param {import('./coach-profile.js').CoachProfile} row
+     */
+    async upsert(row) {
+      const { error } = await withTimeout(
+        supabase.from('coach_profiles').upsert(
+          {
+            id: row.id,
+            user_id: userId,
+            substance: row.substance,
+            mode: row.mode,
+            conso_habituelle_jour: row.consoHabituelleJour,
+            prix_unitaire: row.prixUnitaire,
+            pourquoi: row.pourquoi,
+            timezone: row.timezone,
+            debut_abstinence: row.debutAbstinence ?? null,
+            updated_at: row.updatedAt,
+          },
+          { onConflict: 'user_id' },
+        ),
+        8000,
+      );
+      if (error) throw error;
+    },
+    /** @param {string} id */
+    async remove(id) {
+      const { error } = await withTimeout(
+        supabase.from('coach_profiles').delete().eq('id', id).eq('user_id', userId),
+        8000,
+      );
+      if (error) throw error;
+    },
+    async list() {
+      const { data, error } = await withTimeout(
+        supabase
+          .from('coach_profiles')
+          .select(
+            'id, substance, mode, conso_habituelle_jour, prix_unitaire, pourquoi, timezone, debut_abstinence, updated_at',
+          )
+          .eq('user_id', userId),
+        8000,
+      );
+      if (error) throw error;
+      return (data || []).map((r) => {
+        /** @type {import('./coach-profile.js').CoachProfile} */
+        const row = {
+          id: r.id,
+          substance: r.substance === 'verre' ? 'verre' : 'cigarette',
+          mode: r.mode === 'arret' ? 'arret' : 'reduction',
+          consoHabituelleJour: Number(r.conso_habituelle_jour),
+          prixUnitaire: Number(r.prix_unitaire),
+          pourquoi: String(r.pourquoi || ''),
+          timezone: String(r.timezone || 'UTC'),
+          updatedAt: Number(r.updated_at),
+        };
+        if (r.debut_abstinence != null) row.debutAbstinence = Number(r.debut_abstinence);
+        return row;
+      });
+    },
+  };
+}
