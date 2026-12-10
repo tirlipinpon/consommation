@@ -1,5 +1,5 @@
 /**
- * UI tableau de bord mince Coach — Objectif, Compteur, Check-in (CONSO-27).
+ * UI tableau de bord mince Coach — Objectif, Compteur, Check-in, Zéro (CONSO-28).
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
@@ -8,7 +8,11 @@ import {
   formatLocalDate,
   getEffectiveProfile,
 } from './coach-settings.js';
-import { coachConsoUnitLabel, countCoachConso7d } from './coach-dashboard.js';
+import {
+  canConfirmZeroDay,
+  coachConsoUnitLabel,
+  countCoachConso7d,
+} from './coach-dashboard.js';
 import {
   applyPendingObjectifIfDue,
   cancelPendingObjectif,
@@ -24,14 +28,19 @@ import {
 } from './coach-compteur.js';
 import {
   checkinLevelLabel,
+  clearZeroDayForLocalDate,
   createIdbCheckinStore,
+  createIdbZeroStore,
   getCheckinForDay,
+  getZeroForDay,
   upsertCheckin,
+  upsertZeroDay,
 } from './coach-days.js';
 import { getAllSmokes } from './db.js';
 
 /** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
 /** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
+/** @typedef {import('./coach-days.js').CoachZeroDay} CoachZeroDay */
 
 const CHECKIN_LEVELS = /** @type {Array<{ id: CheckinLevel, label: string }>} */ ([
   { id: 'difficile', label: 'Difficile' },
@@ -74,11 +83,26 @@ export async function bindCoachDashboardUi({ mount }) {
       eff.timezone || 'UTC',
       now,
     );
-    const today = formatLocalDate(now, eff.timezone || 'UTC');
+    const tz = eff.timezone || 'UTC';
+    const today = formatLocalDate(now, tz);
     const checkinStore = createIdbCheckinStore();
+    const zeroStore = createIdbZeroStore();
     const checkin = await getCheckinForDay(checkinStore, eff.substance, today);
+    const zero = await getZeroForDay(zeroStore, eff.substance, today);
+    const canZero = canConfirmZeroDay(events, eff.substance, tz, today);
     mount.appendChild(
-      buildDashboard(profile, eff, conso7, store, checkin, checkinStore, today),
+      buildDashboard(
+        profile,
+        eff,
+        conso7,
+        store,
+        checkin,
+        checkinStore,
+        today,
+        zero,
+        zeroStore,
+        canZero,
+      ),
     );
   }
 
@@ -90,6 +114,9 @@ export async function bindCoachDashboardUi({ mount }) {
    * @param {CoachCheckin|null} checkin
    * @param {ReturnType<typeof createIdbCheckinStore>} checkinStore
    * @param {string} today
+   * @param {CoachZeroDay|null} zero
+   * @param {ReturnType<typeof createIdbZeroStore>} zeroStore
+   * @param {boolean} canZero
    */
   function buildDashboard(
     profile,
@@ -99,6 +126,9 @@ export async function bindCoachDashboardUi({ mount }) {
     checkin,
     checkinStore,
     today,
+    zero,
+    zeroStore,
+    canZero,
   ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
@@ -133,10 +163,83 @@ export async function bindCoachDashboardUi({ mount }) {
     } else {
       slots.appendChild(buildObjectifSlot(profile, conso7, store));
     }
-    slots.appendChild(slot('Économies', 'Dès 7/7 confirmés', true));
+    slots.appendChild(
+      buildZeroSlot(eff.substance, today, zero, zeroStore, canZero),
+    );
 
     grid.append(whyPanel, slots);
     return grid;
+  }
+
+  /**
+   * Variante B — pastille compacte dans le slot (CONSO-28 / CONSO-63).
+   * @param {import('./coach-profile.js').CoachSubstance} substance
+   * @param {string} today
+   * @param {CoachZeroDay|null} zero
+   * @param {ReturnType<typeof createIdbZeroStore>} zeroStore
+   * @param {boolean} canZero
+   */
+  function buildZeroSlot(substance, today, zero, zeroStore, canZero) {
+    const confirmed = Boolean(zero);
+    const obj = document.createElement('div');
+    obj.className =
+      'coach-dash-slot coach-zero-slot' +
+      (confirmed ? ' is-confirmed' : '') +
+      (!confirmed && !canZero ? ' is-blocked' : '');
+
+    const meta = document.createElement('div');
+    meta.className = 'coach-zero-meta';
+    const name = document.createElement('span');
+    name.className = 'coach-dash-name';
+    name.textContent = 'Zéro';
+    const status = document.createElement('div');
+    status.className = 'coach-zero-status';
+    status.textContent = confirmed
+      ? 'Confirmé aujourd’hui'
+      : canZero
+        ? 'Non confirmé'
+        : 'Impossible avec une conso';
+    meta.append(name, status);
+
+    const live = document.createElement('span');
+    live.className = 'coach-zero-live';
+    live.setAttribute('aria-live', 'polite');
+    live.textContent = confirmed
+      ? 'Jour zéro confirmé'
+      : canZero
+        ? 'Pas de Jour zéro'
+        : 'Zéro bloqué : consommation aujourd’hui';
+
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'coach-zero-chip' + (confirmed ? ' is-on' : '');
+    if (confirmed) {
+      chip.textContent = 'Annuler';
+      chip.setAttribute('aria-pressed', 'true');
+      chip.addEventListener('click', () => {
+        void (async () => {
+          await clearZeroDayForLocalDate(zeroStore, substance, today);
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+    } else {
+      chip.textContent = 'Zéro aujourd’hui';
+      chip.setAttribute('aria-pressed', 'false');
+      chip.disabled = !canZero;
+      if (!canZero) {
+        chip.title = 'Impossible : conso déjà notée aujourd’hui';
+      }
+      chip.addEventListener('click', () => {
+        void (async () => {
+          if (!canZero) return;
+          await upsertZeroDay(zeroStore, { substance, localDate: today });
+          document.dispatchEvent(new Event('conso:coach-changed'));
+        })();
+      });
+    }
+
+    obj.append(meta, live, chip);
+    return obj;
   }
 
   /**

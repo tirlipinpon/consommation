@@ -3,11 +3,13 @@ import test from 'node:test';
 import {
   assertLocalDate,
   checkinLevelLabel,
+  clearZeroDayForLocalDate,
   createMemoryCheckinStore,
   createMemoryZeroStore,
   daysForExport,
   deleteCheckinTracking,
   getCheckinForDay,
+  getZeroForDay,
   syncCheckins,
   upsertCheckin,
   upsertZeroDay,
@@ -79,6 +81,31 @@ test('jour zéro est un record explicite', async () => {
   );
   assert.equal(row.localDate, '2026-03-09');
   assert.equal((await store.list()).length, 1);
+});
+
+test('getZeroForDay retrouve le Jour zéro substance+date', async () => {
+  const store = createMemoryZeroStore();
+  await upsertZeroDay(
+    store,
+    { substance: 'cigarette', localDate: '2026-03-09' },
+    1000,
+  );
+  const hit = await getZeroForDay(store, 'cigarette', '2026-03-09');
+  assert.equal(hit?.localDate, '2026-03-09');
+  assert.equal(await getZeroForDay(store, 'verre', '2026-03-09'), null);
+});
+
+test('clearZeroDayForLocalDate retire et file le delete sync', async () => {
+  const store = createMemoryZeroStore();
+  const row = await upsertZeroDay(
+    store,
+    { substance: 'cigarette', localDate: '2026-03-09' },
+    1000,
+  );
+  const cleared = await clearZeroDayForLocalDate(store, 'cigarette', '2026-03-09');
+  assert.equal(cleared?.id, row.id);
+  assert.equal((await store.list()).length, 0);
+  assert.equal(await clearZeroDayForLocalDate(store, 'cigarette', '2026-03-09'), null);
 });
 
 test('export days section', async () => {

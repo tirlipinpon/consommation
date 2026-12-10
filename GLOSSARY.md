@@ -105,8 +105,8 @@ Livraison système d’un message alors que l’app est fermée (Web Push + serv
 _Avoid_: Rappel, toast in-app, badge seul
 
 **Jour zéro**:
-Jour local explicitement confirmé sans consommation pour la **Substance coachée** (ce n’est pas « aucune saisie »).
-_Avoid_: Jour vide, jour sans événement déduit
+Jour local explicitement confirmé sans consommation pour la **Substance coachée** (ce n’est pas « aucune saisie »). Incompatible avec un **Événement** de cette substance le même **Jour local**.
+_Avoid_: Jour vide, jour sans événement déduit, zéro automatique
 
 **Jour local**:
 Calendrier civil de l’utilisateur (`YYYY-MM-DD` dans son fuseau), utilisé pour **Check-in**, **Jour zéro** et fenêtres d’objectif — pas le jour UTC serveur.
