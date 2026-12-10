@@ -60,6 +60,10 @@ _Avoid_: Rate limit HTTP générique, quota mensuel
 Identifiant fourni par le client pour une demande de génération ; une même clé rejouée renvoie le même résultat sans second appel modèle.
 _Avoid_: Request id opaque non garanti
 
+**Dictée**:
+Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne stocke ni n’envoie l’audio ; le navigateur peut le traiter chez son fournisseur.
+_Avoid_: Enregistrement audio app, upload micro vers Supabase
+
 **Plan**:
 Engagement accepté par l’utilisateur (action, libellé, rappel, durée), distinct de la **Proposition IA** seulement affichée.
 _Avoid_: Suggestion, tip
