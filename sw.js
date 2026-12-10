@@ -1,4 +1,4 @@
-const CACHE = 'consommation-v38';
+const CACHE = 'consommation-v46-push';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   './privacy.html',
   './css/styles.css?v=32',
   './js/db.js',
-  './js/app.js?v=32',
+  './js/app.js?v=46',
   './js/bilan.js?v=1',
   './js/timeline.js?v=25',
   './js/theme.js',
@@ -15,6 +15,9 @@ const ASSETS = [
   './js/auth.js',
   './js/sync.js',
   './js/privacy-copy.js',
+  './js/push-payload.js',
+  './js/push-subscription.js',
+  './js/push-api.js',
   './js/coach-collection.js',
   './js/coach-profile.js',
   './js/coach-profile-remote.js',
@@ -58,6 +61,45 @@ function withoutRedirect(response) {
     headers: response.headers,
   });
 }
+
+self.addEventListener('push', (event) => {
+  let title = 'Rappel Consommation';
+  let body = 'Ouvre l’app pour voir ton rappel.';
+  try {
+    const data = event.data ? event.data.json() : null;
+    if (data && typeof data === 'object') {
+      if (typeof data.title === 'string' && data.title.trim()) title = data.title;
+      if (typeof data.body === 'string' && data.body.trim()) body = data.body;
+    }
+  } catch {
+    /* keep defaults */
+  }
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      data: { url: './' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = event.notification.data?.url || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate?.(target);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return undefined;
+    }),
+  );
+});
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

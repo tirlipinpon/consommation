@@ -65,8 +65,16 @@ Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne
 _Avoid_: Enregistrement audio app, upload micro vers Supabase
 
 **Plan**:
-Engagement accepté par l’utilisateur (action, libellé, rappel, durée), distinct de la **Proposition IA** seulement affichée.
+Engagement accepté par l’utilisateur (action, libellé, durée, éventuel lien vers un **Rappel**), distinct de la **Proposition IA** seulement affichée.
 _Avoid_: Suggestion, tip
+
+**Rappel**:
+Intention planifiée du **Coach** (libellé, moment, activé ou non) — check-in, habitude, anticipation, ou fin d’essai ponctuelle. Peut être livré à l’ouverture de l’app et/ou via **Notification push**.
+_Avoid_: Alarm générique, notification (le canal), cron
+
+**Notification push**:
+Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** lui-même.
+_Avoid_: Rappel, toast in-app, badge seul
 
 **Jour zéro**:
 Jour local explicitement confirmé sans consommation pour la **Substance coachée** (ce n’est pas « aucune saisie »).
