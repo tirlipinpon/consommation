@@ -341,8 +341,12 @@ export function createEnvieSheetController(opts = {}) {
 
     const propStore = createIdbPropStore();
     const existingProps = await propStore.list();
-    const lastEdge = findLatestEdgeProposition(existingProps, { localDate });
-    const quotaKey = { substance: ctx.substance, localDate };
+    const lastEdge = findLatestEdgeProposition(existingProps, {
+      localDate,
+      substance: ctx.substance,
+    });
+    const userId = sessionData.session?.user?.id || undefined;
+    const quotaKey = { userId, substance: ctx.substance, localDate };
     const quotaKnown = isQuotaExhaustedKnown(quotaKey);
 
     const resolved = await resolveDisplayProposeIds({
@@ -383,6 +387,7 @@ export function createEnvieSheetController(opts = {}) {
       persoIds: idsToPersist.filter((id) => !CATALOGUE_IDS.includes(id)),
       source: propSource,
       localDate,
+      substance: ctx.substance,
     });
     activePropositionId = prop.id;
     activeEnvieId = envie.id;

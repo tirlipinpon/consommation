@@ -36,6 +36,7 @@ import {
  * @property {string[]} persoIds
  * @property {PropositionSource} [source]
  * @property {string} [localDate]
+ * @property {string} [substance]
  * @property {number} updatedAt
  */
 
@@ -179,6 +180,7 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
  *   persoIds?: string[],
  *   source?: PropositionSource,
  *   localDate?: string,
+ *   substance?: string,
  * }} input
  */
 export async function saveProposition(store, input, now = Date.now()) {
@@ -192,6 +194,7 @@ export async function saveProposition(store, input, now = Date.now()) {
   };
   if (input.source) row.source = input.source;
   if (input.localDate) row.localDate = String(input.localDate);
+  if (input.substance) row.substance = String(input.substance);
   return store.put(row);
 }
 

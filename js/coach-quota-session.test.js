@@ -6,23 +6,51 @@ import {
   markQuotaExhausted,
 } from './coach-quota-session.js';
 
-test('mark / isQuotaExhaustedKnown par substance + jour', () => {
+test('mark / isQuotaExhaustedKnown par compte + substance + jour', () => {
   clearQuotaExhaustedForTests();
   assert.equal(
-    isQuotaExhaustedKnown({ substance: 'cigarette', localDate: '2026-12-10' }),
+    isQuotaExhaustedKnown({
+      userId: 'u1',
+      substance: 'cigarette',
+      localDate: '2026-12-10',
+    }),
     false
   );
-  markQuotaExhausted({ substance: 'cigarette', localDate: '2026-12-10' });
+  markQuotaExhausted({
+    userId: 'u1',
+    substance: 'cigarette',
+    localDate: '2026-12-10',
+  });
   assert.equal(
-    isQuotaExhaustedKnown({ substance: 'cigarette', localDate: '2026-12-10' }),
+    isQuotaExhaustedKnown({
+      userId: 'u1',
+      substance: 'cigarette',
+      localDate: '2026-12-10',
+    }),
     true
   );
   assert.equal(
-    isQuotaExhaustedKnown({ substance: 'verre', localDate: '2026-12-10' }),
+    isQuotaExhaustedKnown({
+      userId: 'u2',
+      substance: 'cigarette',
+      localDate: '2026-12-10',
+    }),
     false
   );
   assert.equal(
-    isQuotaExhaustedKnown({ substance: 'cigarette', localDate: '2026-12-11' }),
+    isQuotaExhaustedKnown({
+      userId: 'u1',
+      substance: 'verre',
+      localDate: '2026-12-10',
+    }),
+    false
+  );
+  assert.equal(
+    isQuotaExhaustedKnown({
+      userId: 'u1',
+      substance: 'cigarette',
+      localDate: '2026-12-11',
+    }),
     false
   );
 });

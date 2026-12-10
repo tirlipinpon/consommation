@@ -145,29 +145,39 @@ test('quotaKnownExhausted → pas d’appel Edge ; rejeu local', async () => {
   assert.equal(out.error, 'quota_exhausted');
 });
 
-test('findLatestEdgeProposition préfère source edge du jour', () => {
+test('findLatestEdgeProposition préfère source edge du jour / substance', () => {
   const hit = findLatestEdgeProposition(
     [
       {
         source: 'catalogue',
         localDate: '2026-12-10',
+        substance: 'cigarette',
         catalogueIds: ['tea'],
         updatedAt: 30,
       },
       {
         source: 'edge',
         localDate: '2026-12-10',
+        substance: 'verre',
+        catalogueIds: ['tea'],
+        updatedAt: 50,
+      },
+      {
+        source: 'edge',
+        localDate: '2026-12-10',
+        substance: 'cigarette',
         catalogueIds: ['walk_10', 'water'],
         updatedAt: 20,
       },
       {
         source: 'edge',
         localDate: '2026-12-09',
+        substance: 'cigarette',
         catalogueIds: ['tea'],
         updatedAt: 40,
       },
     ],
-    { localDate: '2026-12-10' }
+    { localDate: '2026-12-10', substance: 'cigarette' }
   );
   assert.ok(hit);
   assert.deepEqual(hit.ids, ['walk_10', 'water']);

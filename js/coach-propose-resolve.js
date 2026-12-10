@@ -136,15 +136,17 @@ export async function resolveDisplayProposeIds(opts) {
 
 /**
  * Dernière Proposition IA edge du Jour local (ou heuristique ≤3 IDs).
- * @param {Array<{ source?: string, localDate?: string, catalogueIds?: string[], persoIds?: string[], updatedAt?: number }>} propositions
- * @param {{ localDate: string }} opts
+ * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], updatedAt?: number }>} propositions
+ * @param {{ localDate: string, substance?: string }} opts
  * @returns {{ ids: string[], proposition: object }|null}
  */
 export function findLatestEdgeProposition(propositions, opts) {
   if (!Array.isArray(propositions) || !propositions.length) return null;
   const day = opts.localDate;
+  const substance = opts.substance;
   const ranked = [...propositions]
     .filter((p) => {
+      if (substance && p.substance && p.substance !== substance) return false;
       if (p.source === 'edge') {
         return !p.localDate || p.localDate === day;
       }
