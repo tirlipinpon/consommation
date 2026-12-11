@@ -676,7 +676,7 @@ export function createEnvieSheetController(opts = {}) {
      * @param {keyof typeof VERDICT_LABELS} key
      * @param {string} [cls]
      */
-    const mk = (key, cls) => {
+    const makeVerdictButton = (key, cls) => {
       const b = document.createElement('button');
       b.type = 'button';
       if (cls) b.className = cls;
@@ -700,9 +700,9 @@ export function createEnvieSheetController(opts = {}) {
     };
 
     verdicts.append(
-      mk('aide', 'coach-essai-verdict-good'),
-      mk('un_peu', 'coach-essai-verdict-mid'),
-      mk('pas_aujourdhui', ''),
+      makeVerdictButton('aide', 'coach-essai-verdict-good'),
+      makeVerdictButton('un_peu', 'coach-essai-verdict-mid'),
+      makeVerdictButton('pas_aujourdhui', ''),
     );
 
     host.append(title, lede, verdicts);
