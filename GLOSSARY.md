@@ -93,12 +93,28 @@ Liste versionnée d’actions d’aide, chacune avec un ID stable. Seuls ces IDs
 _Avoid_: Free-text tips, prompts bruts stockés
 
 **Quota IA**:
-Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas. Une fois le quota consommé, on réaffiche une **Proposition IA** déjà persistée plutôt que d’appeler à nouveau le modèle.
-_Avoid_: Rate limit HTTP générique, quota mensuel
+Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas. Une fois le quota consommé, on réaffiche une **Proposition IA** déjà persistée plutôt que d’appeler à nouveau le modèle. Distinct du **Journal d’appels IA** (coût / tokens).
+_Avoid_: Rate limit HTTP générique, quota mensuel, confondre avec le ledger tokens
 
 **Clé d’idempotence**:
 Identifiant fourni par le client pour une demande de génération ; une même clé rejouée renvoie le même résultat sans second appel modèle.
 _Avoid_: Request id opaque non garanti
+
+**Socle IA**:
+Couche serveur commune aux appels modèle du **Coach** : registre de **Fonctionnalité IA**, **Prompt versionné**, runners génération vs embeddings, et **Journal d’appels IA**. Ne remplace pas le **Catalogue** ni le contrat « IDs only » de la **Proposition IA**.
+_Avoid_: SDK OpenAI côté navigateur, couche IA générique hors Coach
+
+**Fonctionnalité IA**:
+Entrée du registre du **Socle IA** (ex. `envie_propose`) avec modèle, limites, outils autorisés et **Prompt versionné** actif. Une feature n’écrit jamais seule un **Plan**, un objectif ou un **Rappel** : confirmation utilisateur requise.
+_Avoid_: Endpoint ad hoc par écran, « le modèle » sans nom de feature
+
+**Prompt versionné**:
+Texte serveur (objectif, consignes, données utilisables, format JSON attendu) versionné pour une **Fonctionnalité IA**. Chaque appel du **Journal d’appels IA** enregistre la version utilisée ; l’actif peut changer sans réécrire l’historique.
+_Avoid_: Prompt inline non versionné, prompt côté client
+
+**Journal d’appels IA**:
+Ledger technique d’un appel (feature, modèle réel, version de **Prompt versionné**, tokens in/out, coût estimé, durée, statut). Sans `texteValide` ni note perso. Source unique pour les budgets multi-features ; distinct du **Quota IA** produit.
+_Avoid_: Logs console seuls, seconde table opaque de métriques, dump du résumé utilisateur
 
 **Dictée**:
 Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne stocke ni n’envoie l’audio ; le navigateur peut le traiter chez son fournisseur.

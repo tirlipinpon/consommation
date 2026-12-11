@@ -1,35 +1,36 @@
-﻿# Progress — /ship-ticket CONSO-35
+﻿# Progress — Ship CONSO-120 Socle IA
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-11 11:40
+Dernière mise à jour — 2026-12-11 14:15
 
 ## Étapes prévues
 
-- [x] Choisir le ticket (CONSO-35)
-- [x] grill-with-docs — ADR 0013 + glossaire
-- [x] to-spec — CONSO-35
-- [x] to-tickets — CONSO-75 → CONSO-76
-- [x] prototype A/B/C
-- [x] STOP validation variante — **B**
-- [x] /impeccable sur variante B
-- [x] implement-spec + PR #55
-- [x] code-review (ship)
-- [ ] Merge develop + vérif browser
-- [ ] Jira Terminé
+- [x] Choisir le ticket (CONSO-120)
+- [x] Stabiliser le modèle métier (grill-with-docs → ADR 0014 / glossaire)
+- [x] Publier la spec (GitHub #58)
+- [x] Découper et lier les tickets CONSO (121→122→123)
+- [x] Prototype jetable — **skip** (Edge/data, pas de surface UI à juger)
+- [x] STOP validation variante — **skip**
+- [x] /impeccable — **skip**
+- [ ] Implémenter (TDD) + PR vers develop
+- [ ] Revue + merge develop + vérif browser + Terminé
 
 ## Étape actuelle
 
-Étape 9–10 — merge PR #55 puis vérif browser du slot Économies.
+Étape 7/10 — implement-spec : branche depuis develop, TDD, CONSO-121 → 122 → 123
 
 ## Dernier résultat utile
 
-PR https://github.com/tirlipinpon/consommation/pull/55 (base develop, smoke vert). Module `coach-economies` + slot ticks B.
+- Spec : https://github.com/tirlipinpon/consommation/issues/58
+- ADR 0014 + termes glossaire Socle IA
+- Graphe : **CONSO-121** (Data) → **CONSO-122** (Edge) → **CONSO-123** (Test)
+- Proto UI sauté : contrat client inchangé
 
 ## Prochaine action
 
-Merger, puis parcours browser 0/7 et 7/7.
+Créer la branche depuis `develop` à jour et implémenter le registre + migration Edge.
 
 ## Blocages
 
@@ -37,4 +38,4 @@ Aucun
 
 ## Clés Jira touchées
 
-CONSO-35, CONSO-8, CONSO-75, CONSO-76
+CONSO-120 (En cours), CONSO-121, CONSO-122, CONSO-123

@@ -1,6 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
+import {
+  ENVIE_PROPOSE_FEATURE,
+  assertToolsAllowed,
+  fallbackEnvieFeature,
+  parseModelIdsJson,
+  renderUserTemplate,
+  resolveFeatureConfig,
+  shapeCallLogRow,
+  type ResolvedFeature,
+} from "./socle.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -79,54 +89,172 @@ function parseSummary(raw: unknown): { ok: true; value: Summary } | { ok: false;
   return { ok: true, value };
 }
 
-async function callOpenAi(summary: Summary): Promise<string[]> {
+async function loadEnvieFeature(admin: ReturnType<typeof createClient>): Promise<ResolvedFeature> {
+  const modelEnv = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+  const { data: features, error: fErr } = await admin
+    .from("coach_ai_feature_config")
+    .select(
+      "feature_key, kind, model, max_output_tokens, timeout_ms, tools_allowlist, active_prompt_version, active",
+    )
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE);
+  if (fErr || !features?.length) {
+    console.error("feature_config load", fErr);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  const { data: prompts, error: pErr } = await admin
+    .from("coach_ai_prompt_versions")
+    .select("feature_key, version, system_text, user_template")
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE);
+  if (pErr) {
+    console.error("prompt_versions load", pErr);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  const resolved = resolveFeatureConfig({
+    features,
+    prompts: prompts || [],
+    featureKey: ENVIE_PROPOSE_FEATURE,
+  });
+  if (!resolved.ok) {
+    console.error("resolveFeatureConfig", resolved.error);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  // Modèle = registre feature ; OPENAI_MODEL seulement si fallback (tables absentes).
+  void modelEnv;
+  return resolved.value;
+}
+
+async function recordCallLog(
+  admin: ReturnType<typeof createClient>,
+  row: ReturnType<typeof shapeCallLogRow>,
+) {
+  const { error } = await admin.from("coach_ai_call_log").insert(row);
+  if (error) console.error("call_log insert", error);
+}
+
+type GenerationResult =
+  | {
+    ok: true;
+    ids: string[];
+    tokensIn: number | null;
+    tokensOut: number | null;
+    model: string;
+    promptVersion: string;
+    durationMs: number;
+  }
+  | {
+    ok: false;
+    error: "provider_error" | "invalid_json" | "timeout";
+    tokensIn: number | null;
+    tokensOut: number | null;
+    model: string;
+    promptVersion: string;
+    durationMs: number;
+  };
+
+async function runEnvieGeneration(
+  summary: Summary,
+  feature: ResolvedFeature,
+): Promise<GenerationResult> {
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) throw new Error("OPENAI_API_KEY missing");
-  const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+
   const allowed = summary.idsCatalogueAutorises.filter((id) =>
     (CATALOGUE_IDS as readonly string[]).includes(id),
   );
-  const prompt = [
-    "Tu aides quelqu'un qui a une envie de consommer.",
-    "Réponds UNIQUEMENT avec un JSON: {\"ids\":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:",
-    JSON.stringify(allowed),
-    `Substance: ${summary.substance}`,
-    summary.mode ? `Mode: ${summary.mode}` : "",
-    `Texte envie: ${summary.texteEnvieValide}`,
-    "Pas de texte libre. Pas d'ids hors liste.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  // tools_allowlist vide : une « instruction » dans le texte n’élargit jamais les outils.
+  const toolsGate = assertToolsAllowed([], feature.toolsAllowlist);
+  if (!toolsGate.ok) {
+    throw new Error(toolsGate.error);
+  }
 
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "Tu renvoies uniquement des IDs catalogue JSON." },
-        { role: "user", content: prompt },
-      ],
-    }),
+  const userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
+    allowedIds: allowed,
+    substance: summary.substance,
+    mode: summary.mode,
+    texteEnvieValide: summary.texteEnvieValide,
   });
+
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), feature.timeoutMs);
+
+  let resp: Response;
+  try {
+    resp = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: feature.model,
+        temperature: 0.2,
+        max_tokens: feature.maxOutputTokens,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: feature.prompt.systemText },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted = err instanceof DOMException && err.name === "AbortError";
+    return {
+      ok: false,
+      error: aborted ? "timeout" : "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model: feature.model,
+      promptVersion: feature.prompt.version,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
   if (!resp.ok) {
     const text = await resp.text();
-    throw new Error(`openai_${resp.status}:${text.slice(0, 200)}`);
+    console.error("openai", resp.status, text.slice(0, 200));
+    return {
+      ok: false,
+      error: "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model: feature.model,
+      promptVersion: feature.prompt.version,
+      durationMs,
+    };
   }
+
   const data = await resp.json();
+  const usage = data?.usage || {};
+  const tokensIn = usage.prompt_tokens != null ? Number(usage.prompt_tokens) : null;
+  const tokensOut = usage.completion_tokens != null ? Number(usage.completion_tokens) : null;
   const content = data?.choices?.[0]?.message?.content || "{}";
-  let parsed: { ids?: unknown };
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = {};
+  const parsed = parseModelIdsJson(content);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: "invalid_json",
+      tokensIn,
+      tokensOut,
+      model: feature.model,
+      promptVersion: feature.prompt.version,
+      durationMs,
+    };
   }
-  return asStringArray(parsed.ids);
+  return {
+    ok: true,
+    ids: parsed.ids,
+    tokensIn,
+    tokensOut,
+    model: feature.model,
+    promptVersion: feature.prompt.version,
+    durationMs,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -195,20 +323,67 @@ Deno.serve(async (req) => {
     return json(429, { error: "quota_exhausted", ids: [] });
   }
 
-  let candidates: string[];
+  const feature = await loadEnvieFeature(admin);
+  let gen: GenerationResult;
   try {
-    candidates = await callOpenAi(summary);
+    gen = await runEnvieGeneration(summary, feature);
   } catch (err) {
-    console.error("openai", err);
+    console.error("generation", err);
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: feature.model,
+        promptVersion: feature.prompt.version,
+        status: "provider_error",
+        durationMs: null,
+      }),
+    );
+    return json(502, { error: "provider_error" });
+  }
+
+  if (!gen.ok) {
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: gen.model,
+        promptVersion: gen.promptVersion,
+        tokensIn: gen.tokensIn,
+        tokensOut: gen.tokensOut,
+        durationMs: gen.durationMs,
+        status: gen.error,
+      }),
+    );
+    // Client contract: technical failures → 502 provider_error (repli catalogue).
     return json(502, { error: "provider_error" });
   }
 
   const ids = filterProposeIds({
-    candidates,
+    candidates: gen.ids,
     allowedCatalogueIds: summary.idsCatalogueAutorises,
     persoIds: summary.idsListePerso,
     max: 3,
   });
+
+  await recordCallLog(
+    admin,
+    shapeCallLogRow({
+      userId,
+      featureKey: ENVIE_PROPOSE_FEATURE,
+      kind: "generation",
+      model: gen.model,
+      promptVersion: gen.promptVersion,
+      tokensIn: gen.tokensIn,
+      tokensOut: gen.tokensOut,
+      durationMs: gen.durationMs,
+      status: "success",
+    }),
+  );
 
   const { error: idemErr } = await admin.from("coach_ai_idempotency").insert({
     user_id: userId,
@@ -227,7 +402,6 @@ Deno.serve(async (req) => {
   });
   if (quotaErr) {
     console.error("quota insert", quotaErr);
-    // response already idempotent; still return ids
   }
 
   return json(200, { ids });

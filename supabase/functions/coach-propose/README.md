@@ -1,13 +1,22 @@
 # Edge `coach-propose`
 
-Authenticated coach IA proposals (IDs only). See ADR 0002 and CONSO-18.
+Authenticated coach IA proposals (IDs only). See ADR 0002, ADR 0014, CONSO-120.
+
+Passes through the **Socle IA** (`envie_propose` + versioned prompt + `coach_ai_call_log`). HTTP contract for the PWA is unchanged.
 
 ## Secrets (Supabase Dashboard → Edge Functions → Secrets)
 
 - `OPENAI_API_KEY` — required for successful generations
-- Optional: `OPENAI_MODEL` (default `gpt-4o-mini`)
+- Optional: `OPENAI_MODEL` — used only when feature config cannot be loaded (fallback)
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform.
+
+## Tables (service-role)
+
+- `coach_ai_feature_config` / `coach_ai_prompt_versions` — feature registry (`user_template` with `{{allowed_ids}}` / `{{substance}}` / `{{mode_line}}` / `{{texte_envie}}`)
+- `coach_ai_call_log` — token ledger (no `texteValide`); `kind` = `generation` | `embedding`
+- `coach_ai_quota` / `coach_ai_idempotency` — product quota + replay
+- Stub `memoire_embedding` (inactive) + `reindex_hook` for CONSO-88
 
 ## Contract
 
