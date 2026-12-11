@@ -22,7 +22,6 @@ import {
   validateEnvie,
 } from './coach-flow.js';
 import {
-  cancelActiveFinEssaiRappels,
   cancelFinEssaiRappel,
   consumeFinEssaiRappel,
   createFinEssaiRappel,
@@ -121,14 +120,7 @@ export function createEnvieSheetController(opts = {}) {
   async function clearActiveFinEssai() {
     const id = activeFinEssaiId;
     activeFinEssaiId = null;
-    if (!id) {
-      try {
-        await cancelActiveFinEssaiRappels(createIdbEssaiFinStore());
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
+    if (!id) return;
     try {
       await cancelFinEssaiRappel(createIdbEssaiFinStore(), id);
     } catch {
