@@ -11,22 +11,86 @@ const CHAT_RATES_PER_M = {
   default: { in: 0.15, out: 0.6 },
 };
 
+/** Template seed v1 (placeholders) — source de vérité du Prompt versionné user. */
+export const ENVIE_USER_TEMPLATE_V1 = [
+  "Tu aides quelqu'un qui a une envie de consommer.",
+  'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
+  '{{allowed_ids}}',
+  'Substance: {{substance}}',
+  '{{mode_line}}',
+  'Texte envie: {{texte_envie}}',
+  "Pas de texte libre. Pas d'ids hors liste.",
+].join('\n');
+
+/**
+ * @param {string} template
+ * @param {{ allowedIds: string[], substance: string, mode?: string, texteEnvieValide: string }} input
+ */
+function applyPlaceholders(template, input) {
+  const allowed = Array.isArray(input.allowedIds) ? input.allowedIds : [];
+  const modeLine = input.mode ? `Mode: ${input.mode}` : '';
+  return String(template)
+    .replaceAll('{{allowed_ids}}', JSON.stringify(allowed))
+    .replaceAll('{{substance}}', String(input.substance || ''))
+    .replaceAll('{{mode_line}}', modeLine)
+    .replaceAll('{{texte_envie}}', String(input.texteEnvieValide || ''))
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .join('\n');
+}
+
 /**
  * @param {{ allowedIds: string[], substance: string, mode?: string, texteEnvieValide: string }} input
  */
 export function buildEnvieUserPrompt(input) {
-  const allowed = Array.isArray(input.allowedIds) ? input.allowedIds : [];
-  return [
-    "Tu aides quelqu'un qui a une envie de consommer.",
-    'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
-    JSON.stringify(allowed),
-    `Substance: ${input.substance}`,
-    input.mode ? `Mode: ${input.mode}` : '',
-    `Texte envie: ${input.texteEnvieValide}`,
-    "Pas de texte libre. Pas d'ids hors liste.",
-  ]
-    .filter(Boolean)
-    .join('\n');
+  return applyPlaceholders(ENVIE_USER_TEMPLATE_V1, input);
+}
+
+/**
+ * Rend un user_template versionné. Placeholders : {{allowed_ids}}, {{substance}},
+ * {{mode_line}}, {{texte_envie}}. Legacy : template exact `buildEnvieUserPrompt`.
+ * @param {string} template
+ * @param {{ allowedIds: string[], substance: string, mode?: string, texteEnvieValide: string }} input
+ */
+export function renderUserTemplate(template, input) {
+  const raw = String(template || '').trim();
+  if (!raw || raw === 'buildEnvieUserPrompt') {
+    return buildEnvieUserPrompt(input);
+  }
+  return applyPlaceholders(raw, input);
+}
+
+/**
+ * Aucun outil hors allowlist (liste vide = aucun outil).
+ * @param {string[]} requested
+ * @param {string[]} allowlist
+ */
+export function assertToolsAllowed(requested, allowlist) {
+  const allowed = new Set((allowlist || []).map(String));
+  const bad = (requested || []).map(String).filter((t) => !allowed.has(t));
+  if (bad.length) {
+    return { ok: false, error: 'tool_not_allowlisted', rejected: bad };
+  }
+  return { ok: true };
+}
+
+/**
+ * Runner embeddings distinct de la génération (CONSO-88 branchera l’appel provider).
+ * Ne fait pas d’appel réseau : prépare le journal `kind: embedding`.
+ * @param {{ userId: string, featureKey: string, model: string, status?: string, durationMs?: number|null, tokensIn?: number|null }} input
+ */
+export function shapeEmbeddingCallLog(input) {
+  return shapeCallLogRow({
+    userId: input.userId,
+    featureKey: input.featureKey,
+    kind: 'embedding',
+    model: input.model,
+    promptVersion: null,
+    tokensIn: input.tokensIn ?? null,
+    tokensOut: null,
+    durationMs: input.durationMs ?? null,
+    status: input.status || 'not_implemented',
+  });
 }
 
 /**
@@ -131,5 +195,9 @@ export function resolveFeatureConfig(input) {
 export const ENVIE_PROPOSE_PROMPT_V1 = {
   version: '2026-12-11.v1',
   system_text: 'Tu renvoies uniquement des IDs catalogue JSON.',
-  user_template: 'buildEnvieUserPrompt',
+  user_template: ENVIE_USER_TEMPLATE_V1,
 };
+
+/** Hook doc pour CONSO-88 : changer le modèle embeddings ⇒ réindexer. */
+export const EMBEDDING_REINDEX_HOOK =
+  'On embedding model change: rebuild all vectors for the Compte (pgvector) before serving find_similar; log each batch as kind=embedding.';

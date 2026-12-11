@@ -3,11 +3,15 @@ import test from 'node:test';
 import { filterProposeIds } from './coach-catalogue.js';
 import {
   ENVIE_PROPOSE_FEATURE,
+  ENVIE_USER_TEMPLATE_V1,
+  assertToolsAllowed,
   buildEnvieUserPrompt,
   estimateChatCostUsd,
   parseModelIdsJson,
+  renderUserTemplate,
   resolveFeatureConfig,
   shapeCallLogRow,
+  shapeEmbeddingCallLog,
 } from './coach-ai-socle.js';
 
 test('buildEnvieUserPrompt: inclut substance et ids autorisés, pas d’outil inventé', () => {
@@ -136,6 +140,51 @@ test('golden: chiffre inventé dans le JSON modèle n’entre pas comme id valid
     max: 3,
   });
   assert.deepEqual(ids, ['walk_10']);
+});
+
+test('renderUserTemplate: une nouvelle version SQL change le message user', () => {
+  const custom = 'Liste={{allowed_ids}}\nS={{substance}}\n{{mode_line}}\nE={{texte_envie}}';
+  const out = renderUserTemplate(custom, {
+    allowedIds: ['walk_10'],
+    substance: 'verre',
+    mode: 'arret',
+    texteEnvieValide: 'soir',
+  });
+  assert.match(out, /walk_10/);
+  assert.match(out, /verre/);
+  assert.match(out, /Mode: arret/);
+  assert.match(out, /E=soir/);
+  assert.equal(
+    renderUserTemplate(ENVIE_USER_TEMPLATE_V1, {
+      allowedIds: ['water'],
+      substance: 'cigarette',
+      texteEnvieValide: 'x',
+    }),
+    buildEnvieUserPrompt({
+      allowedIds: ['water'],
+      substance: 'cigarette',
+      texteEnvieValide: 'x',
+    }),
+  );
+});
+
+test('assertToolsAllowed: allowlist vide refuse tout outil demandé', () => {
+  assert.equal(assertToolsAllowed([], []).ok, true);
+  assert.equal(assertToolsAllowed(['find_similar'], []).ok, false);
+  assert.equal(assertToolsAllowed(['find_similar'], ['find_similar']).ok, true);
+});
+
+test('shapeEmbeddingCallLog: kind embedding, sans prompt_version ni PII', () => {
+  const row = shapeEmbeddingCallLog({
+    userId: 'u1',
+    featureKey: 'memoire_embedding',
+    model: 'text-embedding-3-small',
+    status: 'not_implemented',
+    texteEnvieValide: 'SECRET',
+  });
+  assert.equal(row.kind, 'embedding');
+  assert.equal(row.prompt_version, null);
+  assert.doesNotMatch(JSON.stringify(row), /SECRET/);
 });
 
 test('golden: note/instruction n’élargit pas tools_allowlist de la config', () => {

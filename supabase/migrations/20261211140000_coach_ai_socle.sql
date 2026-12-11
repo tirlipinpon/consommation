@@ -84,6 +84,6 @@ insert into public.coach_ai_prompt_versions (
   'envie_propose',
   '2026-12-11.v1',
   'Tu renvoies uniquement des IDs catalogue JSON.',
-  'buildEnvieUserPrompt'
+  E'Tu aides quelqu''un qui a une envie de consommer.\nRéponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:\n{{allowed_ids}}\nSubstance: {{substance}}\n{{mode_line}}\nTexte envie: {{texte_envie}}\nPas de texte libre. Pas d''ids hors liste.'
 )
 on conflict (feature_key, version) do nothing;

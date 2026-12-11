@@ -2,10 +2,41 @@
 
 export const ENVIE_PROPOSE_FEATURE = "envie_propose";
 
+export const ENVIE_USER_TEMPLATE_V1 = [
+  "Tu aides quelqu'un qui a une envie de consommer.",
+  'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
+  "{{allowed_ids}}",
+  "Substance: {{substance}}",
+  "{{mode_line}}",
+  "Texte envie: {{texte_envie}}",
+  "Pas de texte libre. Pas d'ids hors liste.",
+].join("\n");
+
 const CHAT_RATES_PER_M: Record<string, { in: number; out: number }> = {
   "gpt-4o-mini": { in: 0.15, out: 0.6 },
   default: { in: 0.15, out: 0.6 },
 };
+
+function applyPlaceholders(
+  template: string,
+  input: {
+    allowedIds: string[];
+    substance: string;
+    mode?: string;
+    texteEnvieValide: string;
+  },
+): string {
+  const allowed = Array.isArray(input.allowedIds) ? input.allowedIds : [];
+  const modeLine = input.mode ? `Mode: ${input.mode}` : "";
+  return String(template)
+    .replaceAll("{{allowed_ids}}", JSON.stringify(allowed))
+    .replaceAll("{{substance}}", String(input.substance || ""))
+    .replaceAll("{{mode_line}}", modeLine)
+    .replaceAll("{{texte_envie}}", String(input.texteEnvieValide || ""))
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .join("\n");
+}
 
 export function buildEnvieUserPrompt(input: {
   allowedIds: string[];
@@ -13,17 +44,35 @@ export function buildEnvieUserPrompt(input: {
   mode?: string;
   texteEnvieValide: string;
 }): string {
-  return [
-    "Tu aides quelqu'un qui a une envie de consommer.",
-    'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
-    JSON.stringify(input.allowedIds || []),
-    `Substance: ${input.substance}`,
-    input.mode ? `Mode: ${input.mode}` : "",
-    `Texte envie: ${input.texteEnvieValide}`,
-    "Pas de texte libre. Pas d'ids hors liste.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return applyPlaceholders(ENVIE_USER_TEMPLATE_V1, input);
+}
+
+export function renderUserTemplate(
+  template: string,
+  input: {
+    allowedIds: string[];
+    substance: string;
+    mode?: string;
+    texteEnvieValide: string;
+  },
+): string {
+  const raw = String(template || "").trim();
+  if (!raw || raw === "buildEnvieUserPrompt") {
+    return buildEnvieUserPrompt(input);
+  }
+  return applyPlaceholders(raw, input);
+}
+
+export function assertToolsAllowed(
+  requested: string[],
+  allowlist: string[],
+): { ok: true } | { ok: false; error: string; rejected: string[] } {
+  const allowed = new Set((allowlist || []).map(String));
+  const bad = (requested || []).map(String).filter((t) => !allowed.has(t));
+  if (bad.length) {
+    return { ok: false, error: "tool_not_allowlisted", rejected: bad };
+  }
+  return { ok: true };
 }
 
 export function parseModelIdsJson(
@@ -89,6 +138,28 @@ export function shapeCallLogRow(input: {
   };
 }
 
+/** Runner embeddings (stub) — distinct de la génération. */
+export function shapeEmbeddingCallLog(input: {
+  userId: string;
+  featureKey: string;
+  model: string;
+  status?: string;
+  durationMs?: number | null;
+  tokensIn?: number | null;
+}): Record<string, unknown> {
+  return shapeCallLogRow({
+    userId: input.userId,
+    featureKey: input.featureKey,
+    kind: "embedding",
+    model: input.model,
+    promptVersion: null,
+    tokensIn: input.tokensIn ?? null,
+    tokensOut: null,
+    durationMs: input.durationMs ?? null,
+    status: input.status || "not_implemented",
+  });
+}
+
 export type ResolvedFeature = {
   featureKey: string;
   kind: string;
@@ -145,7 +216,7 @@ export function fallbackEnvieFeature(modelFromEnv: string): ResolvedFeature {
     prompt: {
       version: "2026-12-11.v1",
       systemText: "Tu renvoies uniquement des IDs catalogue JSON.",
-      userTemplate: "buildEnvieUserPrompt",
+      userTemplate: ENVIE_USER_TEMPLATE_V1,
     },
   };
 }

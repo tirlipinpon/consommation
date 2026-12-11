@@ -3,9 +3,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
 import {
   ENVIE_PROPOSE_FEATURE,
-  buildEnvieUserPrompt,
+  assertToolsAllowed,
   fallbackEnvieFeature,
   parseModelIdsJson,
+  renderUserTemplate,
   resolveFeatureConfig,
   shapeCallLogRow,
   type ResolvedFeature,
@@ -117,10 +118,8 @@ async function loadEnvieFeature(admin: ReturnType<typeof createClient>): Promise
     console.error("resolveFeatureConfig", resolved.error);
     return fallbackEnvieFeature(modelEnv);
   }
-  // Secret OPENAI_MODEL reste prioritaire si présent (ops).
-  if (Deno.env.get("OPENAI_MODEL")) {
-    resolved.value.model = modelEnv;
-  }
+  // Modèle = registre feature ; OPENAI_MODEL seulement si fallback (tables absentes).
+  void modelEnv;
   return resolved.value;
 }
 
@@ -163,9 +162,12 @@ async function runEnvieGeneration(
     (CATALOGUE_IDS as readonly string[]).includes(id),
   );
   // tools_allowlist vide : une « instruction » dans le texte n’élargit jamais les outils.
-  void feature.toolsAllowlist;
+  const toolsGate = assertToolsAllowed([], feature.toolsAllowlist);
+  if (!toolsGate.ok) {
+    throw new Error(toolsGate.error);
+  }
 
-  const userPrompt = buildEnvieUserPrompt({
+  const userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
     allowedIds: allowed,
     substance: summary.substance,
     mode: summary.mode,
