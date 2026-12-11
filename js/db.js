@@ -15,7 +15,24 @@ export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
 
 /** @typedef {'cigarette'|'verre'} EventType */
-/** @typedef {{id:number, ts:number, type:EventType, remote_id?:string}} ConsoEvent */
+/** @typedef {{id:number, ts:number, type:EventType, remote_id?:string, origin?:'demo'}} ConsoEvent */
+
+/** Demo rows stay in IndexedDB but only show for the allowed session. */
+let demoVisible = false;
+
+/** @param {boolean} on */
+export function setDemoVisible(on) {
+  demoVisible = Boolean(on);
+}
+
+/**
+ * @param {ConsoEvent[]} rows
+ * @returns {ConsoEvent[]}
+ */
+export function visibleEvents(rows) {
+  if (demoVisible) return rows;
+  return rows.filter((row) => row.origin !== 'demo');
+}
 
 /** @type {Promise<IDBDatabase>|null} */
 let dbPromise = null;
@@ -25,11 +42,14 @@ let dbPromise = null;
  * @returns {ConsoEvent}
  */
 export function normalizeEvent(row) {
-  const r = /** @type {{id:number, ts:number, type?:string, remote_id?:string}} */ (row);
+  const r = /** @type {{id:number, ts:number, type?:string, remote_id?:string, origin?:string}} */ (
+    row
+  );
   const type = r.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
   /** @type {ConsoEvent} */
   const out = { id: r.id, ts: r.ts, type };
   if (typeof r.remote_id === 'string' && r.remote_id) out.remote_id = r.remote_id;
+  if (r.origin === 'demo') out.origin = 'demo';
   return out;
 }
 
@@ -118,6 +138,92 @@ export async function addSmoke(ts = Date.now()) {
 }
 
 /**
+ * Insert many rows in one transaction. Demo rows are marked and never synced.
+ * @param {{ ts: number, type: string, origin?: string }[]} rows
+ * @returns {Promise<number>}
+ */
+export async function addEvents(rows) {
+  const prepared = rows.map((row) => {
+    const ts = Number(row.ts);
+    if (!Number.isFinite(ts)) throw new Error('timestamp invalide');
+    /** @type {{ ts: number, type: EventType, origin?: 'demo' }} */
+    const rec = {
+      ts,
+      type: row.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE,
+    };
+    if (row.origin === 'demo') rec.origin = 'demo';
+    return rec;
+  });
+  if (!prepared.length) return 0;
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const os = tx.objectStore(STORE);
+    for (const rec of prepared) os.add(rec);
+    tx.oncomplete = () => resolve(prepared.length);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('import annulé'));
+  });
+}
+
+/**
+ * @param {'demo'} origin
+ * @returns {Promise<number>}
+ */
+export async function countByOrigin(origin) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = store(db, 'readonly').openCursor();
+    let n = 0;
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) {
+        resolve(n);
+        return;
+      }
+      if (cursor.value.origin === origin) n += 1;
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** @returns {Promise<number>} */
+export async function countEvents() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = store(db, 'readonly').count();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * @param {'demo'} origin
+ * @returns {Promise<number>}
+ */
+export async function deleteEventsByOrigin(origin) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).openCursor();
+    let n = 0;
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      if (cursor.value.origin === origin) {
+        cursor.delete();
+        n += 1;
+      }
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve(n);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('retrait annulé'));
+  });
+}
+
+/**
  * @param {number} id
  * @returns {Promise<ConsoEvent|null>}
  */
@@ -181,6 +287,10 @@ export async function getLastOfType(type) {
         return;
       }
       const row = normalizeEvent(cursor.value);
+      if (row.origin === 'demo' && !demoVisible) {
+        cursor.continue();
+        return;
+      }
       if (row.type === eventType) {
         resolve(row);
         return;
@@ -217,7 +327,8 @@ export async function getSmokesBetween(startMs, endMs) {
     const idx = store(db, 'readonly').index('by_ts');
     const range = IDBKeyRange.bound(startMs, endMs, false, true);
     const req = idx.getAll(range);
-    req.onsuccess = () => resolve(req.result.map(normalizeEvent));
+    req.onsuccess = () =>
+      resolve(visibleEvents(req.result.map(normalizeEvent)));
     req.onerror = () => reject(req.error);
   });
 }
@@ -279,7 +390,9 @@ export async function getAllSmokes() {
   return new Promise((resolve, reject) => {
     const req = store(db, 'readonly').getAll();
     req.onsuccess = () => {
-      const rows = req.result.map(normalizeEvent).sort((a, b) => a.ts - b.ts);
+      const rows = visibleEvents(req.result.map(normalizeEvent)).sort(
+        (a, b) => a.ts - b.ts,
+      );
       resolve(rows);
     };
     req.onerror = () => reject(req.error);

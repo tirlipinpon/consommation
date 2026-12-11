@@ -90,13 +90,14 @@ function withTimeout(promise, ms) {
 
 /**
  * Push one local event to Supabase (idempotent on user_id + ts + type).
- * @param {{ id: number, ts: number, type: string, remote_id?: string }} event
+ * @param {{ id: number, ts: number, type: string, remote_id?: string, origin?: string }} event
  */
 export async function pushEvent(event) {
   const userId = await currentUserId();
   if (!userId) return;
 
   if (event.remote_id) return;
+  if (event.origin === 'demo') return;
 
   const { data, error } = await withTimeout(
     supabase
@@ -131,11 +132,12 @@ export function deleteRemoteEventBackground(event) {
 }
 
 /**
- * @param {{ ts: number, type: string, remote_id?: string }} event
+ * @param {{ ts: number, type: string, remote_id?: string, origin?: string }} event
  */
 export async function deleteRemoteEvent(event) {
   const userId = await currentUserId();
   if (!userId) return;
+  if (event.origin === 'demo') return;
 
   if (event.remote_id) {
     const { error } = await withTimeout(
@@ -168,6 +170,7 @@ export async function fullSync() {
   const local = await getAllSmokes();
   let pushed = 0;
   for (const event of local) {
+    if (event.origin === 'demo') continue;
     try {
       await pushEvent(event);
       pushed += 1;
