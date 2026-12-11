@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   acknowledgeRappel,
+  cancelFinEssaiRappel,
+  consumeFinEssaiRappel,
+  createFinEssaiRappel,
+  createMemoryEssaiFinStore,
   createMemoryRappelStore,
   createMemoryRetourStore,
   followupForExport,
   idsListePersoFromRetours,
+  listDueFinEssai,
   listDueRappels,
   RAPPEL_KINDS,
   upsertRappel,
@@ -142,6 +147,96 @@ test('idsListePersoFromRetours : aide et un_peu seulement, dédup', () => {
     { verdict: 'aide', actionId: '', updatedAt: 5 },
   ]);
   assert.deepEqual(ids, ['walk_10', 'water']);
+});
+
+test('createFinEssaiRappel : opt-in ponctuel hors des 3 slots', async () => {
+  const store = createMemoryEssaiFinStore();
+  const row = await createFinEssaiRappel(
+    store,
+    {
+      actionId: 'walk_10',
+      envieId: 'envie-1',
+      endsAt: 1_000,
+      pushRequested: true,
+    },
+    500,
+  );
+  assert.equal(row.status, 'active');
+  assert.equal(row.actionId, 'walk_10');
+  assert.equal(row.pushRequested, true);
+  assert.equal((await store.list()).length, 1);
+});
+
+test('createFinEssaiRappel refuse endsAt / actionId invalides', async () => {
+  const store = createMemoryEssaiFinStore();
+  await assert.rejects(
+    () => createFinEssaiRappel(store, { actionId: '', endsAt: 1 }, 1),
+    /actionId/,
+  );
+  await assert.rejects(
+    () => createFinEssaiRappel(store, { actionId: 'walk_10', endsAt: NaN }, 1),
+    /endsAt/,
+  );
+});
+
+test('listDueFinEssai : active + endsAt passé seulement', () => {
+  const due = listDueFinEssai(
+    [
+      {
+        id: 'a',
+        actionId: 'walk_10',
+        endsAt: 100,
+        status: 'active',
+        updatedAt: 1,
+      },
+      {
+        id: 'b',
+        actionId: 'tea',
+        endsAt: 300,
+        status: 'active',
+        updatedAt: 1,
+      },
+      {
+        id: 'c',
+        actionId: 'x',
+        endsAt: 50,
+        status: 'cancelled',
+        updatedAt: 1,
+      },
+      {
+        id: 'd',
+        actionId: 'y',
+        endsAt: 40,
+        status: 'consumed',
+        updatedAt: 1,
+      },
+    ],
+    200,
+  );
+  assert.deepEqual(
+    due.map((r) => r.id),
+    ['a'],
+  );
+});
+
+test('cancel / consume retirent des dus', async () => {
+  const store = createMemoryEssaiFinStore();
+  const row = await createFinEssaiRappel(
+    store,
+    { actionId: 'walk_10', endsAt: 50 },
+    1,
+  );
+  assert.equal(listDueFinEssai(await store.list(), 100).length, 1);
+  await cancelFinEssaiRappel(store, row.id, 2);
+  assert.equal(listDueFinEssai(await store.list(), 100).length, 0);
+
+  const row2 = await createFinEssaiRappel(
+    store,
+    { actionId: 'tea', endsAt: 60 },
+    3,
+  );
+  await consumeFinEssaiRappel(store, row2.id, 4);
+  assert.equal(listDueFinEssai(await store.list(), 100).length, 0);
 });
 
 test('upsertRetour refuse un verdict inconnu', async () => {

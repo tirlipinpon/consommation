@@ -2736,6 +2736,83 @@ a {
   margin: 0.75rem auto 1.1rem;
   max-width: 28ch;
 }
+.coach-essai-optin {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.95rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  margin: 0 auto 1rem;
+  max-width: 22rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.coach-essai-optin:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-essai-optin input {
+  margin-top: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.coach-essai-optin strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.2rem;
+}
+.coach-essai-optin small {
+  display: block;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  font-size: 0.88rem;
+}
+.coach-essai-fin-due {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 0.95rem 1.05rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.coach-essai-fin-due ::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.coach-essai-fin-due-title {
+  margin: 0 0 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.coach-essai-fin-due-lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+.coach-essai-fin-due-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+.coach-essai-fin-due-item:first-of-type {
+  border-top: none;
+  padding-top: 0.1rem;
+}
+.coach-essai-fin-due-item .btn {
+  flex-shrink: 0;
+}
 .coach-essai-tried {
   width: 100%;
   max-width: 22rem;

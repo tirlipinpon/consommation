@@ -181,3 +181,34 @@ export function createSupabaseRappelRemote(userId, withTimeout) {
     'id, label, kind, minute_of_day, enabled, last_ack_local_date, updated_at',
   );
 }
+
+/** @param {string} userId @param {(p: Promise<unknown>, ms: number) => Promise<any>} withTimeout */
+export function createSupabaseEssaiFinRemote(userId, withTimeout) {
+  return makeRemote(
+    'coach_essai_fin_rappels',
+    userId,
+    withTimeout,
+    (row) => ({
+      id: row.id,
+      user_id: userId,
+      action_id: row.actionId,
+      envie_id: row.envieId ?? null,
+      ends_at: row.endsAt,
+      status: row.status || 'active',
+      push_requested: Boolean(row.pushRequested),
+      push_sent_at: row.pushSentAt ?? null,
+      updated_at: row.updatedAt,
+    }),
+    (r) => ({
+      id: r.id,
+      actionId: String(r.action_id),
+      ...(r.envie_id ? { envieId: String(r.envie_id) } : {}),
+      endsAt: Number(r.ends_at),
+      status: r.status || 'active',
+      ...(r.push_requested ? { pushRequested: true } : {}),
+      ...(r.push_sent_at != null ? { pushSentAt: Number(r.push_sent_at) } : {}),
+      updatedAt: Number(r.updated_at),
+    }),
+    'id, action_id, envie_id, ends_at, status, push_requested, push_sent_at, updated_at',
+  );
+}

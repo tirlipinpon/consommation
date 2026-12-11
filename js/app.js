@@ -35,6 +35,7 @@ import {
   flowForExport,
 } from './coach-flow.js';
 import {
+  createIdbEssaiFinStore,
   createIdbRappelStore,
   createIdbRetourStore,
   followupForExport,
@@ -1498,6 +1499,7 @@ async function exportJson() {
   const plans = await createIdbPlanStore().list();
   const retours = await createIdbRetourStore().list();
   const rappels = await createIdbRappelStore().list();
+  const essaiFin = await createIdbEssaiFinStore().list();
   const payload = {
     exportedAt: new Date().toISOString(),
     count: rows.length,
@@ -1511,7 +1513,7 @@ async function exportJson() {
       ...profileForExport(profile),
       ...daysForExport(checkins, zeroDays),
       ...flowForExport(envies, propositions, plans),
-      ...followupForExport(retours, rappels),
+      ...followupForExport(retours, rappels, essaiFin),
     },
   };
   download(

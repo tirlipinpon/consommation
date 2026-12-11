@@ -1,5 +1,5 @@
 const DB_NAME = 'consommation';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 const STORE = 'smokes';
 export const COACH_PROFILE_STORE = 'coach_profile';
 export const COACH_CHECKIN_STORE = 'coach_checkins';
@@ -9,6 +9,7 @@ export const COACH_PROP_STORE = 'coach_propositions';
 export const COACH_PLAN_STORE = 'coach_plans';
 export const COACH_RETOUR_STORE = 'coach_retours';
 export const COACH_RAPPEL_STORE = 'coach_rappels';
+export const COACH_ESSAI_FIN_STORE = 'coach_essai_fin_rappels';
 
 export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
@@ -70,6 +71,7 @@ function openDb() {
         COACH_PLAN_STORE,
         COACH_RETOUR_STORE,
         COACH_RAPPEL_STORE,
+        COACH_ESSAI_FIN_STORE,
       ]) {
         if (!db.objectStoreNames.contains(name)) {
           db.createObjectStore(name, { keyPath: 'id' });

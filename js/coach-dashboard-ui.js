@@ -44,18 +44,23 @@ import {
   buildEnvieCta,
   createEnvieSheetController,
 } from './coach-envie-ui.js';
+import { CATALOGUE } from './coach-catalogue.js';
 import {
   acknowledgeRappel,
+  createIdbEssaiFinStore,
   createIdbRappelStore,
   createIdbRetourStore,
   idsListePersoFromRetours,
+  listDueFinEssai,
   listDueRappels,
 } from './coach-followup.js';
 import {
+  buildDueFinEssaiBanner,
   buildDueRappelsBanner,
   buildRappelsManageButton,
   createRappelsSheetController,
 } from './coach-rappels-ui.js';
+import { requestFlushEssaiFinPush } from './push-api.js';
 
 /** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
 /** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
@@ -156,6 +161,13 @@ export async function bindCoachDashboardUi({ mount, toast }) {
       minuteOfDay: localMinuteOfDay(now, tz),
       localDate: today,
     });
+    const essaiFinDue = listDueFinEssai(
+      await createIdbEssaiFinStore().list(),
+      now,
+    );
+    if (essaiFinDue.some((r) => r.pushRequested)) {
+      void requestFlushEssaiFinPush().catch(() => {});
+    }
     mount.appendChild(
       buildDashboard(
         profile,
@@ -172,6 +184,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
         tz,
         due,
         rappels.length,
+        essaiFinDue,
       ),
     );
   }
@@ -191,6 +204,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
    * @param {string} tz
    * @param {import('./coach-followup.js').CoachRappel[]} due
    * @param {number} rappelCount
+   * @param {import('./coach-followup.js').CoachEssaiFinRappel[]} essaiFinDue
    */
   function buildDashboard(
     profile,
@@ -207,6 +221,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     tz,
     due,
     rappelCount,
+    essaiFinDue = [],
   ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
@@ -218,6 +233,25 @@ export async function bindCoachDashboardUi({ mount, toast }) {
       rappelsSheet.close();
       void rappelsSheet.open();
     };
+
+    if (essaiFinDue.length > 0) {
+      grid.appendChild(
+        buildDueFinEssaiBanner({
+          due: essaiFinDue,
+          actionLabel: (id) => {
+            const hit = CATALOGUE.find((x) => x.id === id);
+            return hit ? hit.label : id;
+          },
+          onResume: (row) => {
+            void envieSheet.resumeRetourFromFinEssai({
+              actionId: row.actionId,
+              envieId: row.envieId,
+              finRappelId: row.id,
+            });
+          },
+        }),
+      );
+    }
 
     if (due.length > 0) {
       grid.appendChild(
