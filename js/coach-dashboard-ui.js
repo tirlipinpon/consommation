@@ -1,5 +1,5 @@
 /**
- * UI tableau de bord mince Coach — Objectif, Compteur, Check-in, Zéro, Envie (CONSO-29).
+ * UI tableau de bord mince Coach — Objectif, Compteur, Check-in, Zéro, Économies, Envie.
  */
 import { createIdbProfileStore, getProfile } from './coach-profile.js';
 import { isCoachComplete } from './coach-onboarding.js';
@@ -39,6 +39,7 @@ import {
   reconcileZeroDaysWithEvents,
   upsertCheckin,
 } from './coach-days.js';
+import { getEconomiesView } from './coach-economies.js';
 import { getAllSmokes } from './db.js';
 import {
   buildEnvieCta,
@@ -156,6 +157,16 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     await reconcileZeroDaysWithEvents(zeroStore, events, eff.substance, tz);
     const zeroRaw = await getZeroForDay(zeroStore, eff.substance, today);
     const zero = effectiveZeroDay(zeroRaw, canZero);
+    const allZeros = await zeroStore.list();
+    const economies = getEconomiesView({
+      zeros: allZeros,
+      events,
+      substance: eff.substance,
+      timeZone: tz,
+      consoHabituelleJour: eff.consoHabituelleJour,
+      prixUnitaire: eff.prixUnitaire,
+      now,
+    });
     const rappels = await createIdbRappelStore().list();
     const due = listDueRappels(rappels, {
       minuteOfDay: localMinuteOfDay(now, tz),
@@ -185,6 +196,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
         due,
         rappels.length,
         essaiFinDue,
+        economies,
       ),
     );
   }
@@ -205,6 +217,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
    * @param {import('./coach-followup.js').CoachRappel[]} due
    * @param {number} rappelCount
    * @param {import('./coach-followup.js').CoachEssaiFinRappel[]} essaiFinDue
+   * @param {import('./coach-economies.js').EconomiesView} [economies]
    */
   function buildDashboard(
     profile,
@@ -222,6 +235,12 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     due,
     rappelCount,
     essaiFinDue = [],
+    economies = {
+      confirmedCount: 0,
+      eligible: false,
+      euros: null,
+      emptyLabel: 'Dès 7/7 confirmés',
+    },
   ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
@@ -315,9 +334,62 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     slots.appendChild(
       buildZeroSlot(eff.substance, today, zero, zeroStore, canZero, events, tz),
     );
+    slots.appendChild(buildEconomiesSlot(economies));
 
     grid.append(whyPanel, slots);
     return grid;
+  }
+
+  /**
+   * Slot Économies — ticks 7/7 (variante B, CONSO-35 / CONSO-76).
+   * @param {import('./coach-economies.js').EconomiesView} view
+   */
+  function buildEconomiesSlot(view) {
+    const el = document.createElement('div');
+    el.className =
+      'coach-dash-slot coach-eco-slot' + (view.eligible ? ' is-ready' : '');
+
+    const top = document.createElement('div');
+    top.className = 'coach-eco-top';
+    const name = document.createElement('span');
+    name.className = 'coach-dash-name';
+    name.textContent = 'Économies';
+    const right = document.createElement('span');
+    if (view.eligible) {
+      right.className = 'coach-eco-amount';
+      right.append(document.createTextNode(String(view.euros ?? 0)));
+      const unit = document.createElement('span');
+      unit.className = 'unit';
+      unit.textContent = '€';
+      right.appendChild(unit);
+    } else {
+      right.className = 'coach-eco-count';
+      right.textContent = view.confirmedCount + '/7';
+    }
+    top.append(name, right);
+
+    const ticks = document.createElement('div');
+    ticks.className = 'coach-eco-ticks';
+    ticks.setAttribute('role', 'img');
+    ticks.setAttribute(
+      'aria-label',
+      view.confirmedCount + ' sur 7 jours zéro confirmés',
+    );
+    for (let i = 0; i < 7; i++) {
+      const t = document.createElement('span');
+      t.className =
+        'coach-eco-tick' + (i < view.confirmedCount ? ' is-on' : '');
+      ticks.appendChild(t);
+    }
+    el.append(top, ticks);
+
+    if (!view.eligible) {
+      const hint = document.createElement('div');
+      hint.className = 'coach-eco-hint';
+      hint.textContent = view.emptyLabel;
+      el.appendChild(hint);
+    }
+    return el;
   }
 
   /**

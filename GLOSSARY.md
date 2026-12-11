@@ -49,8 +49,20 @@ Nouveau plafond semaine programmé pour le prochain **Jour local** ; le plafond 
 _Avoid_: Édition instantanée mid-day, conflation avec pending réglages
 
 **Tableau de bord mince**:
-Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, Check-in, **Jour zéro**, emplacement Objectif ou Compteur. Économies seulement quand les données 7/7 existent. Pas de santé / cagnotte / badges.
+Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, Check-in, **Jour zéro**, emplacement Objectif ou Compteur, slot **Économies**. Pas de santé / cagnotte / badges.
 _Avoid_: Dashboard riche, onglet dédié, stats inventées
+
+**Fenêtre 7 j**:
+Sept **Jours locaux** glissants (aujourd’hui inclus + 6 avant) dans le fuseau du **Profil coach**, commune à la conso 7 j et à l’éligibilité des **Économies**.
+_Avoid_: Semaine ISO, jour UTC, mois calendaire
+
+**Économies**:
+Montant dérivé affiché sur le **Tableau de bord mince** seulement si la **Fenêtre 7 j** est **7/7** (**Jour zéro** compatible chaque jour). Formule : `floor(7 × consoHabituelleJour × prixUnitaire)` euros entiers, cadres **effectifs** du jour (J+1). Sinon empty state (`N/7` / « Dès 7/7 confirmés »), sans solde stocké.
+_Avoid_: Cagnotte, badge réussite, solde cloud, montant inventé, jour vide déduit
+
+**7/7**:
+État d’éligibilité des **Économies** : les sept jours de la **Fenêtre 7 j** ont chacun un **Jour zéro** encore compatible (pas « aucune saisie »).
+_Avoid_: Streak gamifié, 7 jours d’événements, réussite entité séparée
 
 **Compte**:
 Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
