@@ -7,6 +7,7 @@ import {
   applyPendingIfDue,
   formatLocalDate,
   getEffectiveProfile,
+  localMinuteOfDay,
 } from './coach-settings.js';
 import {
   canConfirmZeroDay,
@@ -44,9 +45,17 @@ import {
   createEnvieSheetController,
 } from './coach-envie-ui.js';
 import {
+  acknowledgeRappel,
+  createIdbRappelStore,
   createIdbRetourStore,
   idsListePersoFromRetours,
+  listDueRappels,
 } from './coach-followup.js';
+import {
+  buildDueRappelsBanner,
+  buildRappelsManageButton,
+  createRappelsSheetController,
+} from './coach-rappels-ui.js';
 
 /** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
 /** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
@@ -101,6 +110,13 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     },
   });
 
+  const rappelsSheet = createRappelsSheetController({
+    toast,
+    onChanged: () => {
+      document.dispatchEvent(new Event('conso:coach-changed'));
+    },
+  });
+
   async function refresh() {
     closeSheet();
     await envieSheet.abandonActive({ silent: true });
@@ -135,6 +151,11 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     await reconcileZeroDaysWithEvents(zeroStore, events, eff.substance, tz);
     const zeroRaw = await getZeroForDay(zeroStore, eff.substance, today);
     const zero = effectiveZeroDay(zeroRaw, canZero);
+    const rappels = await createIdbRappelStore().list();
+    const due = listDueRappels(rappels, {
+      minuteOfDay: localMinuteOfDay(now, tz),
+      localDate: today,
+    });
     mount.appendChild(
       buildDashboard(
         profile,
@@ -149,6 +170,8 @@ export async function bindCoachDashboardUi({ mount, toast }) {
         canZero,
         events,
         tz,
+        due,
+        rappels.length,
       ),
     );
   }
@@ -166,6 +189,8 @@ export async function bindCoachDashboardUi({ mount, toast }) {
    * @param {boolean} canZero
    * @param {{ type?: string, ts: number }[]} events
    * @param {string} tz
+   * @param {import('./coach-followup.js').CoachRappel[]} due
+   * @param {number} rappelCount
    */
   function buildDashboard(
     profile,
@@ -180,11 +205,38 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     canZero,
     events,
     tz,
+    due,
+    rappelCount,
   ) {
     const grid = document.createElement('div');
     grid.className = 'coach-dash';
     grid.setAttribute('role', 'region');
     grid.setAttribute('aria-label', 'Tableau de bord Coach');
+
+    const openRappels = () => {
+      closeSheet();
+      rappelsSheet.close();
+      void rappelsSheet.open();
+    };
+
+    if (due.length > 0) {
+      grid.appendChild(
+        buildDueRappelsBanner({
+          due,
+          onManage: openRappels,
+          onAck: (id) => {
+            void (async () => {
+              await acknowledgeRappel(createIdbRappelStore(), id, today);
+              document.dispatchEvent(new Event('conso:coach-changed'));
+            })();
+          },
+        }),
+      );
+    } else {
+      grid.appendChild(
+        buildRappelsManageButton({ onManage: openRappels, count: rappelCount }),
+      );
+    }
 
     const whyPanel = document.createElement('div');
     whyPanel.className = 'coach-dash-why';

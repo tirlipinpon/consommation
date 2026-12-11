@@ -39,6 +39,28 @@ export function formatLocalDate(ms, timeZone) {
 }
 
 /**
+ * Minutes depuis minuit sur le Jour local (fuseau du Profil).
+ * @param {number} ms
+ * @param {string} timeZone
+ * @returns {number}
+ */
+export function localMinuteOfDay(ms, timeZone) {
+  const tz = timeZone && String(timeZone).trim() ? String(timeZone) : 'UTC';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(ms));
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value);
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return 0;
+  // en-GB peut rendre 24:xx à minuit dans certains fuseaux
+  const h = hour === 24 ? 0 : hour;
+  return h * 60 + minute;
+}
+
+/**
  * @param {string} yyyyMmDd
  * @param {number} days
  * @returns {string}

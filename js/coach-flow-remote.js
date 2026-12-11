@@ -161,17 +161,23 @@ export function createSupabaseRappelRemote(userId, withTimeout) {
       id: row.id,
       user_id: userId,
       label: row.label,
+      kind: row.kind || 'checkin',
       minute_of_day: row.minuteOfDay,
       enabled: row.enabled,
+      last_ack_local_date: row.lastAckLocalDate ?? null,
       updated_at: row.updatedAt,
     }),
     (r) => ({
       id: r.id,
       label: r.label,
+      kind: r.kind || 'checkin',
       minuteOfDay: Number(r.minute_of_day),
       enabled: Boolean(r.enabled),
+      ...(r.last_ack_local_date
+        ? { lastAckLocalDate: String(r.last_ack_local_date) }
+        : {}),
       updatedAt: Number(r.updated_at),
     }),
-    'id, label, minute_of_day, enabled, updated_at',
+    'id, label, kind, minute_of_day, enabled, last_ack_local_date, updated_at',
   );
 }
