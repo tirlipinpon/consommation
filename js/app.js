@@ -2,16 +2,20 @@ import {
   TYPE_CIGARETTE,
   TYPE_VERRE,
   addEvent,
+  addEvents,
+  countByOrigin,
   countForDay,
   dailyCounts,
   dailyCountsBoth,
   dayBounds,
   dayKey,
+  deleteEventsByOrigin,
   deleteSmoke,
   getAllSmokes,
   getEventById,
   getLastOfType,
   getSmokesBetween,
+  setDemoVisible,
 } from './db.js';
 import { bindAuthUi } from './auth.js';
 import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
@@ -77,6 +81,9 @@ const analysisEl = document.getElementById('history-analysis');
 const rangeBtns = document.querySelectorAll('[data-range]');
 const exportJsonBtn = document.getElementById('export-json');
 const exportCsvBtn = document.getElementById('export-csv');
+const demoAddBtn = document.getElementById('demo-add');
+const demoRollbackBtn = document.getElementById('demo-rollback');
+const DEMO_ADMIN_EMAIL = 'tonyski3d@gmail.com';
 const installBtn = document.getElementById('install-btn');
 const toastEl = document.getElementById('toast');
 
@@ -119,8 +126,9 @@ let dayAddTimeMemory = { key: /** @type {string|null} */ (null), value: '' };
 let goals = loadGoals();
 /** @type {{ cigarette: boolean, verre: boolean }} */
 let goalFormOpen = { cigarette: false, verre: false };
-/** @type {{ id?: number, ts: number, type: string }[]} */
+/** @type {{ id?: number, ts: number, type: string, origin?: string }[]} */
 let cachedEvents = [];
+let demoAdminSession = false;
 
 const MONTHS = [
   'janvier',
@@ -1508,6 +1516,7 @@ async function exportJson() {
       ts: r.ts,
       type: r.type,
       iso: new Date(r.ts).toISOString(),
+      ...(r.origin === 'demo' ? { origin: 'demo' } : {}),
     })),
     coach: {
       ...profileForExport(profile),
@@ -1526,9 +1535,11 @@ async function exportJson() {
 
 async function exportCsv() {
   const rows = await getAllSmokes();
-  const lines = ['id,type,timestamp_iso,timestamp_ms'];
+  const lines = ['id,type,timestamp_iso,timestamp_ms,origin'];
   for (const r of rows) {
-    lines.push(`${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts}`);
+    lines.push(
+      `${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts},${r.origin === 'demo' ? 'demo' : ''}`,
+    );
   }
   const profile = await getProfile(createIdbProfileStore());
   if (profile) {
@@ -1597,6 +1608,77 @@ document.querySelectorAll('[data-home-track]').forEach((btn) => {
   });
 });
 exportJsonBtn.addEventListener('click', exportJson);
+
+async function syncDemoControls() {
+  if (!demoAddBtn || !demoRollbackBtn) return;
+  const show = demoAdminSession;
+  demoAddBtn.hidden = !show;
+  demoRollbackBtn.hidden = !show;
+  if (!show) return;
+  const n = await countByOrigin('demo');
+  demoAddBtn.disabled = n > 0;
+  demoRollbackBtn.disabled = n === 0;
+}
+
+async function addDemo() {
+  if (!demoAdminSession) {
+    toast('Connexion admin requise');
+    return;
+  }
+  if ((await countByOrigin('demo')) > 0) {
+    toast('Démo déjà présente');
+    await syncDemoControls();
+    return;
+  }
+  try {
+    const res = await fetch('./data/demo-6mois.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    const rows = Array.isArray(payload?.smokes) ? payload.smokes : [];
+    if (!rows.length) throw new Error('fichier démo vide');
+    const prepared = rows.map((row) => ({
+      ts: Number(row.ts),
+      type: row.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE,
+      origin: 'demo',
+    }));
+    const n = await addEvents(prepared);
+    await refreshViews();
+    await syncDemoControls();
+    toast(`Démo ajoutée · ${n} événements (local only)`);
+  } catch (err) {
+    console.error(err);
+    toast('Impossible d’ajouter la démo');
+  }
+}
+
+async function rollbackDemo() {
+  if (!demoAdminSession) {
+    toast('Connexion admin requise');
+    return;
+  }
+  const n = await deleteEventsByOrigin('demo');
+  await refreshViews();
+  await syncDemoControls();
+  toast(n ? `Démo retirée · ${n} événements` : 'Aucune démo à retirer');
+}
+
+demoAddBtn?.addEventListener('click', () => {
+  addDemo().catch(() => {});
+});
+demoRollbackBtn?.addEventListener('click', () => {
+  rollbackDemo().catch(() => {});
+});
+
+window.addEventListener('conso:session', (ev) => {
+  const email =
+    /** @type {CustomEvent<{ email?: string }>} */ (ev).detail?.email || '';
+  demoAdminSession = email.toLowerCase() === DEMO_ADMIN_EMAIL;
+  setDemoVisible(demoAdminSession);
+  refreshViews()
+    .then(() => syncDemoControls())
+    .catch(() => {});
+});
+syncDemoControls().catch(() => {});
 exportCsvBtn.addEventListener('click', exportCsv);
 
 const shareQrEl = document.getElementById('share-qr');

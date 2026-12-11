@@ -77,6 +77,11 @@ export function bindAuthUi({ toast }) {
       (typeof meta.name === 'string' && meta.name) ||
       '';
     userEmailEl.textContent = label;
+    window.dispatchEvent(
+      new CustomEvent('conso:session', {
+        detail: { email: typeof user?.email === 'string' ? user.email : '' },
+      }),
+    );
   }
 
   supabase.auth.onAuthStateChange((event, session) => {
