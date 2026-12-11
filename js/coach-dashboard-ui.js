@@ -226,8 +226,12 @@ export async function bindCoachDashboardUi({ mount, toast }) {
           onManage: openRappels,
           onAck: (id) => {
             void (async () => {
-              await acknowledgeRappel(createIdbRappelStore(), id, today);
-              document.dispatchEvent(new Event('conso:coach-changed'));
+              try {
+                await acknowledgeRappel(createIdbRappelStore(), id, today);
+                document.dispatchEvent(new Event('conso:coach-changed'));
+              } catch {
+                toast?.('Acquittement impossible');
+              }
             })();
           },
         }),

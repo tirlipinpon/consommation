@@ -35,8 +35,10 @@ export function formatMinuteOfDay(minuteOfDay) {
  * @returns {number}
  */
 export function parseTimeToMinute(hhmm) {
-  const [h, m] = String(hhmm || '09:00').split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return 9 * 60;
+  const raw = String(hhmm || '').trim();
+  if (!raw) return NaN;
+  const [h, m] = raw.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
   return h * 60 + m;
 }
 
@@ -305,15 +307,23 @@ export function createRappelsSheetController(opts = {}) {
               toast('Notifications activées');
             }
           }
+          if (!String(timeInput.value || '').trim()) {
+            toast('Choisis une heure');
+            return;
+          }
+          const minuteOfDay = parseTimeToMinute(timeInput.value);
+          if (!Number.isFinite(minuteOfDay) || minuteOfDay < 0 || minuteOfDay >= 1440) {
+            toast('Heure invalide');
+            return;
+          }
           await upsertRappel(store, {
             id: current?.id,
             kind: kindSel.value,
             label: labInput.value.trim() || 'Sans titre',
-            minuteOfDay: parseTimeToMinute(timeInput.value),
+            minuteOfDay,
             enabled,
             lastAckLocalDate: current?.lastAckLocalDate,
           });
-          document.dispatchEvent(new Event('conso:coach-changed'));
           onChanged();
           phase = 'list';
           editId = null;
@@ -339,12 +349,15 @@ export function createRappelsSheetController(opts = {}) {
       del.textContent = 'Supprimer';
       del.addEventListener('click', () => {
         void (async () => {
-          await deleteRappelTracking(createIdbRappelStore(), current.id);
-          document.dispatchEvent(new Event('conso:coach-changed'));
-          onChanged();
-          phase = 'list';
-          editId = null;
-          await open();
+          try {
+            await deleteRappelTracking(createIdbRappelStore(), current.id);
+            onChanged();
+            phase = 'list';
+            editId = null;
+            await open();
+          } catch {
+            toast('Suppression impossible');
+          }
         })();
       });
       actions.appendChild(del);
