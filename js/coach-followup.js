@@ -1,5 +1,6 @@
 /**
  * Retours d'essai et rappels — data only (pas de push / notif).
+ * ADR 0010 : verdict structuré → Liste personnelle.
  */
 import {
   createMemoryCollectionStore,
@@ -10,10 +11,23 @@ import {
 } from './coach-collection.js';
 import { COACH_RAPPEL_STORE, COACH_RETOUR_STORE, openConsommationDb } from './db.js';
 
+/** @typedef {'aide'|'un_peu'|'pas_aujourdhui'} RetourVerdict */
+
+/** @type {Record<RetourVerdict, string>} */
+export const VERDICT_LABELS = {
+  aide: 'Ça m’a aidé',
+  un_peu: 'Un peu',
+  pas_aujourdhui: 'Pas aujourd’hui',
+};
+
+const VERDICT_SET = new Set(Object.keys(VERDICT_LABELS));
+
 /**
  * @typedef {object} CoachRetour
  * @property {string} id
  * @property {string} texte
+ * @property {RetourVerdict} [verdict]
+ * @property {string} [actionId]
  * @property {string} [planId]
  * @property {string} [envieId]
  * @property {number} updatedAt
@@ -83,18 +97,66 @@ export function createIdbRappelStore() {
 
 /**
  * @param {ReturnType<typeof createMemoryRetourStore>} store
- * @param {{ texte: string, planId?: string, envieId?: string }} input
+ * @param {{
+ *   texte?: string,
+ *   verdict?: string,
+ *   actionId?: string,
+ *   planId?: string,
+ *   envieId?: string,
+ *   id?: string,
+ * }} input
  */
 export async function upsertRetour(store, input, now = Date.now()) {
+  const verdictRaw = input.verdict != null ? String(input.verdict) : '';
+  /** @type {RetourVerdict|undefined} */
+  let verdict;
+  if (verdictRaw) {
+    if (!VERDICT_SET.has(verdictRaw)) {
+      throw new Error('verdict invalide');
+    }
+    verdict = /** @type {RetourVerdict} */ (verdictRaw);
+  }
+  const actionId = input.actionId != null ? String(input.actionId) : '';
+  const texte =
+    input.texte != null && String(input.texte)
+      ? String(input.texte)
+      : verdict
+        ? VERDICT_LABELS[verdict]
+        : '';
   /** @type {CoachRetour} */
   const row = {
     id: input.id || newCoachId(),
-    texte: String(input.texte || ''),
+    texte,
     updatedAt: now,
   };
+  if (verdict) row.verdict = verdict;
+  if (actionId) row.actionId = actionId;
   if (input.planId) row.planId = input.planId;
   if (input.envieId) row.envieId = input.envieId;
   return store.put(row);
+}
+
+/**
+ * IDs Liste personnelle dérivés des Retours positifs (aide / un_peu).
+ * @param {Array<{ verdict?: string, actionId?: string, updatedAt?: number }>} retours
+ * @returns {string[]}
+ */
+export function idsListePersoFromRetours(retours) {
+  /** @type {string[]} */
+  const out = [];
+  const seen = new Set();
+  const sorted = [...(retours || [])].sort(
+    (a, b) => Number(a.updatedAt || 0) - Number(b.updatedAt || 0),
+  );
+  for (const r of sorted) {
+    const v = String(r?.verdict || '');
+    if (v !== 'aide' && v !== 'un_peu') continue;
+    const id = String(r?.actionId || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
 }
 
 /**

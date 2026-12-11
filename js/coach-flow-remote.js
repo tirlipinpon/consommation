@@ -133,6 +133,8 @@ export function createSupabaseRetourRemote(userId, withTimeout) {
       user_id: userId,
       plan_id: row.planId ?? null,
       envie_id: row.envieId ?? null,
+      action_id: row.actionId ?? null,
+      verdict: row.verdict ?? null,
       texte: row.texte,
       updated_at: row.updatedAt,
     }),
@@ -141,9 +143,11 @@ export function createSupabaseRetourRemote(userId, withTimeout) {
       texte: r.texte,
       ...(r.plan_id ? { planId: r.plan_id } : {}),
       ...(r.envie_id ? { envieId: r.envie_id } : {}),
+      ...(r.action_id ? { actionId: r.action_id } : {}),
+      ...(r.verdict ? { verdict: r.verdict } : {}),
       updatedAt: Number(r.updated_at),
     }),
-    'id, plan_id, envie_id, texte, updated_at',
+    'id, plan_id, envie_id, action_id, verdict, texte, updated_at',
   );
 }
 

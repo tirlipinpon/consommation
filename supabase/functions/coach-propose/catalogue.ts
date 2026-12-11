@@ -1,4 +1,4 @@
-export const CATALOGUE_VERSION = "2026-03-10.v1";
+export const CATALOGUE_VERSION = "2026-03-10.v2";
 
 export const CATALOGUE_IDS = [
   "walk_10",
