@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>PROTOTYPE — Essai / Minuteur / Retour (jetable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=42" />
+    <style>
+      /* PROTOTYPE ONLY — throwaway CONSO-32 / 69 / 70
+         Question: après choix d’une aide, comment présenter Essai
+         (Minuteur in-app) puis Retour (3 verdicts) avant le Plan ?
+         Variantes A|B|C via ?variant= — pas de persistence métier. */
+      .proto-banner {
+        background: #9b2c2c;
+        color: #fff8f0;
+        text-align: center;
+        padding: 0.45rem 1rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .proto-shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 1rem 1.1rem 7rem;
+      }
+      .proto-hero {
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 1.1rem 1.15rem 1.25rem;
+        margin-bottom: 0.7rem;
+      }
+      .proto-hero .brand {
+        margin: 0 0 0.35rem;
+        font-size: 1rem;
+      }
+      .proto-cta {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        padding: 0.95rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.15rem;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+        margin-bottom: 0.65rem;
+      }
+      .proto-dump {
+        margin-top: 1rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 12px;
+        background: #1a3a32;
+        color: #f7f3ea;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        z-index: 80;
+        display: flex;
+        gap: 0.35rem;
+        padding: 0.4rem;
+        border-radius: 999px;
+        background: rgba(26, 58, 50, 0.92);
+        box-shadow: 0 8px 28px rgba(26, 58, 50, 0.28);
+      }
+      .proto-switcher a {
+        color: #f7f3ea;
+        text-decoration: none;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 999px;
+      }
+      .proto-switcher a[aria-current='true'] {
+        background: var(--accent, #c45c26);
+      }
+      .proto-meta {
+        font-size: 0.78rem;
+        opacity: 0.75;
+        margin: 0 0 0.8rem;
+      }
+      .proto-propose {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+      }
+      .proto-propose button {
+        text-align: left;
+        border: 1px solid var(--line);
+        background: rgba(255, 252, 246, 0.72);
+        border-radius: 14px;
+        padding: 0.85rem 1rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      .proto-propose button strong {
+        display: block;
+        font-family: var(--font-display);
+      }
+      .proto-propose button span {
+        font-size: 0.85rem;
+        opacity: 0.7;
+      }
+
+      /* —— A (retenue + polish) : anneau plein écran + pastilles ——
+         Direction craft : papier chaud, un accent terre-cuite (anneau +
+         « Ça m’a aidé »), Syne pour le temps, pastilles pill, focus visible.
+         Pas de kicker uppercase ; Fermer = chrome encre. */
+      .v-a-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: var(--bg, #f3efe6);
+        color: var(--ink, #1a3a32);
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem 1.1rem 1.5rem;
+        animation: proto-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .v-a-overlay ::selection {
+        background: var(--accent-soft, rgba(196, 92, 38, 0.28));
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-top {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        margin-bottom: 0.35rem;
+      }
+      .v-a-top button {
+        border: 1px solid var(--line);
+        background: rgba(255, 250, 243, 0.9);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        color: var(--ink, #1a3a32);
+        min-height: 44px;
+        padding: 0.45rem 1rem;
+        border-radius: 999px;
+      }
+      .v-a-top button:focus-visible,
+      .v-a-verdicts button:focus-visible {
+        outline: 2px solid var(--accent, #c45c26);
+        outline-offset: 2px;
+      }
+      .v-a-action {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(1.45rem, 5.2vw, 1.95rem);
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        margin: 0.5rem 0 0.85rem;
+        text-align: center;
+        max-width: 18ch;
+        align-self: center;
+      }
+      .v-a-ring-wrap {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        min-height: 220px;
+      }
+      .v-a-ring {
+        width: min(72vw, 260px);
+        height: min(72vw, 260px);
+        border-radius: 50%;
+        background: conic-gradient(
+          var(--accent, #c45c26) calc(var(--p, 0) * 1%),
+          rgba(26, 58, 50, 0.12) 0
+        );
+        display: grid;
+        place-items: center;
+        position: relative;
+        transition: background 0.2s linear;
+      }
+      .v-a-ring::before {
+        content: '';
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        background: var(--bg, #f3efe6);
+      }
+      .v-a-time {
+        position: relative;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(2.4rem, 10vw, 3.2rem);
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+        z-index: 1;
+      }
+      .v-a-hint {
+        text-align: center;
+        font-size: 0.92rem;
+        line-height: 1.4;
+        color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+        margin: 0.75rem 0 1.1rem;
+        max-width: 28ch;
+        align-self: center;
+      }
+      .v-a-verdicts {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      .v-a-verdicts button {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.95rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.05rem;
+        background: rgba(255, 250, 243, 0.95);
+        color: var(--ink, #1a3a32);
+        cursor: pointer;
+        min-height: 52px;
+      }
+      .v-a-verdicts button.good {
+        border: none;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+      }
+      .v-a-verdicts button.mid {
+        border-color: var(--line);
+        background: rgba(255, 250, 243, 0.95);
+      }
+
+      /* —— B: barre linéaire compacte + chips verdict —— */
+      .v-b-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(26, 58, 50, 0.45);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 1rem;
+        animation: proto-rise 0.35s ease both;
+      }
+      .v-b-sheet {
+        width: min(100%, 28rem);
+        border-radius: 22px 22px 18px 18px;
+        background: #fffaf3;
+        border: 1px solid var(--line);
+        padding: 1.15rem 1.1rem 1.25rem;
+        box-shadow: 0 -12px 40px rgba(26, 58, 50, 0.2);
+      }
+      .v-b-sheet h2 {
+        margin: 0 0 0.25rem;
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+      }
+      .v-b-sheet .lede {
+        margin: 0 0 1rem;
+        font-size: 0.92rem;
+        color: rgba(26, 58, 50, 0.72);
+      }
+      .v-b-bar {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(26, 58, 50, 0.12);
+        overflow: hidden;
+        margin-bottom: 0.55rem;
+      }
+      .v-b-bar > i {
+        display: block;
+        height: 100%;
+        width: calc(var(--p, 0) * 1%);
+        background: var(--accent, #c45c26);
+        border-radius: inherit;
+      }
+      .v-b-row-time {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-display);
+        font-weight: 700;
+        margin-bottom: 1rem;
+      }
+      .v-b-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 0.85rem;
+      }
+      .v-b-chips button {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.65rem 0.9rem;
+        font: inherit;
+        font-weight: 700;
+        background: rgba(255, 252, 246, 0.9);
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .v-b-chips button[aria-pressed='true'] {
+        background: var(--ink, #1a3a32);
+        color: #f7f3ea;
+        border-color: transparent;
+      }
+      .v-b-actions {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .v-b-actions button {
+        flex: 1;
+        border-radius: 999px;
+        padding: 0.85rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 48px;
+        border: 1px solid var(--line);
+        background: #fffaf3;
+      }
+      .v-b-actions button.primary {
+        border: none;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+      }
+
+      /* —— C: focus sombre immersif + cartes verdict larges —— */
+      .v-c-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #122821;
+        color: #f7f3ea;
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem 1.1rem 1.4rem;
+        animation: proto-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .v-c-overlay button.linkish {
+        align-self: flex-start;
+        border: none;
+        background: transparent;
+        color: #f7f3ea;
+        font: inherit;
+        opacity: 0.85;
+        cursor: pointer;
+        min-height: 44px;
+        padding: 0;
+      }
+      .v-c-center {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 0.75rem;
+      }
+      .v-c-kicker {
+        font-size: 0.75rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        opacity: 0.65;
+      }
+      .v-c-title {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(1.5rem, 6vw, 2rem);
+        letter-spacing: -0.03em;
+        margin: 0;
+        max-width: 16ch;
+      }
+      .v-c-clock {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(3.5rem, 16vw, 5rem);
+        letter-spacing: -0.05em;
+        line-height: 0.95;
+        margin: 0.4rem 0;
+      }
+      .v-c-pulse {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #c45c26;
+        box-shadow: 0 0 0 0 rgba(196, 92, 38, 0.55);
+        animation: proto-pulse 1.6s ease-out infinite;
+      }
+      .v-c-verdicts {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      .v-c-verdicts button {
+        border: 1px solid rgba(247, 243, 234, 0.22);
+        border-radius: 16px;
+        padding: 1rem 1.05rem;
+        text-align: left;
+        background: rgba(255, 252, 246, 0.08);
+        color: #f7f3ea;
+        font: inherit;
+        cursor: pointer;
+        min-height: 56px;
+      }
+      .v-c-verdicts button strong {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        margin-bottom: 0.15rem;
+      }
+      .v-c-verdicts button span {
+        font-size: 0.85rem;
+        opacity: 0.7;
+      }
+      .v-c-verdicts button.good {
+        background: rgba(196, 92, 38, 0.92);
+        border-color: transparent;
+      }
+
+      @keyframes proto-rise {
+        from {
+          opacity: 0.4;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes proto-pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(196, 92, 38, 0.55);
+        }
+        70% {
+          box-shadow: 0 0 0 16px rgba(196, 92, 38, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(196, 92, 38, 0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .v-a-overlay,
+        .v-b-overlay,
+        .v-c-overlay {
+          animation: none;
+        }
+        .v-c-pulse {
+          animation: none;
+        }
+      }
+
+      .proto-plan-stub {
+        margin-top: 0.75rem;
+        padding: 0.85rem 0.95rem;
+        border-radius: 14px;
+        border: 1px dashed rgba(26, 58, 50, 0.28);
+        background: rgba(255, 252, 246, 0.55);
+      }
+      .proto-plan-stub strong {
+        display: block;
+        font-family: var(--font-display);
+        margin-bottom: 0.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE jetable CONSO-32 — Essai / Minuteur / Retour · pas de sync
+    </div>
+    <main class="proto-shell">
+      <p class="proto-meta" id="meta"></p>
+      <section class="proto-hero">
+        <p class="brand">Consommation · Coach</p>
+        <button type="button" class="proto-cta" id="btn-envie">
+          J’ai envie
+        </button>
+        <p style="margin: 0; font-size: 0.9rem; opacity: 0.75">
+          Accueil factice — choisis une aide, teste le Minuteur puis le Retour.
+        </p>
+      </section>
+      <div id="host"></div>
+      <pre class="proto-dump" id="dump"></pre>
+    </main>
+    <nav class="proto-switcher" aria-label="Variantes prototype">
+      <a href="?variant=A">A</a>
+      <a href="?variant=B">B</a>
+      <a href="?variant=C">C</a>
+    </nav>
+    <script>
+      const ACTIONS = [
+        { id: 'walk_10', label: 'Marcher 10 minutes', dureeMinutes: 10 },
+        { id: 'breath_3', label: 'Trois respirations lentes', dureeMinutes: null },
+        { id: 'delay_10', label: 'Attendre 10 minutes avant de décider', dureeMinutes: 10 },
+      ];
+
+      const params = new URLSearchParams(location.search);
+      const variant = (params.get('variant') || 'A').toUpperCase();
+      const safeVariant = ['A', 'B', 'C'].includes(variant) ? variant : 'A';
+
+      document.querySelectorAll('.proto-switcher a').forEach((a) => {
+        if (a.textContent === safeVariant) a.setAttribute('aria-current', 'true');
+      });
+
+      document.getElementById('meta').textContent =
+        `Variante ${safeVariant} · A anneau plein écran · B feuille + barre · C focus sombre`;
+
+      /** @type {{ step: string, actionId: string|null, remainingSec: number|null, stopped: boolean, verdict: string|null, listePerso: string[] }} */
+      let state = {
+        step: 'home',
+        actionId: null,
+        remainingSec: null,
+        stopped: false,
+        verdict: null,
+        listePerso: [],
+      };
+
+      let timerId = null;
+
+      function dump() {
+        document.getElementById('dump').textContent = JSON.stringify(state, null, 2);
+      }
+
+      function clearTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function actionById(id) {
+        return ACTIONS.find((a) => a.id === id) || ACTIONS[0];
+      }
+
+      function formatMmSs(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${m}:${String(r).padStart(2, '0')}`;
+      }
+
+      function startEssai(actionId) {
+        clearTimer();
+        const a = actionById(actionId);
+        // Proto : 15 s max pour juger vite (même si label = 10 min)
+        const total = a.dureeMinutes ? 15 : null;
+        state = {
+          ...state,
+          step: 'essai',
+          actionId,
+          remainingSec: total,
+          stopped: false,
+          verdict: null,
+        };
+        dump();
+        render();
+        if (total != null) {
+          const started = Date.now();
+          timerId = setInterval(() => {
+            const left = Math.max(0, total - Math.floor((Date.now() - started) / 1000));
+            state.remainingSec = left;
+            if (left <= 0) {
+              clearTimer();
+              state.step = 'retour';
+            }
+            dump();
+            render();
+          }, 200);
+        }
+      }
+
+      function stopEssai() {
+        clearTimer();
+        state.stopped = true;
+        state.step = 'retour';
+        dump();
+        render();
+      }
+
+      function chooseVerdict(v) {
+        state.verdict = v;
+        if (v === 'aide' || v === 'un_peu') {
+          if (state.actionId && !state.listePerso.includes(state.actionId)) {
+            state.listePerso = [...state.listePerso, state.actionId];
+          }
+        }
+        state.step = 'plan';
+        dump();
+        render();
+      }
+
+      function renderPropose() {
+        const host = document.getElementById('host');
+        host.innerHTML = '';
+        const title = document.createElement('h2');
+        title.textContent = 'Choisir une aide';
+        title.style.fontFamily = 'var(--font-display)';
+        title.style.margin = '0 0 0.65rem';
+        const list = document.createElement('div');
+        list.className = 'proto-propose';
+        for (const a of ACTIONS) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.innerHTML = `<strong>${a.label}</strong><span>${
+            a.dureeMinutes ? `Durée · ${a.dureeMinutes} min (proto 15 s)` : 'Sans minuteur'
+          }</span>`;
+          b.addEventListener('click', () => startEssai(a.id));
+          list.appendChild(b);
+        }
+        host.append(title, list);
+      }
+
+      function renderPlanStub() {
+        const host = document.getElementById('host');
+        host.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'proto-plan-stub';
+        const a = actionById(state.actionId);
+        box.innerHTML = `<strong>Suite → feuille Plan (existante)</strong>
+          Action : ${a.label}<br/>
+          Verdict : ${state.verdict}<br/>
+          Liste perso : ${state.listePerso.join(', ') || '(vide)'}`;
+        const again = document.createElement('button');
+        again.type = 'button';
+        again.className = 'btn';
+        again.style.marginTop = '0.75rem';
+        again.textContent = 'Rejouer depuis propositions';
+        again.addEventListener('click', () => {
+          state.step = 'propose';
+          state.actionId = null;
+          state.verdict = null;
+          dump();
+          render();
+        });
+        host.append(box, again);
+      }
+
+      function pct(remaining, total) {
+        if (total == null || remaining == null) return 100;
+        return Math.round(((total - remaining) / total) * 100);
+      }
+
+      function renderVariantA() {
+        const a = actionById(state.actionId);
+        const total = a.dureeMinutes ? 15 : null;
+        const overlay = document.createElement('div');
+        overlay.className = 'v-a-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-label', 'Essai');
+
+        if (state.step === 'essai') {
+          const top = document.createElement('div');
+          top.className = 'v-a-top';
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.textContent = 'Fermer';
+          close.addEventListener('click', stopEssai);
+          top.appendChild(close);
+
+          const action = document.createElement('h2');
+          action.className = 'v-a-action';
+          action.textContent = a.label;
+
+          overlay.append(top, action);
+
+          if (total != null) {
+            const wrap = document.createElement('div');
+            wrap.className = 'v-a-ring-wrap';
+            const ring = document.createElement('div');
+            ring.className = 'v-a-ring';
+            ring.style.setProperty('--p', String(pct(state.remainingSec, total)));
+            const time = document.createElement('div');
+            time.className = 'v-a-time';
+            time.textContent = formatMmSs(state.remainingSec || 0);
+            ring.appendChild(time);
+            wrap.appendChild(ring);
+            const hint = document.createElement('p');
+            hint.className = 'v-a-hint';
+            hint.textContent = 'Minuteur in-app · fermer = stop · pas de notif';
+            overlay.append(wrap, hint);
+          } else {
+            const hint = document.createElement('p');
+            hint.className = 'v-a-hint';
+            hint.textContent = 'Pas de durée — marque quand tu as essayé.';
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'proto-cta';
+            go.textContent = 'J’ai essayé';
+            go.addEventListener('click', stopEssai);
+            overlay.append(hint, go);
+          }
+        } else if (state.step === 'retour') {
+          const action = document.createElement('p');
+          action.className = 'v-a-action';
+          action.textContent = state.stopped ? 'Essai arrêté' : 'Essai terminé';
+          const lede = document.createElement('p');
+          lede.className = 'v-a-hint';
+          lede.textContent = `Pour « ${a.label} », ça t’a aidé ?`;
+          const v = document.createElement('div');
+          v.className = 'v-a-verdicts';
+          const mk = (label, key, cls) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = cls || '';
+            b.textContent = label;
+            b.addEventListener('click', () => chooseVerdict(key));
+            return b;
+          };
+          v.append(
+            mk('Ça m’a aidé', 'aide', 'good'),
+            mk('Un peu', 'un_peu', 'mid'),
+            mk('Pas aujourd’hui', 'pas_aujourdhui', ''),
+          );
+          overlay.append(action, lede, v);
+        }
+
+        document.body.appendChild(overlay);
+      }
+
+      function renderVariantB() {
+        const a = actionById(state.actionId);
+        const total = a.dureeMinutes ? 15 : null;
+        const overlay = document.createElement('div');
+        overlay.className = 'v-b-overlay';
+        const sheet = document.createElement('div');
+        sheet.className = 'v-b-sheet';
+        sheet.setAttribute('role', 'dialog');
+
+        if (state.step === 'essai') {
+          sheet.innerHTML = `<h2>${a.label}</h2><p class="lede">Essai en cours — feuille basse, barre de progression.</p>`;
+          if (total != null) {
+            const bar = document.createElement('div');
+            bar.className = 'v-b-bar';
+            bar.innerHTML = `<i style="--p:${pct(state.remainingSec, total)}"></i>`;
+            bar.firstChild.style.width = `${pct(state.remainingSec, total)}%`;
+            const row = document.createElement('div');
+            row.className = 'v-b-row-time';
+            row.innerHTML = `<span>${formatMmSs(state.remainingSec || 0)}</span><span>sur ${formatMmSs(total)}</span>`;
+            sheet.append(bar, row);
+          } else {
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'proto-cta';
+            go.textContent = 'J’ai essayé';
+            go.addEventListener('click', stopEssai);
+            sheet.appendChild(go);
+          }
+          const actions = document.createElement('div');
+          actions.className = 'v-b-actions';
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.textContent = 'Fermer';
+          close.addEventListener('click', stopEssai);
+          actions.appendChild(close);
+          sheet.appendChild(actions);
+        } else if (state.step === 'retour') {
+          sheet.innerHTML = `<h2>Retour</h2><p class="lede">${
+            state.stopped ? 'Tu as arrêté.' : 'C’est fini.'
+          } Comment c’était ?</p>`;
+          const chips = document.createElement('div');
+          chips.className = 'v-b-chips';
+          let pending = null;
+          for (const [label, key] of [
+            ['Ça m’a aidé', 'aide'],
+            ['Un peu', 'un_peu'],
+            ['Pas aujourd’hui', 'pas_aujourdhui'],
+          ]) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.addEventListener('click', () => {
+              pending = key;
+              chips.querySelectorAll('button').forEach((x) =>
+                x.setAttribute('aria-pressed', x === b ? 'true' : 'false'),
+              );
+            });
+            chips.appendChild(b);
+          }
+          const actions = document.createElement('div');
+          actions.className = 'v-b-actions';
+          const conf = document.createElement('button');
+          conf.type = 'button';
+          conf.className = 'primary';
+          conf.textContent = 'Continuer vers le plan';
+          conf.addEventListener('click', () => {
+            if (!pending) {
+              alert('Choisis un retour');
+              return;
+            }
+            chooseVerdict(pending);
+          });
+          actions.appendChild(conf);
+          sheet.append(chips, actions);
+        }
+
+        overlay.appendChild(sheet);
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay && state.step === 'essai') stopEssai();
+        });
+        document.body.appendChild(overlay);
+      }
+
+      function renderVariantC() {
+        const a = actionById(state.actionId);
+        const total = a.dureeMinutes ? 15 : null;
+        const overlay = document.createElement('div');
+        overlay.className = 'v-c-overlay';
+        overlay.setAttribute('role', 'dialog');
+
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'linkish';
+        close.textContent = 'Fermer';
+        close.addEventListener('click', stopEssai);
+        overlay.appendChild(close);
+
+        if (state.step === 'essai') {
+          const center = document.createElement('div');
+          center.className = 'v-c-center';
+          center.innerHTML = `<div class="v-c-kicker">Essai · focus</div>`;
+          const title = document.createElement('h2');
+          title.className = 'v-c-title';
+          title.textContent = a.label;
+          center.appendChild(title);
+          if (total != null) {
+            const clock = document.createElement('div');
+            clock.className = 'v-c-clock';
+            clock.textContent = formatMmSs(state.remainingSec || 0);
+            const pulse = document.createElement('div');
+            pulse.className = 'v-c-pulse';
+            pulse.setAttribute('aria-hidden', 'true');
+            center.append(clock, pulse);
+          } else {
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'proto-cta';
+            go.style.maxWidth = '16rem';
+            go.textContent = 'J’ai essayé';
+            go.addEventListener('click', stopEssai);
+            center.appendChild(go);
+          }
+          overlay.appendChild(center);
+        } else if (state.step === 'retour') {
+          const center = document.createElement('div');
+          center.className = 'v-c-center';
+          center.style.flex = '0 0 auto';
+          center.style.marginBottom = '1rem';
+          center.innerHTML = `<div class="v-c-kicker">Retour</div>
+            <h2 class="v-c-title">${state.stopped ? 'Arrêté' : 'Terminé'}</h2>`;
+          const v = document.createElement('div');
+          v.className = 'v-c-verdicts';
+          const mk = (title, sub, key, cls) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            if (cls) b.className = cls;
+            b.innerHTML = `<strong>${title}</strong><span>${sub}</span>`;
+            b.addEventListener('click', () => chooseVerdict(key));
+            return b;
+          };
+          v.append(
+            mk('Ça m’a aidé', 'Ajoute à ta liste personnelle', 'aide', 'good'),
+            mk('Un peu', 'Ajoute aussi à la liste', 'un_peu', ''),
+            mk('Pas aujourd’hui', 'On n’ajoute rien', 'pas_aujourdhui', ''),
+          );
+          overlay.append(center, v);
+        }
+
+        document.body.appendChild(overlay);
+      }
+
+      function clearOverlays() {
+        document
+          .querySelectorAll('.v-a-overlay, .v-b-overlay, .v-c-overlay')
+          .forEach((n) => n.remove());
+      }
+
+      function render() {
+        clearOverlays();
+        const host = document.getElementById('host');
+        if (state.step === 'home') {
+          host.innerHTML = '';
+        } else if (state.step === 'propose') {
+          renderPropose();
+        } else if (state.step === 'plan') {
+          renderPlanStub();
+        } else if (state.step === 'essai' || state.step === 'retour') {
+          if (state.step === 'propose' || host.childElementCount === 0) {
+            /* keep propose under overlay */
+          }
+          if (document.querySelector('.proto-propose') == null && state.step !== 'plan') {
+            renderPropose();
+          }
+          if (safeVariant === 'A') renderVariantA();
+          else if (safeVariant === 'B') renderVariantB();
+          else renderVariantC();
+        }
+        dump();
+      }
+
+      document.getElementById('btn-envie').addEventListener('click', () => {
+        clearTimer();
+        state.step = 'propose';
+        state.actionId = null;
+        state.verdict = null;
+        state.remainingSec = null;
+        state.stopped = false;
+        dump();
+        render();
+      });
+
+      dump();
+      render();
+    </script>
+  </body>
+</html>

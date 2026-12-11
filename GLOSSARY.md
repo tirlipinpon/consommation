@@ -96,13 +96,25 @@ _Avoid_: Enregistrement audio app, upload micro vers Supabase
 Engagement accepté par l’utilisateur (action, libellé de situation, durée en jours, éventuel **Rappel** à une heure choisie), distinct de la **Proposition IA** seulement affichée. Un seul **Plan** est actif à la fois ; un brouillon de remplacement n’écrase l’actif qu’à confirmation.
 _Avoid_: Suggestion, tip, remplacement silencieux mid-édition
 
+**Essai**:
+Tentative ponctuelle d’une action d’aide (souvent juste après le choix dans une **Proposition IA**), avec **Minuteur** in-app si l’action a une durée. Distinct du **Plan** (engagement multi-jours). Fermer l’écran arrête l’essai.
+_Avoid_: Plan, session coaching, notif de fin
+
+**Minuteur**:
+Compte à rebours visible dans l’app pendant un **Essai**. Pas de **Notification push** ni d’alarme système pour la fin de ce décompte (AC CONSO-32).
+_Avoid_: Rappel, alarm, Web Push de fin d’essai
+
+**Retour d’essai**:
+Verdict structuré après un **Essai** : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Lié à l’action essayée (et éventuellement **Plan** / **Envie**). Ce n’est pas une note libre.
+_Avoid_: Feedback free-text, rating 1–5, commentaire coach
+
 **Liste personnelle**:
-IDs d’actions ajoutés par la personne (hors **Catalogue** versionné) et autorisés dans une **Proposition IA** au même titre que le catalogue. Alimentée plus tard par les retours d’essai ; vide tant qu’aucun retour positif n’existe.
-_Avoid_: Custom tips free-text, catalogue éditable utilisateur
+IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_peu`), proposables au même titre que le **Catalogue** (favoris, y compris des IDs déjà catalogue). Pas de texte libre. Vide tant qu’aucun retour positif n’existe. `pas_aujourdhui` n’ajoute rien.
+_Avoid_: Custom tips free-text, catalogue éditable utilisateur, perso = seulement IDs hors catalogue
 
 **Rappel**:
 Intention planifiée du **Coach** (libellé, moment, activé ou non) — check-in, habitude, anticipation, ou fin d’essai ponctuelle. Peut être livré à l’ouverture de l’app et/ou via **Notification push**.
-_Avoid_: Alarm générique, notification (le canal), cron
+_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app
 
 **Notification push**:
 Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** lui-même.

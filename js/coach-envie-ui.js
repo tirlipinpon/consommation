@@ -1,9 +1,12 @@
 /**
- * UI « J’ai envie » → propositions → plan (CONSO-30 + CONSO-31 quota / variante B).
- * +1 reste dans le hero ; brouillon non persisté (ADR 0006) ; plan remplacé à confirm (ADR 0007).
- * Quota épuisé : deux panneaux rejeu + catalogue (ADR 0009).
+ * UI « J’ai envie » → propositions → essai → retour → plan
+ * (CONSO-30/31 + CONSO-32 variante A anneau ; ADR 0006/0007/0009/0010).
  */
-import { CATALOGUE, CATALOGUE_IDS } from './coach-catalogue.js';
+import {
+  CATALOGUE,
+  CATALOGUE_IDS,
+  catalogueDureeMinutes,
+} from './coach-catalogue.js';
 import { isDictationSupported, startDictation } from './coach-dictation.js';
 import {
   abandonEnvie,
@@ -18,6 +21,11 @@ import {
   saveProposition,
   validateEnvie,
 } from './coach-flow.js';
+import {
+  createIdbRetourStore,
+  upsertRetour,
+  VERDICT_LABELS,
+} from './coach-followup.js';
 import { requestCoachPropose } from './coach-propose-api.js';
 import {
   findLatestEdgeProposition,
@@ -29,6 +37,14 @@ import {
 } from './coach-quota-session.js';
 import { AUDIO_SPEECH_BROWSER } from './privacy-copy.js';
 import { supabase } from './supabase-client.js';
+
+/** @param {number} sec */
+function formatMmSs(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
 
 /**
  * @param {string} id
@@ -70,16 +86,26 @@ export function createEnvieSheetController(opts = {}) {
   let proposedIds = [];
   /** @type {string | null} */
   let selectedActionId = null;
-  /** @type {'envie'|'propose'|'plan'} */
+  /** @type {'envie'|'propose'|'essai'|'retour'|'plan'} */
   let step = 'envie';
   /** @type {ReturnType<typeof startDictation> | null} */
   let dictation = null;
   /** @type {Promise<void> | null} */
   let openLock = null;
   let privacyShown = false;
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let essaiTimerId = null;
+
+  function clearEssaiTimer() {
+    if (essaiTimerId != null) {
+      clearInterval(essaiTimerId);
+      essaiTimerId = null;
+    }
+  }
 
   function clearDom() {
     stopDictation();
+    clearEssaiTimer();
     host?.remove();
     host = null;
   }
@@ -425,7 +451,7 @@ export function createEnvieSheetController(opts = {}) {
     proche.textContent = 'Situation proche…';
     proche.addEventListener('click', () => {
       const alt = CATALOGUE_IDS.find((id) => !proposedIds.includes(id));
-      if (alt) showPlan(envie, alt);
+      if (alt) showEssai(envie, alt);
       else toast('Aucune autre action catalogue');
     });
     const fermer = document.createElement('button');
@@ -453,7 +479,7 @@ export function createEnvieSheetController(opts = {}) {
     meta.textContent = id;
     btn.append(strong, meta);
     btn.addEventListener('click', () => {
-      showPlan(envie, id);
+      showEssai(envie, id);
     });
     return btn;
   }
@@ -491,7 +517,7 @@ export function createEnvieSheetController(opts = {}) {
       b.type = 'button';
       b.className = 'coach-quota-btn coach-quota-btn-primary';
       b.textContent = catalogueLabel(id);
-      b.addEventListener('click', () => showPlan(envie, id));
+      b.addEventListener('click', () => showEssai(envie, id));
       rowR.appendChild(b);
     }
     replay.append(hReplay, pReplay, rowR);
@@ -511,7 +537,7 @@ export function createEnvieSheetController(opts = {}) {
       b.type = 'button';
       b.className = 'coach-quota-btn';
       b.textContent = c.label;
-      b.addEventListener('click', () => showPlan(envie, c.id));
+      b.addEventListener('click', () => showEssai(envie, c.id));
       rowC.appendChild(b);
     }
     cat.append(hCat, pCat, rowC);
@@ -530,6 +556,157 @@ export function createEnvieSheetController(opts = {}) {
     actions.appendChild(fermer);
 
     host.append(note, stack, actions);
+  }
+
+  /**
+   * Essai chronométré (variante A) — Minuteur in-app, fermer = stop (ADR 0010).
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   * @param {string} actionId
+   */
+  function showEssai(envie, actionId) {
+    step = 'essai';
+    selectedActionId = actionId;
+    clearDom();
+    host = document.createElement('div');
+    host.id = 'coach-envie-flow-host';
+    host.className = 'coach-flow-full coach-essai-full';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-modal', 'true');
+    host.setAttribute('aria-labelledby', 'coach-essai-title');
+
+    const top = document.createElement('div');
+    top.className = 'coach-essai-top';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'coach-essai-close';
+    close.textContent = 'Fermer';
+    close.addEventListener('click', () => {
+      showRetour(envie, actionId, true);
+    });
+    top.appendChild(close);
+
+    const title = document.createElement('h2');
+    title.id = 'coach-essai-title';
+    title.className = 'coach-essai-action';
+    title.textContent = catalogueLabel(actionId);
+
+    host.append(top, title);
+
+    const minutes = catalogueDureeMinutes(actionId);
+    if (minutes != null) {
+      const totalSec = Math.round(minutes * 60);
+      const started = Date.now();
+      const wrap = document.createElement('div');
+      wrap.className = 'coach-essai-ring-wrap';
+      const ring = document.createElement('div');
+      ring.className = 'coach-essai-ring';
+      ring.setAttribute('aria-hidden', 'true');
+      const timeEl = document.createElement('div');
+      timeEl.className = 'coach-essai-time';
+      timeEl.setAttribute('aria-live', 'polite');
+      timeEl.textContent = formatMmSs(totalSec);
+      ring.appendChild(timeEl);
+      wrap.appendChild(ring);
+      const hint = document.createElement('p');
+      hint.className = 'coach-essai-hint';
+      hint.textContent = 'Minuteur in-app · fermer = stop · pas de notif';
+      host.append(wrap, hint);
+
+      const tick = () => {
+        const left = Math.max(
+          0,
+          totalSec - Math.floor((Date.now() - started) / 1000),
+        );
+        const done = ((totalSec - left) / totalSec) * 100;
+        ring.style.setProperty('--p', String(done));
+        timeEl.textContent = formatMmSs(left);
+        if (left <= 0) {
+          clearEssaiTimer();
+          showRetour(envie, actionId, false);
+        }
+      };
+      tick();
+      essaiTimerId = setInterval(tick, 250);
+    } else {
+      const hint = document.createElement('p');
+      hint.className = 'coach-essai-hint';
+      hint.textContent = 'Pas de durée — marque quand tu as essayé.';
+      const tried = document.createElement('button');
+      tried.type = 'button';
+      tried.className = 'btn btn-accent coach-essai-tried';
+      tried.textContent = 'J’ai essayé';
+      tried.addEventListener('click', () => {
+        showRetour(envie, actionId, false);
+      });
+      host.append(hint, tried);
+    }
+
+    document.body.appendChild(host);
+  }
+
+  /**
+   * @param {import('./coach-flow.js').CoachEnvie} envie
+   * @param {string} actionId
+   * @param {boolean} stopped
+   */
+  function showRetour(envie, actionId, stopped) {
+    step = 'retour';
+    clearEssaiTimer();
+    clearDom();
+    host = document.createElement('div');
+    host.id = 'coach-envie-flow-host';
+    host.className = 'coach-flow-full coach-essai-full';
+    host.setAttribute('role', 'dialog');
+    host.setAttribute('aria-modal', 'true');
+    host.setAttribute('aria-labelledby', 'coach-retour-title');
+
+    const title = document.createElement('h2');
+    title.id = 'coach-retour-title';
+    title.className = 'coach-essai-action';
+    title.textContent = stopped ? 'Essai arrêté' : 'Essai terminé';
+
+    const lede = document.createElement('p');
+    lede.className = 'coach-essai-hint';
+    lede.textContent = `Pour « ${catalogueLabel(actionId)} », ça t’a aidé ?`;
+
+    const verdicts = document.createElement('div');
+    verdicts.className = 'coach-essai-verdicts';
+
+    /**
+     * @param {keyof typeof VERDICT_LABELS} key
+     * @param {string} [cls]
+     */
+    const mk = (key, cls) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (cls) b.className = cls;
+      b.textContent = VERDICT_LABELS[key];
+      b.addEventListener('click', () => {
+        void (async () => {
+          try {
+            await upsertRetour(createIdbRetourStore(), {
+              verdict: key,
+              actionId,
+              envieId: envie.id,
+            });
+          } catch (e) {
+            console.warn(e);
+            toast('Retour non enregistré');
+          }
+          await showPlan(envie, actionId);
+        })();
+      });
+      return b;
+    };
+
+    verdicts.append(
+      mk('aide', 'coach-essai-verdict-good'),
+      mk('un_peu', 'coach-essai-verdict-mid'),
+      mk('pas_aujourdhui', ''),
+    );
+
+    host.append(title, lede, verdicts);
+    document.body.appendChild(host);
   }
 
   /**

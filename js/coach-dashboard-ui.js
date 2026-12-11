@@ -43,6 +43,10 @@ import {
   buildEnvieCta,
   createEnvieSheetController,
 } from './coach-envie-ui.js';
+import {
+  createIdbRetourStore,
+  idsListePersoFromRetours,
+} from './coach-followup.js';
 
 /** @typedef {import('./coach-days.js').CheckinLevel} CheckinLevel */
 /** @typedef {import('./coach-days.js').CoachCheckin} CoachCheckin */
@@ -90,7 +94,9 @@ export async function bindCoachDashboardUi({ mount, toast }) {
         debutAbstinence:
           typeof eff.debutAbstinence === 'number' ? eff.debutAbstinence : undefined,
         conso7jConfirmes: conso7,
-        idsListePerso: [],
+        idsListePerso: idsListePersoFromRetours(
+          await createIdbRetourStore().list(),
+        ),
       };
     },
   });

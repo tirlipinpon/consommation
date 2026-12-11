@@ -1,35 +1,35 @@
-﻿# Progress — /ship-ticket CONSO-31
+﻿# Progress — /ship-ticket CONSO-32
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-10 16:25
+Dernière mise à jour — 2026-12-11 09:35
 
 ## Étapes prévues
 
-- [x] Choisir le ticket (CONSO-31 — suite Epic 4 après CONSO-30)
-- [x] grill-with-docs — ADR 0009 + glossaire Quota IA ; ADR 0008 pointé
-- [x] to-spec — CONSO-31 publié, En cours
-- [x] to-tickets — CONSO-67 → CONSO-68 (Relates CONSO-31, parent epic CONSO-6)
-- [x] prototype — `prototype-coach-quota-replay.html` (A/B/C)
-- [x] STOP validation variante — **B**
-- [x] /impeccable — polish B (deux panneaux + copy quota)
-- [ ] implement-spec + PR develop (`feature/conso-31-quota-replay`)
+- [x] Choisir le ticket (CONSO-32)
+- [x] grill-with-docs — ADR 0010 + glossaire
+- [x] to-spec — CONSO-32
+- [x] to-tickets — CONSO-69 → CONSO-70
+- [x] prototype A (anneau plein écran)
+- [x] STOP variante — **A**
+- [ ] /impeccable (polish A)
+- [ ] implement-spec + PR develop
 - [ ] code-review
 - [ ] Merge develop
-- [ ] Vérif browser + Terminé(e)
+- [ ] Vérif browser + clôture Jira
 
 ## Étape actuelle
 
-Étape 7/10 — implement-spec (TDD CONSO-67 puis CONSO-68)
+Étape 6/10 — /impeccable sur variante A, puis implement-spec
 
 ## Dernier résultat utile
 
-Branche `feature/conso-31-quota-replay` = origin/develop. Variante B peaufinée dans le proto.
+Variante **A** validée (anneau + verdicts empilés). Spec CONSO-32 ; graphe CONSO-69 → CONSO-70.
 
 ## Prochaine action
 
-Seam résolution quota_replay + UI deux panneaux + tests.
+Polish impeccable sur A, puis branche develop + TDD (CONSO-69/70).
 
 ## Blocages
 

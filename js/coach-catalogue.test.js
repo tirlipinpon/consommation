@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CATALOGUE,
   CATALOGUE_IDS,
   CATALOGUE_VERSION,
+  catalogueDureeMinutes,
   filterProposeIds,
   isCatalogueId,
 } from './coach-catalogue.js';
 
-test('catalogue v1 a des IDs stables et une version', () => {
+test('catalogue a des IDs stables et une version', () => {
   assert.equal(typeof CATALOGUE_VERSION, 'string');
   assert.ok(CATALOGUE_VERSION.length > 0);
   assert.ok(CATALOGUE_IDS.includes('walk_10'));
@@ -53,4 +55,22 @@ test('filtre écarte hors catalogue non perso et déduplique', () => {
     }),
     [],
   );
+});
+
+test('actions chronométrées exposent dureeMinutes > 0', () => {
+  assert.equal(catalogueDureeMinutes('walk_10'), 10);
+  assert.equal(catalogueDureeMinutes('delay_10'), 10);
+  assert.equal(catalogueDureeMinutes('fresh_air'), 2);
+});
+
+test('actions sans durée → null (pas de faux minuteur)', () => {
+  assert.equal(catalogueDureeMinutes('breath_3'), null);
+  assert.equal(catalogueDureeMinutes('water'), null);
+  assert.equal(catalogueDureeMinutes('inconnu'), null);
+});
+
+test('chaque entrée catalogue a un id connu', () => {
+  for (const row of CATALOGUE) {
+    assert.equal(isCatalogueId(row.id), true);
+  }
 });
