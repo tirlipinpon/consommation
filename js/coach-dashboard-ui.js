@@ -357,8 +357,11 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     const right = document.createElement('span');
     if (view.eligible) {
       right.className = 'coach-eco-amount';
-      right.innerHTML =
-        String(view.euros ?? 0) + '<span class="unit">€</span>';
+      right.append(document.createTextNode(String(view.euros ?? 0)));
+      const unit = document.createElement('span');
+      unit.className = 'unit';
+      unit.textContent = '€';
+      right.appendChild(unit);
     } else {
       right.className = 'coach-eco-count';
       right.textContent = view.confirmedCount + '/7';
@@ -383,10 +386,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
     if (!view.eligible) {
       const hint = document.createElement('div');
       hint.className = 'coach-eco-hint';
-      hint.textContent =
-        view.confirmedCount <= 0
-          ? 'Dès 7/7 confirmés'
-          : 'Encore ' + (7 - view.confirmedCount) + ' jour(s) zéro';
+      hint.textContent = view.emptyLabel;
       el.appendChild(hint);
     }
     return el;

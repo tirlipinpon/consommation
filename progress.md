@@ -3,7 +3,7 @@
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-11 11:34
+Dernière mise à jour — 2026-12-11 11:40
 
 ## Étapes prévues
 
@@ -13,23 +13,23 @@ Dernière mise à jour — 2026-12-11 11:34
 - [x] to-tickets — CONSO-75 → CONSO-76
 - [x] prototype A/B/C
 - [x] STOP validation variante — **B**
-- [ ] /impeccable sur variante B
-- [ ] implement-spec + PR develop
-- [ ] code-review
+- [x] /impeccable sur variante B
+- [x] implement-spec + PR #55
+- [x] code-review (ship)
 - [ ] Merge develop + vérif browser
 - [ ] Jira Terminé
 
 ## Étape actuelle
 
-Étape 6/10 — /impeccable : aligner craft visuelle du slot Économies (ticks 7/7) sur DESIGN.md.
+Étape 9–10 — merge PR #55 puis vérif browser du slot Économies.
 
 ## Dernier résultat utile
 
-Variante **B** choisie (ticks de progression + montant).
+PR https://github.com/tirlipinpon/consommation/pull/55 (base develop, smoke vert). Module `coach-economies` + slot ticks B.
 
 ## Prochaine action
 
-Impeccable puis implement-spec (CONSO-75 → CONSO-76).
+Merger, puis parcours browser 0/7 et 7/7.
 
 ## Blocages
 
