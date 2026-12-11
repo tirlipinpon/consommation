@@ -3,30 +3,81 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1a3a32" />
     <title>Confidentialité — Consommation</title>
-    <link rel="stylesheet" href="./css/styles.css?v=26" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("conso-theme");
+          if (t !== "dark" && t !== "light") {
+            t =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          }
+          document.documentElement.setAttribute("data-theme", t);
+          if (t === "dark") {
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", "#141f1c");
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=32" />
   </head>
   <body>
     <main class="app">
       <header class="app-header">
         <h1 class="brand">Consommation</h1>
       </header>
-      <section class="section">
+      <section class="section privacy-page" id="privacy-mount" aria-busy="true">
         <h2>Confidentialité</h2>
-        <p class="muted">
-          Consommation enregistre tes cigarettes et verres sur ton appareil
-          (IndexedDB). Si tu te connectes, un compte peut aussi stocker ces
-          données chez notre fournisseur cloud (Supabase) pour synchronisation
-          et sauvegarde.
+        <p class="privacy-intro">
+          Deux chemins distincts : le carnet, et le coach (voix + IA).
         </p>
-        <p class="muted">
-          Connexion possible par email (lien magique), Google ou Facebook. Nous
-          ne vendons pas tes données. Tu peux exporter ou demander la
-          suppression via l’email de support :
-          <a href="mailto:tonyski3d@gmail.com">tonyski3d@gmail.com</a>.
-        </p>
-        <p class="muted"><a href="./">← Retour à l’app</a></p>
+        <p class="muted">Chargement…</p>
       </section>
     </main>
+    <script type="module">
+      import {
+        AUDIO_NONE_STORED,
+        AUDIO_SPEECH_BROWSER,
+        COACH_IA_SUMMARY,
+      } from './js/privacy-copy.js';
+
+      const CARNET =
+        'Consommation enregistre tes cigarettes et verres sur ton appareil (IndexedDB). Si tu te connectes, un compte peut aussi stocker ces données chez notre fournisseur cloud (Supabase) pour synchronisation.';
+      const SUPPORT =
+        'Nous ne vendons pas tes données. Tu peux exporter ou demander la suppression via';
+      const SUPPORT_MAIL = 'tonyski3d@gmail.com';
+
+      const mount = document.getElementById('privacy-mount');
+      mount.removeAttribute('aria-busy');
+      mount.innerHTML = `
+        <h2>Confidentialité</h2>
+        <p class="privacy-intro">Deux chemins distincts : le carnet, et le coach (voix + IA).</p>
+        <div class="privacy-lanes">
+          <article class="privacy-lane">
+            <h3>Carnet</h3>
+            <p>${CARNET}</p>
+            <p>${SUPPORT} <a href="mailto:${SUPPORT_MAIL}">${SUPPORT_MAIL}</a>.</p>
+          </article>
+          <article class="privacy-lane privacy-lane--coach">
+            <h3>Coach &amp; voix</h3>
+            <p class="privacy-callout">${AUDIO_NONE_STORED}</p>
+            <p>${AUDIO_SPEECH_BROWSER}</p>
+            <p>${COACH_IA_SUMMARY}</p>
+          </article>
+        </div>
+        <p class="muted privacy-back"><a href="./">← Retour à l'app</a></p>
+      `;
+    </script>
   </body>
 </html>

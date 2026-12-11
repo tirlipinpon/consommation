@@ -14,8 +14,32 @@ import {
   getSmokesBetween,
 } from './db.js';
 import { bindAuthUi } from './auth.js';
+import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
+import { bindCoachDashboardUi } from './coach-dashboard-ui.js';
+import { isCoachComplete } from './coach-onboarding.js';
+import { getEffectiveProfile } from './coach-settings.js';
+import { resetOnCoachPlus } from './coach-compteur.js';
 import { bindThemeToggle } from './theme.js';
 import { deleteRemoteEventBackground, pushEventBackground } from './sync.js';
+import { createIdbProfileStore, getProfile, profileForExport } from './coach-profile.js';
+import {
+  createIdbCheckinStore,
+  createIdbZeroStore,
+  daysForExport,
+  invalidateZeroDayOnCoachPlus,
+} from './coach-days.js';
+import {
+  createIdbEnvieStore,
+  createIdbPlanStore,
+  createIdbPropStore,
+  flowForExport,
+} from './coach-flow.js';
+import {
+  createIdbEssaiFinStore,
+  createIdbRappelStore,
+  createIdbRetourStore,
+  followupForExport,
+} from './coach-followup.js';
 import { APP_RELEASE_DATE, APP_VERSION } from './version.js';
 import { paintDayTimeline, renderDayTimeline } from './timeline.js?v=25';
 import {
@@ -174,9 +198,16 @@ async function refreshToday() {
   undoVerreBtn.disabled = !lastVerre;
 }
 
+/** @type {'cigarette'|'verre'|null} */
+let coachedTrackHiddenGoal = null;
+
 async function refreshViews() {
   await refreshToday();
   cachedEvents = await getAllSmokes();
+  const profile = await getProfile(createIdbProfileStore());
+  const eff =
+    profile && isCoachComplete(profile) ? getEffectiveProfile(profile) || profile : null;
+  coachedTrackHiddenGoal = eff?.substance === 'verre' ? 'verre' : eff ? 'cigarette' : null;
   renderBilan(cachedEvents);
   renderHomeChart(cachedEvents);
   await renderChart();
@@ -184,6 +215,7 @@ async function refreshViews() {
   if (dayDetailEl.dataset.day) {
     await showDay(new Date(dayDetailEl.dataset.day));
   }
+  document.dispatchEvent(new Event('conso:coach-changed'));
 }
 
 /**
@@ -195,6 +227,9 @@ async function logNow(type, btn) {
   try {
     const created = await addEvent(type);
     pushEventBackground(created);
+    const profileStore = createIdbProfileStore();
+    await resetOnCoachPlus(profileStore, type);
+    await invalidateZeroDayOnCoachPlus(profileStore, createIdbZeroStore(), type);
     toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
     await refreshViews();
   } catch (err) {
@@ -504,6 +539,9 @@ async function showDay(date) {
     try {
       const created = await addEvent(type, stamp.getTime());
       pushEventBackground(created);
+      const profileStore = createIdbProfileStore();
+      await resetOnCoachPlus(profileStore, type);
+      await invalidateZeroDayOnCoachPlus(profileStore, createIdbZeroStore(), type);
       toast(type === TYPE_VERRE ? 'Verre enregistré' : 'Cigarette enregistrée');
       await refreshViews();
     } catch (err) {
@@ -985,6 +1023,13 @@ function renderBilan(events) {
       copy.append(moment);
     }
 
+    if (coachedTrackHiddenGoal === track) {
+      goalHost.replaceChildren();
+      goalHost.hidden = true;
+      continue;
+    }
+    goalHost.hidden = false;
+
     const goal = goals[track];
     const open = Boolean(goal) && isGoalOpen(goal, now);
     let status = goalHost.querySelector('.goal-status');
@@ -1446,6 +1491,15 @@ function download(filename, text, type) {
 
 async function exportJson() {
   const rows = await getAllSmokes();
+  const profile = await getProfile(createIdbProfileStore());
+  const checkins = await createIdbCheckinStore().list();
+  const zeroDays = await createIdbZeroStore().list();
+  const envies = await createIdbEnvieStore().list();
+  const propositions = await createIdbPropStore().list();
+  const plans = await createIdbPlanStore().list();
+  const retours = await createIdbRetourStore().list();
+  const rappels = await createIdbRappelStore().list();
+  const essaiFin = await createIdbEssaiFinStore().list();
   const payload = {
     exportedAt: new Date().toISOString(),
     count: rows.length,
@@ -1455,6 +1509,12 @@ async function exportJson() {
       type: r.type,
       iso: new Date(r.ts).toISOString(),
     })),
+    coach: {
+      ...profileForExport(profile),
+      ...daysForExport(checkins, zeroDays),
+      ...flowForExport(envies, propositions, plans),
+      ...followupForExport(retours, rappels, essaiFin),
+    },
   };
   download(
     `consommation-${dayKey()}.json`,
@@ -1469,6 +1529,23 @@ async function exportCsv() {
   const lines = ['id,type,timestamp_iso,timestamp_ms'];
   for (const r of rows) {
     lines.push(`${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts}`);
+  }
+  const profile = await getProfile(createIdbProfileStore());
+  if (profile) {
+    lines.push('');
+    lines.push('coach_profile_id,substance,mode,conso_habituelle_jour,prix_unitaire,pourquoi,timezone,updated_at');
+    lines.push(
+      [
+        profile.id,
+        profile.substance,
+        profile.mode,
+        profile.consoHabituelleJour,
+        profile.prixUnitaire,
+        JSON.stringify(profile.pourquoi),
+        profile.timezone,
+        profile.updatedAt,
+      ].join(','),
+    );
   }
   download(`consommation-${dayKey()}.csv`, lines.join('\n'), 'text/csv');
   toast('Export CSV prêt');
@@ -1583,6 +1660,23 @@ document.addEventListener('conso:synced', () => {
   refreshViews().catch(() => {});
 });
 bindAuthUi({ toast });
+const coachOnboardRoot = document.getElementById('coach-onboard-root');
+if (coachOnboardRoot) {
+  bindCoachOnboardingUi({
+    mount: coachOnboardRoot,
+    toast,
+    onActivated: () => {
+      document.dispatchEvent(new Event('conso:coach-changed'));
+      refreshViews().catch(() => {});
+    },
+  }).catch((err) => console.error('coach onboarding', err));
+}
+const coachDashboardRoot = document.getElementById('coach-dashboard-root');
+if (coachDashboardRoot) {
+  bindCoachDashboardUi({ mount: coachDashboardRoot, toast }).catch((err) =>
+    console.error('coach dashboard', err),
+  );
+}
 
 const appVersionEl = document.getElementById('app-version');
 if (appVersionEl) {

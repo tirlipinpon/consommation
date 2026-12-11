@@ -1,0 +1,149 @@
+# Consommation
+
+Suivi personnel de consommation (carnet) avec un **Coach** optionnel.
+
+## Language
+
+**Événement**:
+Une unité horodatée de consommation sur une **Piste** (`cigarette` ou `verre`). C’est la donnée du carnet.
+_Avoid_: Smoke, log, hit, entry
+
+**Piste**:
+Une catégorie de consommation suivie dans le carnet : cigarette ou verre. Les deux coexistent dans la même app.
+_Avoid_: Track, substance (sauf dans le **Profil coach**)
+
+**Carnet**:
+Le suivi local des **Événements** (saisie +1, undo, calendrier, bilans). Existe sans **Coach**.
+_Avoid_: Journal, tracker, diary
+
+**Coach**:
+Couche optionnelle d’accompagnement (objectif, check-in, envie, plan) activée seulement après onboarding **complet** (pourquoi non vide). N’impose pas un programme d’arrêt.
+_Avoid_: Coaching program, therapy, quit plan imposé
+
+**Onboarding coach**:
+Parcours opt-in qui crée puis complète le **Profil coach** (substance / conso / mode, puis pourquoi + prix). Sans pourquoi non vide, le Coach n’est pas « complet » (features gated) ; le **Carnet** reste utilisable.
+_Avoid_: Forced signup wall, onglet Profil
+
+**Profil coach**:
+Les réglages d’accompagnement pour **une** substance active (mode, conso habituelle/jour, prix, pourquoi, début d’abstinence). Distinct du compte de connexion. Profil sans pourquoi = onboarding incomplet.
+_Avoid_: User profile, compte, settings génériques
+
+**Réglages coach**:
+Modification du **Profil coach** depuis le résumé sous le hero (pas d’onglet Profil). Les changements passent en **pending** et s’appliquent au prochain **Jour local** (effet J+1).
+_Avoid_: Settings instantanés mid-day, onglet Profil
+
+**Pending (réglages)**:
+Brouillon de cadre coach enregistré pour demain ; le cadre actif du jour en cours reste inchangé jusqu’à `applyPendingIfDue`.
+_Avoid_: Draft UI-only non persisté, soft delete
+
+**Objectif (réduction)**:
+Plafond semaine de la **Substance coachée** en mode réduction, dérivé par défaut de `floor(consoHabituelleJour × 7 × 0,9)`, affiché face à la conso 7 j sur le **Tableau de bord mince**.
+_Avoid_: Goal carnet (petit pas), Compteur d’arrêt, plafond inventé hors formule / profil
+
+**Compteur d’arrêt**:
+Temps écoulé (j / h / min) depuis `debutAbstinence` sur le **Profil coach** en mode arrêt, affiché dans le slot Compteur du **Tableau de bord mince**. Début corrigeable immédiatement ; un **+1** sur la **Substance coachée** remet le début à maintenant. Ne crée pas d’entité « réussite » : l’historique reste les **Événements** (et jours zéro s’ils existent).
+_Avoid_: Streak gamifié, segments d’abstinence séparés, reset sur l’autre piste
+
+**Pending (objectif)**:
+Nouveau plafond semaine programmé pour le prochain **Jour local** ; le plafond actif du jour reste inchangé jusqu’à `applyPendingObjectifIfDue`. Indépendant du **Pending (réglages)**.
+_Avoid_: Édition instantanée mid-day, conflation avec pending réglages
+
+**Tableau de bord mince**:
+Bandeau sous le hero (après résumé / Modifier) pour un Coach complet : pourquoi, conso 7 j de la substance coachée, Check-in, **Jour zéro**, emplacement Objectif ou Compteur, slot **Économies**. Pas de santé / cagnotte / badges.
+_Avoid_: Dashboard riche, onglet dédié, stats inventées
+
+**Fenêtre 7 j**:
+Sept **Jours locaux** glissants (aujourd’hui inclus + 6 avant) dans le fuseau du **Profil coach**, commune à la conso 7 j et à l’éligibilité des **Économies**.
+_Avoid_: Semaine ISO, jour UTC, mois calendaire
+
+**Économies**:
+Montant dérivé affiché sur le **Tableau de bord mince** seulement si la **Fenêtre 7 j** est **7/7** (**Jour zéro** compatible chaque jour). Formule : `floor(7 × consoHabituelleJour × prixUnitaire)` euros entiers, cadres **effectifs** du jour (J+1). Sinon empty state (`N/7` / « Dès 7/7 confirmés »), sans solde stocké.
+_Avoid_: Cagnotte, badge réussite, solde cloud, montant inventé, jour vide déduit
+
+**7/7**:
+État d’éligibilité des **Économies** : les sept jours de la **Fenêtre 7 j** ont chacun un **Jour zéro** encore compatible (pas « aucune saisie »).
+_Avoid_: Streak gamifié, 7 jours d’événements, réussite entité séparée
+
+**Compte**:
+Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
+_Avoid_: Account cloud obligatoire, user profile métier
+
+**Sync**:
+Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Le local reste utilisable hors ligne.
+_Avoid_: Backup seul, « toujours online »
+
+**Substance coachée**:
+La seule **Piste** pour laquelle le **Profil coach** est actif (cigarette **ou** verre). L’autre piste reste **Carnet** seul.
+_Avoid_: Dual coach, multi-substance coach
+
+**Check-in**:
+Relevé quotidien d’état (4 niveaux + note optionnelle) pour la **Substance coachée**. Pas d’appel IA.
+_Avoid_: Mood, journal émotionnel, daily review
+
+**Envie**:
+Trace d’une envie ouverte par l’utilisateur. Statuts : `ouverte` (parcours en cours), `abandonnee` (fermeture avant validation), `validee` (texte accepté). Seul le texte validé (`texteValide`) est une donnée métier ; un brouillon de saisie n’est pas persisté.
+_Avoid_: Craving log flou, « urge » sans statut, brouillon autosauvegardé
+
+**Proposition IA**:
+Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.
+_Avoid_: Advice free-text, réponse LLM brute stockée
+
+**Catalogue**:
+Liste versionnée d’actions d’aide, chacune avec un ID stable. Seuls ces IDs (plus la liste perso) peuvent figurer dans une **Proposition IA**.
+_Avoid_: Free-text tips, prompts bruts stockés
+
+**Quota IA**:
+Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas. Une fois le quota consommé, on réaffiche une **Proposition IA** déjà persistée plutôt que d’appeler à nouveau le modèle.
+_Avoid_: Rate limit HTTP générique, quota mensuel
+
+**Clé d’idempotence**:
+Identifiant fourni par le client pour une demande de génération ; une même clé rejouée renvoie le même résultat sans second appel modèle.
+_Avoid_: Request id opaque non garanti
+
+**Dictée**:
+Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne stocke ni n’envoie l’audio ; le navigateur peut le traiter chez son fournisseur.
+_Avoid_: Enregistrement audio app, upload micro vers Supabase
+
+**Plan**:
+Engagement accepté par l’utilisateur (action, libellé de situation, durée en jours, éventuel **Rappel** à une heure choisie), distinct de la **Proposition IA** seulement affichée. Un seul **Plan** est actif à la fois ; un brouillon de remplacement n’écrase l’actif qu’à confirmation.
+_Avoid_: Suggestion, tip, remplacement silencieux mid-édition
+
+**Essai**:
+Tentative ponctuelle d’une action d’aide (souvent juste après le choix dans une **Proposition IA**), avec **Minuteur** in-app si l’action a une durée. Distinct du **Plan** (engagement multi-jours). Fermer l’écran arrête l’essai.
+_Avoid_: Plan, session coaching
+
+**Minuteur**:
+Compte à rebours visible dans l’app pendant un **Essai**. Sans opt-in, aucune **Notification push** ni alarme système pour ce décompte (AC CONSO-32 / ADR 0010).
+_Avoid_: Rappel, **Rappel fin d’essai**, alarm
+
+**Retour d’essai**:
+Verdict structuré après un **Essai** : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Lié à l’action essayée (et éventuellement **Plan** / **Envie**). Ce n’est pas une note libre.
+_Avoid_: Feedback free-text, rating 1–5, commentaire coach
+
+**Liste personnelle**:
+IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_peu`), proposables au même titre que le **Catalogue** (favoris, y compris des IDs déjà catalogue). Pas de texte libre. Vide tant qu’aucun retour positif n’existe. `pas_aujourdhui` n’ajoute rien.
+_Avoid_: Custom tips free-text, catalogue éditable utilisateur, perso = seulement IDs hors catalogue
+
+**Rappel**:
+Intention récurrente du **Coach** (libellé, heure du **Jour local**, activé ou non), typée `checkin` | `habitude` | `anticipation`. Au plus trois **Rappels** au total. Distinct du `rappelAt` optionnel d’un **Plan** et du **Rappel fin d’essai**.
+_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app, rappelAt de Plan, **Rappel fin d’essai**
+
+**Rappel fin d’essai**:
+Intention **ponctuelle** de prévenir à la fin prévue d’un **Essai** chronométré, créée seulement après opt-in explicite. N’occupe aucun des trois slots de **Rappel**. Annulée si l’essai est fermé ou si un **Retour d’essai** est déposé.
+_Avoid_: Rappel (récurrent), Minuteur, alarme système obligatoire
+
+**Rappel dû**:
+**Rappel** activé dont l’heure du **Jour local** est passée et qui n’a pas encore été acquitté ce jour — à montrer au moins à l’ouverture de l’app (repli si pas de **Notification push**). Un **Rappel fin d’essai** échu non annulé se montre aussi à l’ouverture (reprise vers le Retour).
+_Avoid_: Inbox générique, badge seul, toast marketing
+
+**Notification push**:
+Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** ni le **Rappel fin d’essai** eux-mêmes.
+_Avoid_: Rappel, toast in-app, badge seul
+
+**Jour zéro**:
+Jour local explicitement confirmé sans consommation pour la **Substance coachée** (ce n’est pas « aucune saisie »). Incompatible avec un **Événement** de cette substance le même **Jour local**.
+_Avoid_: Jour vide, jour sans événement déduit, zéro automatique
+
+**Jour local**:
+Calendrier civil de l’utilisateur (`YYYY-MM-DD` dans son fuseau), utilisé pour **Check-in**, **Jour zéro** et fenêtres d’objectif — pas le jour UTC serveur.
+_Avoid_: Jour UTC, midnight serveur

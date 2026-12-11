@@ -11,6 +11,7 @@ PWA Android-first pour noter chaque cigarette et chaque verre en un geste, puis 
 - Stockage **local** IndexedDB (`type`: `cigarette` | `verre`)
 - Export JSON / CSV avec champ `type`
 - QR code pour ouvrir / installer l’app depuis un autre appareil
+- Page **Confidentialité** (`privacy.html`, lien depuis l’accueil) : carnet + sync si compte ; audio / Dictée ; Coach optionnel (résumé → IDs)
 
 ## Lancer en local
 
@@ -32,4 +33,7 @@ URL déployée : https://black-sky-09690540f.6.azurestaticapps.net/
 
 ## Hors v1
 
-Objectifs anti-tabac / anti-alcool, notifications, sync cloud, raccourci +1 verre, polish iOS, dark mode, stats avancées.
+Objectifs anti-tabac / anti-alcool, UI Dictée / Coach complète, CRUD Rappels produit, raccourci +1 verre, polish iOS, stats avancées.  
+Notification push serveur : possible avec Compte sur Android Chrome (spike go) ; pas promis sans Compte / hors Android.
+
+Compte optionnel = sync cloud (événements + profil coach). Détail données / audio / IA : page Confidentialité.

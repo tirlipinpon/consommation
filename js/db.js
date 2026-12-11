@@ -1,6 +1,15 @@
 const DB_NAME = 'consommation';
-const DB_VERSION = 3;
+const DB_VERSION = 7;
 const STORE = 'smokes';
+export const COACH_PROFILE_STORE = 'coach_profile';
+export const COACH_CHECKIN_STORE = 'coach_checkins';
+export const COACH_ZERO_STORE = 'coach_zero_days';
+export const COACH_ENVIE_STORE = 'coach_envies';
+export const COACH_PROP_STORE = 'coach_propositions';
+export const COACH_PLAN_STORE = 'coach_plans';
+export const COACH_RETOUR_STORE = 'coach_retours';
+export const COACH_RAPPEL_STORE = 'coach_rappels';
+export const COACH_ESSAI_FIN_STORE = 'coach_essai_fin_rappels';
 
 export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
@@ -53,11 +62,31 @@ function openDb() {
         };
       }
       // v3: optional remote_id field on rows (no schema change required)
+      for (const name of [
+        COACH_PROFILE_STORE,
+        COACH_CHECKIN_STORE,
+        COACH_ZERO_STORE,
+        COACH_ENVIE_STORE,
+        COACH_PROP_STORE,
+        COACH_PLAN_STORE,
+        COACH_RETOUR_STORE,
+        COACH_RAPPEL_STORE,
+        COACH_ESSAI_FIN_STORE,
+      ]) {
+        if (!db.objectStoreNames.contains(name)) {
+          db.createObjectStore(name, { keyPath: 'id' });
+        }
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
+}
+
+/** Shared DB open for Carnet + Coach stores. */
+export function openConsommationDb() {
+  return openDb();
 }
 
 /**

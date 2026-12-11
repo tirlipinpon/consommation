@@ -1416,6 +1416,1624 @@ a {
   }
 }
 
+/* Confidentialité — deux voies (Carnet | Coach & voix) */
+.privacy-page > h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.5rem, 5vw, 1.85rem);
+  letter-spacing: -0.03em;
+  margin: 0 0 0.45rem;
+}
+
+.privacy-intro {
+  margin: 0 0 1.35rem;
+  max-width: 36ch;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.privacy-lanes {
+  display: grid;
+  gap: 1.1rem;
+}
+
+@media (min-width: 720px) {
+  .privacy-lanes {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+}
+
+.privacy-lane {
+  border-radius: var(--radius);
+  padding: 1.15rem 1.15rem 1.05rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.privacy-lane--coach {
+  border-color: rgba(196, 92, 38, 0.28);
+  background: var(--accent-soft);
+}
+
+.privacy-lane h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.85rem;
+}
+
+.privacy-lane p {
+  margin: 0 0 0.85rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  max-width: 42ch;
+}
+
+.privacy-lane p:last-child {
+  margin-bottom: 0;
+}
+
+.privacy-lane--coach p {
+  color: rgba(90, 40, 16, 0.78);
+}
+
+[data-theme="dark"] .privacy-lane--coach p {
+  color: rgba(243, 194, 160, 0.88);
+}
+
+.privacy-callout {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.privacy-lane--coach .privacy-callout {
+  color: #8a3c14;
+}
+
+[data-theme="dark"] .privacy-lane--coach .privacy-callout {
+  color: #f3c2a0;
+}
+
+.privacy-back {
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .privacy-lane {
+    animation: lane-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .privacy-lane--coach {
+    animation-delay: 80ms;
+  }
+}
+
+@keyframes lane-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Coach onboarding — panneau sous hero (CONSO-21) */
+.coach-onboard-cta {
+  margin-top: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+.coach-onboard-hint {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.coach-onboard-panel {
+  margin-top: 1rem;
+  padding: 1.15rem 1.1rem 1.2rem;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach-onboard-panel {
+    animation: coach-onboard-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes coach-onboard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.coach-onboard-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem;
+  color: var(--ink);
+}
+.coach-onboard-lede {
+  margin: 0 0 1.1rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.coach-onboard-block + .coach-onboard-block {
+  margin-top: 1.15rem;
+}
+.coach-onboard-block h3 {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+.coach-onboard-seg {
+  display: flex;
+  gap: 0.5rem;
+}
+.coach-onboard-seg button {
+  flex: 1;
+  min-height: 2.85rem;
+}
+.coach-onboard-seg button:focus-visible,
+.coach-onboard-conso button:focus-visible,
+.coach-onboard-actions button:focus-visible,
+.coach-onboard-cta button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.coach-onboard-seg button.is-cig {
+  background: var(--accent);
+  color: var(--on-accent, #fff8f0);
+  border-color: transparent;
+}
+.coach-onboard-seg button.is-verre {
+  background: var(--accent-verre);
+  color: #f4f8fb;
+  border-color: transparent;
+}
+.coach-onboard-seg button.is-mode {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: transparent;
+}
+.coach-onboard-conso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.coach-onboard-conso-mid {
+  text-align: center;
+}
+.coach-onboard-n {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  min-width: 3ch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.coach-onboard-unit {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin-top: 0.2rem;
+}
+.coach-onboard-conso button {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 999px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.coach-onboard-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+.coach-onboard-actions .btn-primary {
+  flex: 1.2;
+}
+.coach-onboard-actions .btn {
+  flex: 1;
+}
+.coach-onboard-err {
+  margin: 0.65rem 0 0;
+  color: var(--err);
+  font-size: 0.9rem;
+}
+.coach-onboard-done {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: var(--below-soft);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.coach-onboard-pourquoi {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 5rem;
+  resize: vertical;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, var(--surface));
+  color: var(--ink);
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  line-height: 1.45;
+}
+.coach-onboard-pourquoi::placeholder {
+  color: var(--ink-soft);
+}
+.coach-onboard-pourquoi:focus-visible,
+.coach-onboard-prix:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.coach-onboard-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.coach-onboard-prix {
+  max-width: 7rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, var(--surface));
+  color: var(--ink);
+  padding: 0.65rem 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.coach-onboard-price-unit {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.coach-settings-summary {
+  margin-top: 0.85rem;
+  padding: 1.05rem 1.1rem 1.15rem;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+.coach-settings-line {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 0;
+  line-height: 1.25;
+}
+.coach-settings-why {
+  margin: 0.5rem 0 0;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  max-width: 36ch;
+}
+.coach-settings-pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+.coach-settings-pending-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid rgba(196, 92, 38, 0.28);
+}
+.coach-settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+.coach-settings-toolbar .btn {
+  min-height: 2.75rem;
+}
+.coach-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(26, 58, 50, 0.38);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.coach-settings-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  max-height: min(88vh, 42rem);
+  overflow: auto;
+  padding: 0.55rem 1.15rem calc(1.25rem + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--bg0, #f3efe6);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 36px rgba(26, 58, 50, 0.16);
+  scrollbar-color: rgba(26, 58, 50, 0.35) transparent;
+}
+.coach-settings-grab {
+  width: 2.75rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(26, 58, 50, 0.22);
+  margin: 0.25rem auto 0.85rem;
+}
+.coach-settings-sheet .coach-onboard-actions {
+  margin-top: 1.25rem;
+  position: sticky;
+  bottom: 0;
+  padding-top: 0.75rem;
+  background: linear-gradient(transparent, var(--bg0, #f3efe6) 28%);
+}
+.coach-settings-sheet .coach-onboard-actions .btn {
+  min-height: 2.75rem;
+}
+.coach-settings-confirm {
+  margin-top: 0.85rem;
+  padding: 1rem 1.05rem;
+  border-radius: 14px;
+  border: 1px solid rgba(196, 92, 38, 0.35);
+  background: var(--accent-soft);
+}
+.coach-settings-confirm p {
+  margin: 0 0 0.35rem;
+  line-height: 1.45;
+}
+.coach-settings-diff {
+  margin: 0.65rem 0 0.85rem !important;
+  font-size: 0.9rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach-settings-backdrop {
+    animation: coach-settings-fade 180ms ease-out;
+  }
+  .coach-settings-sheet {
+    animation: coach-settings-rise 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes coach-settings-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes coach-settings-rise {
+  from {
+    transform: translateY(1.25rem);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.coach-dash {
+  margin-top: 0.7rem;
+  display: grid;
+  gap: 0.7rem;
+}
+@media (min-width: 520px) {
+  .coach-dash {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: stretch;
+  }
+}
+.coach-dash-why {
+  padding: 1.1rem 1.15rem;
+  border-radius: 18px;
+  background: var(--below-soft);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.85rem;
+}
+.coach-dash-why p {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.15rem, 4.2vw, 1.4rem);
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+  max-width: 18ch;
+}
+.coach-envie-cta-wrap {
+  width: 100%;
+}
+.coach-envie-cta {
+  width: 100%;
+  min-height: 3rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+.coach-envie-draft {
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  margin-top: 0.35rem;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+  line-height: 1.45;
+  background: var(--surface-soft, #fffaf3);
+  color: var(--ink);
+  caret-color: var(--accent);
+  resize: vertical;
+}
+.coach-envie-draft:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-envie-sheet .coach-onboard-actions {
+  margin-top: 1rem;
+}
+
+/* CONSO-30 variante C — parcours plein écran envie → propositions → plan */
+.coach-flow-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  padding: 1rem 1.1rem 2.5rem;
+  background: var(--bg0, #f3efe6);
+  color: var(--ink);
+  animation: rise 0.35s ease-out both;
+}
+.coach-flow-full-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+.coach-flow-full-header .coach-onboard-title {
+  margin: 0 0 0.25rem;
+}
+.coach-flow-full-header .coach-onboard-lede {
+  margin: 0;
+  max-width: 28ch;
+}
+.coach-flow-full-close {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.7rem;
+  line-height: 1;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.coach-flow-full-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-envie-dict-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+.coach-envie-dict-btn {
+  border-radius: 999px;
+}
+.coach-envie-privacy {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+  max-width: 42ch;
+}
+.coach-propose-cards {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.35rem 0 1rem;
+}
+.coach-propose-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.1rem 1.05rem;
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.coach-propose-card:hover {
+  transform: translateY(-1px);
+}
+.coach-propose-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-propose-card strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.2rem;
+}
+.coach-propose-card span {
+  font-size: 0.8rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+}
+
+/* CONSO-31 variante B — quota : rejeu + catalogue */
+.coach-quota-note {
+  margin: 0 0 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(155, 44, 44, 0.1);
+  border: 1px solid rgba(155, 44, 44, 0.22);
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+.coach-quota-note strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+.coach-quota-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin-bottom: 0.85rem;
+  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-quota-stack {
+    animation: none;
+  }
+}
+.coach-quota-panel {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: 0.95rem 1rem 1.05rem;
+  background: rgba(255, 252, 246, 0.72);
+}
+.coach-quota-panel h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.coach-quota-panel p {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+}
+.coach-quota-panel-replay {
+  border-color: rgba(196, 92, 38, 0.4);
+  background: rgba(196, 92, 38, 0.08);
+}
+.coach-quota-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.coach-quota-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(255, 250, 243, 0.9);
+  color: inherit;
+  min-height: 48px;
+}
+.coach-quota-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-quota-btn-primary {
+  border: none;
+  background: var(--accent);
+  color: var(--on-accent, #fff8f0);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.coach-plan-split {
+  display: grid;
+  gap: 0.85rem;
+}
+@media (min-width: 640px) {
+  .coach-plan-split {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+.coach-plan-active-note {
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(61, 107, 138, 0.12);
+  font-size: 0.88rem;
+}
+.coach-plan-field {
+  margin-bottom: 0.55rem;
+}
+.coach-plan-field-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.62));
+  margin-bottom: 0.25rem;
+}
+.coach-plan-field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  background: var(--surface-soft, #fffaf3);
+  color: var(--ink);
+}
+.coach-plan-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-plan-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.45rem 0 0.65rem;
+  font-size: 0.92rem;
+}
+.coach-plan-preview {
+  border-radius: 18px;
+  padding: 1rem 1.05rem;
+  background: var(--ink);
+  color: var(--on-ink, #f7f3ea);
+}
+.coach-plan-preview-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.coach-plan-preview-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+  margin: 0.4rem 0 0.25rem;
+}
+.coach-plan-preview-meta,
+.coach-plan-preview-active {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.88;
+}
+.coach-plan-preview-active {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(247, 243, 234, 0.2);
+  opacity: 0.75;
+  font-size: 0.82rem;
+}
+.coach-flow-full .coach-onboard-actions {
+  margin-top: 0.85rem;
+}
+.coach-flow-full .coach-onboard-actions .btn {
+  flex: 1;
+}
+
+.coach-dash-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.coach-dash-slot {
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, #fffaf3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+.coach-dash-slot.is-primary {
+  border-color: rgba(26, 58, 50, 0.22);
+  background: var(--card);
+}
+.coach-dash-name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.coach-dash-num {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.coach-dash-empty {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  text-align: right;
+  line-height: 1.3;
+  max-width: 14ch;
+}
+
+/* Objectif réduction — direction B (CONSO-59) */
+.coach-obj-slot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-height: 3.25rem;
+}
+.coach-obj-slot.is-pending {
+  border-color: rgba(196, 92, 38, 0.28);
+  background: var(--accent-soft);
+}
+.coach-obj-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.coach-obj-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.coach-obj-round {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.coach-obj-round:hover {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-obj-round:active {
+  transform: scale(0.96);
+}
+.coach-obj-round:focus-visible,
+.coach-obj-ratio:focus-visible,
+.coach-obj-hint button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-obj-ratio {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0.2rem;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  border-radius: 8px;
+}
+.coach-obj-slash {
+  opacity: 0.4;
+  font-weight: 700;
+  margin: 0 0.12rem;
+}
+.coach-obj-ceiling.is-pending {
+  color: var(--accent);
+}
+.coach-obj-hint {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 1.5rem;
+}
+.coach-obj-hint button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem 0.15rem;
+  min-height: 2rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.coach-obj-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+.coach-obj-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(26, 58, 50, 0.38);
+  cursor: pointer;
+}
+.coach-obj-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 28rem;
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--bg0);
+  border: 1px solid var(--line);
+  padding: 1.1rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 28px rgba(26, 58, 50, 0.14);
+}
+.coach-obj-sheet h2 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.coach-obj-sheet-big {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 10vw, 3rem);
+  letter-spacing: -0.04em;
+  text-align: center;
+  margin: 0.35rem 0 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.coach-obj-sheet-stepper {
+  display: flex;
+  justify-content: center;
+  gap: 1.1rem;
+  margin-bottom: 1rem;
+}
+.coach-obj-sheet-actions {
+  display: grid;
+  gap: 0.45rem;
+}
+.coach-obj-sheet-actions .btn {
+  min-height: 2.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-obj-round {
+    transition: none;
+  }
+  .coach-obj-round:active {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach-dash {
+    animation: coach-dash-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes coach-dash-in {
+  from {
+    opacity: 0.7;
+    transform: translateY(0.4rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Check-in — slot 2×2 (CONSO-27 / CONSO-62) */
+.coach-ck-slot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  min-height: 3.25rem;
+}
+.coach-ck-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.coach-ck-hint {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  text-align: right;
+  line-height: 1.25;
+}
+.coach-ck-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  width: 100%;
+}
+.coach-ck-pill {
+  min-height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
+}
+.coach-ck-pill:hover {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-ck-pill:active {
+  transform: scale(0.97);
+}
+.coach-ck-pill.is-on {
+  background: var(--ink);
+  color: var(--bg0);
+  border-color: var(--ink);
+}
+.coach-ck-pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-ck-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.coach-ck-note {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+  resize: vertical;
+  margin-top: 0.15rem;
+}
+.coach-ck-note:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-ck-save {
+  margin-top: 0.35rem;
+  min-height: 2.5rem;
+}
+
+/* Compteur d’arrêt — steppers j/h/min (CONSO-26 / CONSO-61) */
+.coach-cmp-slot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-height: 3.25rem;
+}
+.coach-cmp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.coach-cmp-hint {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  text-align: right;
+  line-height: 1.25;
+  max-width: 16ch;
+}
+.coach-cmp-units {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+  width: 100%;
+  margin-top: 0.1rem;
+}
+.coach-cmp-unit {
+  text-align: center;
+  padding: 0.15rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+.coach-cmp-spin {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.coach-cmp-spin svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  display: block;
+  pointer-events: none;
+}
+.coach-cmp-spin:hover {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-cmp-spin:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.coach-cmp-spin:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-cmp-spin:disabled {
+  opacity: 0.28;
+  cursor: default;
+  background: transparent;
+}
+.coach-cmp-n {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  display: block;
+  min-width: 2.5ch;
+  line-height: 1.15;
+  padding: 0.15rem 0;
+}
+.coach-cmp-u {
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 0.1rem;
+}
+.coach-cmp-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Économies — ticks 7/7 (CONSO-35 / CONSO-76, variante B) */
+.coach-eco-slot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-height: 3.25rem;
+}
+.coach-eco-slot.is-ready {
+  border-color: rgba(26, 58, 50, 0.22);
+  background: var(--card);
+}
+.coach-eco-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.coach-eco-ticks {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.28rem;
+  margin-top: 0.1rem;
+}
+.coach-eco-tick {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: rgba(26, 58, 50, 0.12);
+  transition: background 160ms ease-out;
+}
+.coach-eco-tick.is-on {
+  background: var(--ink, #1a3a32);
+}
+.coach-eco-slot.is-ready .coach-eco-tick.is-on {
+  background: var(--accent, #c45c26);
+}
+.coach-eco-amount {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.coach-eco-amount .unit {
+  font-size: 0.85rem;
+  font-weight: 700;
+  opacity: 0.65;
+  margin-left: 0.12rem;
+}
+.coach-eco-count {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink-soft, #4a635c);
+}
+.coach-eco-hint {
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: var(--ink-soft, #4a635c);
+}
+
+/* Zéro aujourd’hui — pastille compacte (CONSO-28 / CONSO-63, variante B) */
+.coach-zero-slot {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-height: 3.25rem;
+}
+.coach-zero-slot.is-confirmed {
+  background: var(--sous-moyenne-soft, rgba(47, 107, 79, 0.22));
+  border-color: rgba(47, 107, 79, 0.35);
+}
+.coach-zero-slot.is-blocked {
+  opacity: 0.92;
+}
+.coach-zero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+.coach-zero-status {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+.coach-zero-slot.is-confirmed .coach-zero-status {
+  color: var(--sous-moyenne, #2f6b4f);
+  font-weight: 700;
+}
+.coach-zero-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.coach-zero-chip {
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.88rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
+}
+.coach-zero-chip:hover:not(:disabled) {
+  border-color: rgba(26, 58, 50, 0.28);
+  background: var(--card);
+}
+.coach-zero-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.coach-zero-chip.is-on {
+  background: var(--ink);
+  color: var(--bg0);
+  border-color: var(--ink);
+}
+.coach-zero-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.coach-zero-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* CONSO-32 variante A — Essai anneau + Retour pastilles (ADR 0010) */
+.coach-essai-full {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2rem;
+}
+.coach-essai-full ::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.coach-essai-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.35rem;
+}
+.coach-essai-close {
+  border: 1px solid var(--line);
+  background: rgba(255, 250, 243, 0.9);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+}
+.coach-essai-close:focus-visible,
+.coach-essai-verdicts button:focus-visible,
+.coach-essai-tried:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-essai-action {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.45rem, 5.2vw, 1.95rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin: 0.5rem auto 0.85rem;
+  text-align: center;
+  max-width: 18ch;
+}
+.coach-essai-ring-wrap {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+.coach-essai-ring {
+  --p: 0;
+  width: min(72vw, 260px);
+  height: min(72vw, 260px);
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent) calc(var(--p) * 1%),
+    rgba(26, 58, 50, 0.12) 0
+  );
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.coach-essai-ring::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: var(--bg0, #f3efe6);
+}
+.coach-essai-time {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 10vw, 3.2rem);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.coach-essai-hint {
+  text-align: center;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  margin: 0.75rem auto 1.1rem;
+  max-width: 28ch;
+}
+.coach-essai-optin {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.95rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  margin: 0 auto 1rem;
+  max-width: 22rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.coach-essai-optin:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.coach-essai-optin input {
+  margin-top: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.coach-essai-optin strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.2rem;
+}
+.coach-essai-optin small {
+  display: block;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  font-size: 0.88rem;
+}
+.coach-essai-fin-due {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 0.95rem 1.05rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.coach-essai-fin-due ::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.coach-essai-fin-due-title {
+  margin: 0 0 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.coach-essai-fin-due-lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+.coach-essai-fin-due-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+.coach-essai-fin-due-item:first-of-type {
+  border-top: none;
+  padding-top: 0.1rem;
+}
+.coach-essai-fin-due-item .btn {
+  flex-shrink: 0;
+}
+.coach-essai-tried {
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
+  display: block;
+  min-height: 3rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.coach-essai-verdicts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: auto;
+}
+.coach-essai-verdicts button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.95rem 1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  background: rgba(255, 250, 243, 0.95);
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 52px;
+}
+.coach-essai-verdict-good {
+  border: none !important;
+  background: var(--accent) !important;
+  color: #fff8f0 !important;
+}
+.coach-essai-verdict-mid {
+  border-color: var(--line);
+  background: rgba(255, 250, 243, 0.95);
+}
+
+/* —— Rappels (CONSO-33 / variante A) —— */
+.coach-rappels-due {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card, rgba(255, 252, 246, 0.72));
+  padding: 0.95rem 1.05rem 1rem;
+  margin-bottom: 0.65rem;
+}
+.coach-rappels-due-title {
+  margin: 0 0 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.coach-rappels-due-lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+  line-height: 1.4;
+}
+.coach-rappels-due-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+.coach-rappels-due-item:first-of-type {
+  border-top: none;
+  padding-top: 0.15rem;
+}
+.coach-rappels-due-item .btn {
+  flex-shrink: 0;
+  border-radius: 999px;
+  min-height: 2.5rem;
+}
+.coach-rappels-kind {
+  font-size: 0.8rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.68));
+}
+.coach-rappels-label {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.coach-rappels-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.7));
+}
+.coach-rappels-manage,
+.coach-rappels-manage-entry {
+  width: 100%;
+  margin-top: 0.55rem;
+  border-radius: 999px;
+  min-height: 2.75rem;
+}
+.coach-rappels-manage-entry {
+  margin-bottom: 0.55rem;
+}
+.coach-rappels-empty {
+  margin: 0.5rem 0 0;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+  font-size: 0.92rem;
+}
+.coach-rappels-list {
+  margin-top: 0.35rem;
+}
+.coach-rappels-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.coach-rappels-row .btn {
+  border-radius: 999px;
+  min-height: 2.5rem;
+}
+.coach-rappels-form {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+.coach-rappels-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.coach-rappels-form input,
+.coach-rappels-form select {
+  font: inherit;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-cream, #fffaf3);
+  color: var(--ink);
+  min-height: 2.75rem;
+}
+.coach-rappels-form input:focus-visible,
+.coach-rappels-form select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.coach-rappels-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 0.45rem;
+  grid-template-columns: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

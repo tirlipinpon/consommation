@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>PROTOTYPE — Propositions + Plan (jetable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=40" />
+    <style>
+      /* PROTOTYPE ONLY — throwaway CONSO-30 / 65 / 66
+         Question: après Envie validée, comment présenter propositions (≤3)
+         puis composer un Plan sans écraser l’actif trop tôt ?
+         Trois variantes structurellement différentes, ?variant=A|B|C
+         Pas de persistence métier — state en mémoire + dump. */
+      .proto-banner {
+        background: #9b2c2c;
+        color: #fff8f0;
+        text-align: center;
+        padding: 0.45rem 1rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .proto-shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 1rem 1.1rem 7rem;
+      }
+      .proto-hero {
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 1.1rem 1.15rem 1.25rem;
+        margin-bottom: 0.7rem;
+      }
+      .proto-hero .brand {
+        margin: 0 0 0.35rem;
+        font-size: 1rem;
+      }
+      .proto-hero .fake-count {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 3.2rem;
+        letter-spacing: -0.05em;
+        line-height: 0.9;
+        margin: 0.2rem 0 0.6rem;
+      }
+      .proto-why {
+        font-size: 0.92rem;
+        color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+        margin: 0 0 0.55rem;
+      }
+      .proto-active-plan {
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 0.55rem 0.7rem;
+        margin: 0.5rem 0 0.7rem;
+        font-size: 0.88rem;
+        background: rgba(255, 252, 246, 0.5);
+      }
+      .proto-active-plan strong {
+        font-family: var(--font-display);
+      }
+      .proto-cta {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        padding: 0.95rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.15rem;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+        margin-bottom: 0.65rem;
+      }
+      .proto-dump {
+        margin-top: 1rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 12px;
+        background: #1a3a32;
+        color: #f7f3ea;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        z-index: 80;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.4rem 0.55rem;
+        border-radius: 999px;
+        background: #1a3a32;
+        color: #f7f3ea;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+        font-size: 0.8rem;
+      }
+      .proto-switcher button {
+        border: none;
+        background: rgba(255, 248, 240, 0.12);
+        color: inherit;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 999px;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .proto-switcher #switch-label {
+        min-width: 11rem;
+        text-align: center;
+        font-weight: 700;
+      }
+
+      /* Shared overlay bits */
+      .proto-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(26, 58, 50, 0.38);
+        border: none;
+        z-index: 40;
+      }
+      .proto-sheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        max-height: min(92vh, 40rem);
+        overflow: auto;
+        border-radius: 22px 22px 0 0;
+        background: #fffaf3;
+        border: 1px solid var(--line);
+        padding: 0.55rem 1.1rem 1.4rem;
+        box-shadow: 0 -12px 40px rgba(26, 58, 50, 0.18);
+      }
+      .proto-grab {
+        width: 2.4rem;
+        height: 0.28rem;
+        border-radius: 999px;
+        background: rgba(26, 58, 50, 0.2);
+        margin: 0.25rem auto 0.7rem;
+      }
+      .proto-sheet h2,
+      .proto-full h2,
+      .proto-wizard h2 {
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+        margin: 0 0 0.35rem;
+      }
+      .proto-sheet .lede,
+      .proto-full .lede,
+      .proto-wizard .lede {
+        margin: 0 0 0.75rem;
+        color: rgba(26, 58, 50, 0.72);
+        font-size: 0.92rem;
+      }
+      .proto-sheet textarea,
+      .proto-full textarea,
+      .proto-wizard textarea,
+      .proto-sheet input[type='text'],
+      .proto-full input[type='text'],
+      .proto-wizard input[type='text'],
+      .proto-sheet input[type='time'],
+      .proto-full input[type='time'],
+      .proto-wizard input[type='time'],
+      .proto-sheet input[type='number'],
+      .proto-full input[type='number'],
+      .proto-wizard input[type='number'] {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0.7rem 0.8rem;
+        font: inherit;
+        background: #fff;
+        margin-bottom: 0.55rem;
+      }
+      .proto-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.55rem;
+      }
+      .proto-actions .btn,
+      .proto-actions button {
+        flex: 1;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        padding: 0.75rem 0.6rem;
+        font-family: var(--font-display);
+        font-weight: 700;
+        background: #fffaf3;
+        color: #1a3a32;
+        cursor: pointer;
+      }
+      .proto-actions .primary {
+        background: #c45c26;
+        color: #fff8f0;
+        border-color: transparent;
+      }
+      .proto-actions .primary:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .proto-dict {
+        display: flex;
+        gap: 0.45rem;
+        margin-bottom: 0.55rem;
+      }
+      .proto-dict button {
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        padding: 0.45rem 0.85rem;
+        background: rgba(196, 92, 38, 0.12);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .proto-privacy {
+        font-size: 0.75rem;
+        color: rgba(26, 58, 50, 0.65);
+        margin: 0 0 0.55rem;
+      }
+      .proto-id-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        margin: 0.4rem 0 0.7rem;
+      }
+      .proto-id-list button {
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.85rem 0.95rem;
+        background: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+      .proto-id-list button strong {
+        display: block;
+        font-family: var(--font-display);
+      }
+      .proto-id-list button span {
+        font-size: 0.8rem;
+        opacity: 0.7;
+      }
+      .proto-id-list button.selected {
+        border-color: var(--accent, #c45c26);
+        background: rgba(196, 92, 38, 0.1);
+      }
+      .proto-field label {
+        display: block;
+        font-size: 0.72rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        opacity: 0.7;
+        margin: 0.35rem 0 0.25rem;
+      }
+      .proto-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: 0.4rem 0 0.55rem;
+        font-size: 0.92rem;
+      }
+      .proto-note-old {
+        font-size: 0.8rem;
+        padding: 0.55rem 0.65rem;
+        border-radius: 10px;
+        background: rgba(61, 107, 138, 0.12);
+        margin-bottom: 0.55rem;
+      }
+
+      /* Variant B — wizard in one sheet */
+      .proto-steps {
+        display: flex;
+        gap: 0.35rem;
+        margin-bottom: 0.85rem;
+      }
+      .proto-steps span {
+        flex: 1;
+        text-align: center;
+        font-size: 0.68rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 0.35rem 0.2rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        opacity: 0.55;
+      }
+      .proto-steps span.on {
+        opacity: 1;
+        background: rgba(26, 58, 50, 0.1);
+        font-weight: 700;
+      }
+
+      /* Variant C — full page takeover */
+      .proto-full {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #f3efe6;
+        overflow: auto;
+        padding: 1rem 1.1rem 6.5rem;
+      }
+      .proto-full header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+      .proto-full .close {
+        border: none;
+        background: transparent;
+        font-size: 1.6rem;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0.2rem 0.4rem;
+      }
+      .proto-full .cards {
+        display: grid;
+        gap: 0.55rem;
+      }
+      .proto-full .cards button {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 1.15rem 1.05rem;
+        text-align: left;
+        background: rgba(255, 252, 246, 0.72);
+        backdrop-filter: blur(8px);
+        font: inherit;
+        cursor: pointer;
+        transition: transform 0.15s ease;
+      }
+      .proto-full .cards button:hover {
+        transform: translateY(-1px);
+      }
+      .proto-full .cards button:focus-visible {
+        outline: 2px solid var(--accent, #c45c26);
+        outline-offset: 2px;
+      }
+      .proto-full .cards button strong {
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        display: block;
+      }
+      .proto-full .plan-split {
+        display: grid;
+        gap: 0.75rem;
+      }
+      @media (min-width: 640px) {
+        .proto-full .plan-split {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .proto-full .plan-preview {
+        border-radius: 18px;
+        padding: 1rem;
+        background: #1a3a32;
+        color: #f7f3ea;
+      }
+      .proto-full .plan-preview .kicker {
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE JETABLE — CONSO-30 · propositions + plan · pas de persistence
+    </div>
+    <div class="proto-shell">
+      <div class="proto-hero">
+        <p class="brand">Consommation</p>
+        <p class="fake-count">12</p>
+        <p class="proto-why">Pour souffler le soir sans stresser le lendemain.</p>
+        <div class="proto-active-plan" id="active-plan-banner"></div>
+        <button type="button" class="proto-cta" id="open-flow">J’ai envie</button>
+        <p class="proto-why" style="margin: 0">
+          Fake carnet + plan actif pour juger la suite propositions → plan.
+        </p>
+      </div>
+      <div id="mount"></div>
+      <pre class="proto-dump" id="dump"></pre>
+    </div>
+    <div id="overlay-root"></div>
+    <div class="proto-switcher" role="toolbar" aria-label="Variantes prototype">
+      <button type="button" data-dir="-1" aria-label="Variante précédente">←</button>
+      <span id="switch-label">A</span>
+      <button type="button" data-dir="1" aria-label="Variante suivante">→</button>
+    </div>
+
+    <script>
+      /**
+       * Question: structure du parcours après Envie validée.
+       * A — Feuilles empilées (envie → propositions → plan), continuité CONSO-29 A
+       * B — Une feuille wizard à 3 étapes (progress)
+       * C — Plein écran : grosses cartes propositions + plan en split preview
+       */
+      const VARIANTS = ['A', 'B', 'C'];
+      const LABELS = {
+        A: 'A (feuilles empilées)',
+        B: 'B (wizard 1 feuille)',
+        C: 'C (plein écran cartes)',
+      };
+      const CATALOGUE = [
+        { id: 'walk_10', label: 'Marcher 10 minutes' },
+        { id: 'water', label: 'Boire un grand verre d’eau' },
+        { id: 'breath_3', label: 'Trois respirations lentes' },
+        { id: 'delay_10', label: 'Attendre 10 minutes' },
+        { id: 'fresh_air', label: 'Ouvrir la fenêtre / sortir' },
+      ];
+      const FAKE_PROPOSE = ['breath_3', 'walk_10', 'water'];
+
+      /** @type {'idle'|'envie'|'propose'|'plan'} */
+      let step = 'idle';
+      let draft = '';
+      let dictating = false;
+      let privacyShown = false;
+      /** @type {string[]} */
+      let proposedIds = [];
+      let propositionSaved = false;
+      let selectedId = null;
+      let planLibelle = '';
+      let planDuree = 3;
+      let rappelOn = false;
+      let rappelTime = '18:30';
+      let activePlan = {
+        id: 'plan-old',
+        actionId: 'tea',
+        libelle: 'Pause tisane après le café',
+        dureeJours: 3,
+        rappelAt: null,
+      };
+      /** @type {typeof activePlan | null} */
+      let draftPlan = null;
+      let toast = '';
+
+      function currentVariant() {
+        /* Direction validée : C (plein écran cartes) — défaut du polish */
+        const v = new URLSearchParams(location.search).get('variant') || 'C';
+        return VARIANTS.includes(v) ? v : 'C';
+      }
+      function setVariant(v) {
+        const u = new URL(location.href);
+        u.searchParams.set('variant', v);
+        history.replaceState(null, '', u);
+        resetFlow(false);
+        render();
+      }
+
+      function labelOf(id) {
+        return (CATALOGUE.find((x) => x.id === id) || { label: id }).label;
+      }
+
+      function resetFlow(keepActive = true) {
+        step = 'idle';
+        draft = '';
+        dictating = false;
+        privacyShown = false;
+        proposedIds = [];
+        propositionSaved = false;
+        selectedId = null;
+        planLibelle = '';
+        planDuree = 3;
+        rappelOn = false;
+        rappelTime = '18:30';
+        draftPlan = null;
+        if (!keepActive) {
+          /* keep demo active plan */
+        }
+        toast = '';
+      }
+
+      function openFlow() {
+        resetFlow();
+        step = 'envie';
+        render();
+      }
+
+      function abandonAll() {
+        resetFlow();
+        toast = 'Parcours abandonné — plan actif inchangé';
+        render();
+      }
+
+      function validateEnvie() {
+        if (!draft.trim()) return;
+        step = 'propose';
+        proposedIds = [...FAKE_PROPOSE];
+        propositionSaved = true;
+        toast = 'Envie validée → propositions (fake IA)';
+        render();
+      }
+
+      function pickId(id) {
+        selectedId = id;
+        planLibelle = draft.trim() || 'Situation';
+        planDuree = 3;
+        rappelOn = false;
+        step = 'plan';
+        draftPlan = {
+          id: 'plan-draft',
+          actionId: id,
+          libelle: planLibelle,
+          dureeJours: planDuree,
+          rappelAt: null,
+        };
+        toast = 'Brouillon plan — actif toujours ' + activePlan.id;
+        render();
+      }
+
+      function confirmPlan() {
+        if (!selectedId || !planLibelle.trim()) return;
+        activePlan = {
+          id: 'plan-' + Date.now().toString(36),
+          actionId: selectedId,
+          libelle: planLibelle.trim(),
+          dureeJours: planDuree,
+          rappelAt: rappelOn ? rappelTime : null,
+        };
+        draftPlan = null;
+        step = 'idle';
+        toast = 'Plan confirmé — ancien remplacé';
+        render();
+      }
+
+      function dump() {
+        document.getElementById('dump').textContent = JSON.stringify(
+          {
+            variant: currentVariant(),
+            step,
+            draft,
+            dictating,
+            proposedIds,
+            propositionSaved,
+            selectedId,
+            draftPlan: draftPlan && {
+              ...draftPlan,
+              libelle: planLibelle,
+              dureeJours: planDuree,
+              rappelAt: rappelOn ? rappelTime : null,
+            },
+            activePlan,
+            toast,
+          },
+          null,
+          2,
+        );
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function envieFields() {
+        return `
+          <div class="proto-dict">
+            <button type="button" data-act="dictate">${dictating ? 'Stop dictée' : 'Dicter'}</button>
+          </div>
+          ${
+            privacyShown
+              ? `<p class="proto-privacy">À l’activation de la dictée, Web Speech / le navigateur peut envoyer l’audio à son propre service.</p>`
+              : ''
+          }
+          <textarea id="draft" rows="4" placeholder="Ex. pause café, stress…">${escapeHtml(draft)}</textarea>
+          <div class="proto-actions">
+            <button type="button" data-act="abandon">Annuler</button>
+            <button type="button" class="primary" data-act="validate" ${draft.trim() ? '' : 'disabled'}>Valider</button>
+          </div>`;
+      }
+
+      function proposeFields(extraClose = '') {
+        const items = proposedIds
+          .map(
+            (id) => `
+            <button type="button" data-act="pick" data-id="${id}" class="${selectedId === id ? 'selected' : ''}">
+              <strong>${escapeHtml(labelOf(id))}</strong>
+              <span>${id}</span>
+            </button>`,
+          )
+          .join('');
+        return `
+          <p class="lede">Jusqu’à 3 actions (IDs filtrés). Proposition persistée à l’affichage (simulé).</p>
+          <div class="proto-id-list">${items}</div>
+          <div class="proto-actions">
+            <button type="button" data-act="proche">Situation proche…</button>
+            <button type="button" data-act="abandon">${extraClose || 'Fermer'}</button>
+          </div>`;
+      }
+
+      function planFields() {
+        return `
+          <div class="proto-note-old">Plan actif inchangé : <strong>${escapeHtml(activePlan.libelle)}</strong> (${activePlan.actionId})</div>
+          <div class="proto-field">
+            <label>Action</label>
+            <input type="text" readonly value="${escapeHtml(labelOf(selectedId))}" />
+          </div>
+          <div class="proto-field">
+            <label>Libellé situation</label>
+            <input type="text" id="libelle" value="${escapeHtml(planLibelle)}" />
+          </div>
+          <div class="proto-field">
+            <label>Durée (jours)</label>
+            <input type="number" id="duree" min="1" max="30" value="${planDuree}" />
+          </div>
+          <div class="proto-toggle">
+            <span>Rappel</span>
+            <label><input type="checkbox" id="rappel" ${rappelOn ? 'checked' : ''} /> activer</label>
+          </div>
+          ${
+            rappelOn
+              ? `<div class="proto-field"><label>Heure</label><input type="time" id="heure" value="${rappelTime}" /></div>`
+              : ''
+          }
+          <div class="proto-actions">
+            <button type="button" data-act="abandon">Annuler</button>
+            <button type="button" class="primary" data-act="confirm" ${planLibelle.trim() ? '' : 'disabled'}>Confirmer</button>
+          </div>`;
+      }
+
+      function renderA() {
+        if (step === 'idle') return '';
+        let body = '';
+        if (step === 'envie') {
+          body = `<div class="proto-grab"></div><h2>J’ai envie</h2><p class="lede">Dicte ou tape. Rien n’est enregistré tant que tu ne valides pas.</p>${envieFields()}`;
+        } else if (step === 'propose') {
+          body = `<div class="proto-grab"></div><h2>Propositions</h2>${proposeFields()}`;
+        } else {
+          body = `<div class="proto-grab"></div><h2>Ton plan</h2><p class="lede">Confirmer remplace l’actif. Annuler le laisse intact.</p>${planFields()}`;
+        }
+        return `<button type="button" class="proto-backdrop" data-act="abandon" aria-label="Fermer"></button>
+          <div class="proto-sheet" role="dialog" aria-modal="true">${body}</div>`;
+      }
+
+      function renderB() {
+        if (step === 'idle') return '';
+        const s1 = step === 'envie' ? 'on' : '';
+        const s2 = step === 'propose' ? 'on' : '';
+        const s3 = step === 'plan' ? 'on' : '';
+        let body = '';
+        if (step === 'envie') body = envieFields();
+        else if (step === 'propose') body = proposeFields('Quitter');
+        else body = planFields();
+        return `<button type="button" class="proto-backdrop" data-act="abandon" aria-label="Fermer"></button>
+          <div class="proto-sheet proto-wizard" role="dialog" aria-modal="true">
+            <div class="proto-grab"></div>
+            <div class="proto-steps">
+              <span class="${s1}">1 Envie</span>
+              <span class="${s2}">2 Propositions</span>
+              <span class="${s3}">3 Plan</span>
+            </div>
+            <h2>${step === 'envie' ? 'J’ai envie' : step === 'propose' ? 'Choisir une aide' : 'Composer le plan'}</h2>
+            ${body}
+          </div>`;
+      }
+
+      function renderC() {
+        if (step === 'idle') return '';
+        if (step === 'envie') {
+          return `<div class="proto-full" role="dialog" aria-modal="true">
+            <header>
+              <div><h2>J’ai envie</h2><p class="lede">Plein écran pour dicter ou écrire.</p></div>
+              <button type="button" class="close" data-act="abandon" aria-label="Fermer">×</button>
+            </header>
+            ${envieFields()}
+          </div>`;
+        }
+        if (step === 'propose') {
+          const cards = proposedIds
+            .map(
+              (id) => `
+              <button type="button" data-act="pick" data-id="${id}">
+                <strong>${escapeHtml(labelOf(id))}</strong>
+                <span>${id} · catalogue</span>
+              </button>`,
+            )
+            .join('');
+          return `<div class="proto-full" role="dialog" aria-modal="true">
+            <header>
+              <div><h2>Trois pistes</h2><p class="lede">Grosses cartes — une seule décision.</p></div>
+              <button type="button" class="close" data-act="abandon" aria-label="Fermer">×</button>
+            </header>
+            <div class="cards">${cards}</div>
+            <div class="proto-actions" style="margin-top:1rem">
+              <button type="button" data-act="proche">Situation proche…</button>
+              <button type="button" data-act="abandon">Fermer</button>
+            </div>
+          </div>`;
+        }
+        return `<div class="proto-full" role="dialog" aria-modal="true">
+          <header>
+            <div><h2>Composer le plan</h2><p class="lede">Preview à côté du formulaire.</p></div>
+            <button type="button" class="close" data-act="abandon" aria-label="Fermer">×</button>
+          </header>
+          <div class="plan-split">
+            <div>${planFields()}</div>
+            <div class="plan-preview">
+              <div class="kicker">Brouillon (pas encore actif)</div>
+              <p style="font-family:var(--font-display);font-size:1.35rem;margin:0.4rem 0">${escapeHtml(planLibelle || '…')}</p>
+              <p style="margin:0;opacity:0.85">${escapeHtml(labelOf(selectedId))} · ${planDuree} j · rappel ${rappelOn ? rappelTime : 'off'}</p>
+              <hr style="border:none;border-top:1px solid rgba(247,243,234,0.2);margin:0.85rem 0" />
+              <div class="kicker">Toujours actif</div>
+              <p style="margin:0.35rem 0 0">${escapeHtml(activePlan.libelle)}</p>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function render() {
+        const v = currentVariant();
+        document.getElementById('switch-label').textContent = LABELS[v];
+        document.getElementById('active-plan-banner').innerHTML =
+          `<strong>Plan actif</strong> — ${escapeHtml(activePlan.libelle)}` +
+          (activePlan.rappelAt ? ` · rappel ${escapeHtml(String(activePlan.rappelAt))}` : ' · rappel off');
+        const overlay = document.getElementById('overlay-root');
+        if (v === 'A') overlay.innerHTML = renderA();
+        else if (v === 'B') overlay.innerHTML = renderB();
+        else overlay.innerHTML = renderC();
+        bind();
+        dump();
+        const ta = document.getElementById('draft');
+        if (ta && step === 'envie') {
+          ta.focus();
+          ta.selectionStart = ta.value.length;
+        }
+      }
+
+      function bind() {
+        document.querySelectorAll('[data-act]').forEach((el) => {
+          el.onclick = () => {
+            const act = el.getAttribute('data-act');
+            if (act === 'abandon') abandonAll();
+            if (act === 'validate') validateEnvie();
+            if (act === 'dictate') {
+              dictating = !dictating;
+              privacyShown = true;
+              if (dictating) {
+                draft = (draft ? draft + ' ' : '') + 'stress pause café';
+                dictating = false;
+                toast = 'Dictée simulée (pas de micro en proto)';
+              }
+              render();
+            }
+            if (act === 'pick') pickId(el.getAttribute('data-id'));
+            if (act === 'proche') {
+              /* pick first non-proposed catalogue id */
+              const alt = CATALOGUE.map((x) => x.id).find((id) => !proposedIds.includes(id));
+              if (alt) pickId(alt);
+            }
+            if (act === 'confirm') confirmPlan();
+          };
+        });
+        const ta = document.getElementById('draft');
+        if (ta) {
+          ta.oninput = () => {
+            draft = ta.value;
+            const btn = document.querySelector('[data-act="validate"]');
+            if (btn) btn.disabled = !draft.trim();
+            dump();
+          };
+        }
+        const lib = document.getElementById('libelle');
+        if (lib) {
+          lib.oninput = () => {
+            planLibelle = lib.value;
+            const btn = document.querySelector('[data-act="confirm"]');
+            if (btn) btn.disabled = !planLibelle.trim();
+            dump();
+            if (currentVariant() === 'C' && step === 'plan') {
+              /* refresh preview text without full remount of inputs focus loss — accept remount */
+              render();
+              document.getElementById('libelle')?.focus();
+            }
+          };
+        }
+        const duree = document.getElementById('duree');
+        if (duree) {
+          duree.onchange = () => {
+            planDuree = Number(duree.value) || 3;
+            dump();
+          };
+        }
+        const rappel = document.getElementById('rappel');
+        if (rappel) {
+          rappel.onchange = () => {
+            rappelOn = rappel.checked;
+            render();
+          };
+        }
+        const heure = document.getElementById('heure');
+        if (heure) {
+          heure.onchange = () => {
+            rappelTime = heure.value;
+            dump();
+          };
+        }
+      }
+
+      document.getElementById('open-flow').onclick = () => openFlow();
+      document.querySelectorAll('.proto-switcher button').forEach((btn) => {
+        btn.onclick = () => {
+          const dir = Number(btn.getAttribute('data-dir'));
+          const i = VARIANTS.indexOf(currentVariant());
+          setVariant(VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length]);
+        };
+      });
+      window.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        if (e.key === 'ArrowLeft') {
+          const i = VARIANTS.indexOf(currentVariant());
+          setVariant(VARIANTS[(i - 1 + VARIANTS.length) % VARIANTS.length]);
+        }
+        if (e.key === 'ArrowRight') {
+          const i = VARIANTS.indexOf(currentVariant());
+          setVariant(VARIANTS[(i + 1) % VARIANTS.length]);
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>

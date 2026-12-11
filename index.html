@@ -40,7 +40,7 @@
       href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css?v=31" />
+    <link rel="stylesheet" href="./css/styles.css?v=47" />
   </head>
   <body>
     <main class="app">
@@ -106,6 +106,8 @@
             Installer l’app
           </button>
         </div>
+        <div id="coach-onboard-root"></div>
+        <div id="coach-dashboard-root"></div>
       </section>
 
       <section class="section" aria-labelledby="bilan-title">
@@ -207,6 +209,16 @@
           <div class="actions-row">
             <button class="btn" id="auth-sign-out" type="button">Se déconnecter</button>
           </div>
+          <div class="push-spike" id="push-spike">
+            <p class="muted">Spike Notification push (test Android, app fermée).</p>
+            <div class="actions-row">
+              <button class="btn" id="push-enable" type="button">Activer les notifs (test)</button>
+              <button class="btn btn-primary" id="push-send-test" type="button">
+                Envoyer un push test
+              </button>
+            </div>
+            <p class="muted" id="push-spike-status" role="status"></p>
+          </div>
         </div>
       </section>
 
@@ -236,6 +248,11 @@
         </div>
       </section>
 
+      <p class="muted privacy-link">
+        <a href="./privacy.html">Confidentialité</a>
+        — carnet, audio et Coach.
+      </p>
+
       <p class="app-version" id="app-version"></p>
     </main>
 
@@ -243,6 +260,6 @@
     <script src="./vendor/chart.umd.min.js"></script>
     <script src="./vendor/qrcode.min.js"></script>
     <script src="./vendor/supabase.min.js"></script>
-    <script type="module" src="./js/app.js?v=29"></script>
+    <script type="module" src="./js/app.js?v=56"></script>
   </body>
 </html>
