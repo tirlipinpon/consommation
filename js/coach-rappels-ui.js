@@ -453,6 +453,49 @@ export function buildDueRappelsBanner({ due, onAck, onManage }) {
  * Bouton d’entrée quand aucun dû (toujours accessible).
  * @param {{ onManage: () => void, count: number }} opts
  */
+/**
+ * Bannière Rappel fin d’essai dû (variante A) — sous le hero.
+ * @param {{
+ *   due: import('./coach-followup.js').CoachEssaiFinRappel[],
+ *   actionLabel: (actionId: string) => string,
+ *   onResume: (row: import('./coach-followup.js').CoachEssaiFinRappel) => void,
+ * }} opts
+ */
+export function buildDueFinEssaiBanner({ due, actionLabel, onResume }) {
+  const aside = document.createElement('aside');
+  aside.className = 'coach-essai-fin-due';
+  aside.setAttribute('aria-live', 'polite');
+
+  const h = document.createElement('h3');
+  h.className = 'coach-essai-fin-due-title';
+  h.textContent =
+    due.length > 1 ? 'Essais terminés' : 'Ton essai est terminé';
+
+  const lede = document.createElement('p');
+  lede.className = 'coach-essai-fin-due-lede';
+  lede.textContent = 'Tu avais demandé un rappel de fin — dis-nous si ça a aidé.';
+
+  aside.append(h, lede);
+
+  for (const row of due) {
+    const item = document.createElement('div');
+    item.className = 'coach-essai-fin-due-item';
+    const meta = document.createElement('div');
+    const label = document.createElement('strong');
+    label.textContent = actionLabel(row.actionId) || row.actionId;
+    meta.appendChild(label);
+    const cta = document.createElement('button');
+    cta.type = 'button';
+    cta.className = 'btn btn-accent';
+    cta.textContent = 'Donner mon retour';
+    cta.addEventListener('click', () => onResume(row));
+    item.append(meta, cta);
+    aside.appendChild(item);
+  }
+
+  return aside;
+}
+
 export function buildRappelsManageButton({ onManage, count }) {
   const btn = document.createElement('button');
   btn.type = 'button';

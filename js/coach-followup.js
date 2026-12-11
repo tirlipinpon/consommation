@@ -1,6 +1,6 @@
 /**
- * Retours d'essai et rappels — data only (pas de push / notif).
- * ADR 0010 : verdict structuré → Liste personnelle.
+ * Retours d'essai, rappels récurrents et Rappel fin d'essai ponctuel.
+ * ADR 0010 / 0011 / 0012.
  */
 import {
   createMemoryCollectionStore,
@@ -9,7 +9,12 @@ import {
   syncCollection,
   writePendingDeletes,
 } from './coach-collection.js';
-import { COACH_RAPPEL_STORE, COACH_RETOUR_STORE, openConsommationDb } from './db.js';
+import {
+  COACH_ESSAI_FIN_STORE,
+  COACH_RAPPEL_STORE,
+  COACH_RETOUR_STORE,
+  openConsommationDb,
+} from './db.js';
 
 /** @typedef {'aide'|'un_peu'|'pas_aujourdhui'} RetourVerdict */
 
@@ -53,8 +58,24 @@ export const MAX_RAPPELS = 3;
  * @property {number} updatedAt
  */
 
+/** @typedef {'active'|'cancelled'|'consumed'} EssaiFinStatus */
+
+/**
+ * @typedef {object} CoachEssaiFinRappel
+ * @property {string} id
+ * @property {string} actionId
+ * @property {string} [envieId]
+ * @property {number} endsAt
+ * @property {EssaiFinStatus} status
+ * @property {boolean} [pushRequested]
+ * @property {number} [pushSentAt]
+ * @property {number} updatedAt
+ */
+
 const P_RETOUR = 'coach-retour-pending-deletes';
 const P_RAPPEL = 'coach-rappel-pending-deletes';
+const P_ESSAI_FIN = 'coach-essai-fin-pending-deletes';
+const ESSAI_FIN_STATUS = new Set(['active', 'cancelled', 'consumed']);
 
 export function newCoachId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -67,6 +88,9 @@ export function createMemoryRetourStore() {
   return createMemoryCollectionStore();
 }
 export function createMemoryRappelStore() {
+  return createMemoryCollectionStore();
+}
+export function createMemoryEssaiFinStore() {
   return createMemoryCollectionStore();
 }
 
@@ -104,6 +128,9 @@ export function createIdbRetourStore() {
 }
 export function createIdbRappelStore() {
   return idbStore(COACH_RAPPEL_STORE);
+}
+export function createIdbEssaiFinStore() {
+  return idbStore(COACH_ESSAI_FIN_STORE);
 }
 
 /**
@@ -253,11 +280,96 @@ export async function acknowledgeRappel(store, id, localDate, now = Date.now()) 
   );
 }
 
+/**
+ * @param {ReturnType<typeof createMemoryEssaiFinStore>} store
+ * @param {{
+ *   actionId: string,
+ *   endsAt: number,
+ *   envieId?: string,
+ *   pushRequested?: boolean,
+ *   id?: string,
+ * }} input
+ */
+export async function createFinEssaiRappel(store, input, now = Date.now()) {
+  const actionId = String(input.actionId || '');
+  if (!actionId) throw new Error('actionId invalide');
+  const endsAt = Number(input.endsAt);
+  if (!Number.isFinite(endsAt)) throw new Error('endsAt invalide');
+  /** @type {CoachEssaiFinRappel} */
+  const row = {
+    id: input.id || newCoachId(),
+    actionId,
+    endsAt,
+    status: 'active',
+    updatedAt: now,
+  };
+  if (input.envieId) row.envieId = String(input.envieId);
+  if (input.pushRequested) row.pushRequested = true;
+  return store.put(row);
+}
+
+/**
+ * @param {Array<CoachEssaiFinRappel|object>} rows
+ * @param {number} now
+ * @returns {CoachEssaiFinRappel[]}
+ */
+export function listDueFinEssai(rows, now = Date.now()) {
+  const t = Number(now);
+  return (rows || []).filter((r) => {
+    if (!r || r.status !== 'active') return false;
+    return Number(r.endsAt) <= t;
+  });
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryEssaiFinStore>} store
+ * @param {string} id
+ * @param {EssaiFinStatus} status
+ */
+async function setFinEssaiStatus(store, id, status, now = Date.now()) {
+  if (!ESSAI_FIN_STATUS.has(status)) throw new Error('status invalide');
+  const rows = await store.list();
+  const cur = rows.find((r) => r.id === id);
+  if (!cur) throw new Error('rappel fin essai introuvable');
+  /** @type {CoachEssaiFinRappel} */
+  const next = {
+    ...cur,
+    status,
+    updatedAt: now,
+  };
+  return store.put(next);
+}
+
+export function cancelFinEssaiRappel(store, id, now = Date.now()) {
+  return setFinEssaiStatus(store, id, 'cancelled', now);
+}
+
+export function consumeFinEssaiRappel(store, id, now = Date.now()) {
+  return setFinEssaiStatus(store, id, 'consumed', now);
+}
+
+/**
+ * Annule tous les Rappels fin d'essai actifs (ex. Fermer pendant Minuteur).
+ * @param {ReturnType<typeof createMemoryEssaiFinStore>} store
+ */
+export async function cancelActiveFinEssaiRappels(store, now = Date.now()) {
+  const rows = await store.list();
+  /** @type {CoachEssaiFinRappel[]} */
+  const out = [];
+  for (const r of rows) {
+    if (r.status === 'active') {
+      out.push(await cancelFinEssaiRappel(store, r.id, now));
+    }
+  }
+  return out;
+}
+
 export const syncRetours = syncCollection;
 export const syncRappels = syncCollection;
+export const syncEssaiFinRappels = syncCollection;
 
-export function followupForExport(retours, rappels) {
-  return { retours, rappels };
+export function followupForExport(retours, rappels, essaiFin = []) {
+  return { retours, rappels, essaiFinRappels: essaiFin };
 }
 
 export function takeRetourPending() {
@@ -272,6 +384,12 @@ export function takeRappelPending() {
 export function clearRappelPending() {
   writePendingDeletes(P_RAPPEL, []);
 }
+export function takeEssaiFinPending() {
+  return readPendingDeletes(P_ESSAI_FIN);
+}
+export function clearEssaiFinPending() {
+  writePendingDeletes(P_ESSAI_FIN, []);
+}
 
 export async function deleteRetourTracking(store, id) {
   await store.remove(id);
@@ -280,4 +398,8 @@ export async function deleteRetourTracking(store, id) {
 export async function deleteRappelTracking(store, id) {
   await store.remove(id);
   queuePendingDelete(P_RAPPEL, id);
+}
+export async function deleteEssaiFinTracking(store, id) {
+  await store.remove(id);
+  queuePendingDelete(P_ESSAI_FIN, id);
 }

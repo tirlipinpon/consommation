@@ -84,3 +84,33 @@ export async function requestPushSendTest() {
   }
   return { status: resp.status, body };
 }
+
+/**
+ * Flush best-effort des Rappel fin d’essai dus (push) pour le Compte courant.
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function requestFlushEssaiFinPush() {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) {
+    return { status: 401, body: { error: 'unauthorized' } };
+  }
+
+  const url = `${SUPABASE_URL}/functions/v1/push-essai-fin`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  let body = null;
+  try {
+    body = await resp.json();
+  } catch {
+    body = { error: 'invalid_response' };
+  }
+  return { status: resp.status, body };
+}

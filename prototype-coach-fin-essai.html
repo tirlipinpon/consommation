@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>PROTOTYPE — Rappel fin d’essai opt-in (jetable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=42" />
+    <style>
+      /* PROTOTYPE ONLY — throwaway CONSO-34 / 73 / 74
+         Question: où placer l’opt-in « Me prévenir à la fin » sur l’Essai
+         chronométré, et comment montrer le dû à l’ouverture ?
+         Variantes A|B|C via ?variant= — pas de persistence métier.
+         Lancer : npx serve . -p 4173 → /prototype-coach-fin-essai.html */
+      .proto-banner {
+        background: #9b2c2c;
+        color: #fff8f0;
+        text-align: center;
+        padding: 0.45rem 1rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .proto-shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 1rem 1.1rem 7rem;
+      }
+      .proto-meta {
+        font-size: 0.78rem;
+        opacity: 0.75;
+        margin: 0 0 0.8rem;
+      }
+      .proto-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.5rem 0 0.9rem;
+      }
+      .proto-tools button {
+        border: 1px solid var(--line);
+        background: rgba(255, 252, 246, 0.72);
+        border-radius: 999px;
+        padding: 0.4rem 0.75rem;
+        font: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+      .proto-dump {
+        margin-top: 1rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 12px;
+        background: #1a3a32;
+        color: #f7f3ea;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        z-index: 80;
+        display: flex;
+        gap: 0.35rem;
+        padding: 0.4rem;
+        border-radius: 999px;
+        background: rgba(26, 58, 50, 0.92);
+        box-shadow: 0 8px 28px rgba(26, 58, 50, 0.28);
+      }
+      .proto-switcher a {
+        color: #f7f3ea;
+        text-decoration: none;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 999px;
+      }
+      .proto-switcher a[aria-current='true'] {
+        background: var(--accent, #c45c26);
+      }
+      .proto-hero {
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 1.1rem 1.15rem 1.25rem;
+        margin-bottom: 0.7rem;
+      }
+      .proto-hero .brand {
+        margin: 0 0 0.35rem;
+        font-size: 1rem;
+      }
+      .proto-fake-count {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 3.2rem;
+        letter-spacing: -0.05em;
+        line-height: 0.9;
+        margin: 0.2rem 0 0.6rem;
+      }
+
+      /* —— A (retenue + polish) : checkbox sous ring ; dû sous hero ——
+         Direction craft : papier chaud, une seule accent terre-cuite (CTA
+         Retour), Syne titres, Atkinson corps, pastilles, focus visible,
+         rise soft. Pas de kicker uppercase. */
+      @keyframes proto-rise {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .v-a-essai {
+        min-height: 70vh;
+        display: flex;
+        flex-direction: column;
+        padding: 1.1rem 1.1rem 2rem;
+        background: var(--bg, #f3efe6);
+        animation: proto-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .v-a-essai ::selection {
+        background: rgba(196, 92, 38, 0.28);
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-essai .top {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .v-a-essai .close {
+        border: none;
+        background: transparent;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        color: var(--ink, #1a3a32);
+        padding: 0.45rem 0.35rem;
+        min-height: 2.5rem;
+        border-radius: 999px;
+      }
+      .v-a-essai .close:focus-visible {
+        outline: 2px solid var(--ink, #1a3a32);
+        outline-offset: 2px;
+      }
+      .v-a-essai h2 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(1.45rem, 5vw, 1.7rem);
+        letter-spacing: -0.03em;
+        margin: 0.55rem 0 1.35rem;
+        text-align: center;
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-ring {
+        width: 9.5rem;
+        height: 9.5rem;
+        margin: 0 auto 1.35rem;
+        border-radius: 50%;
+        background: conic-gradient(
+          var(--accent, #c45c26) calc(var(--p, 35) * 1%),
+          rgba(26, 58, 50, 0.12) 0
+        );
+        display: grid;
+        place-items: center;
+      }
+      .v-a-ring span {
+        width: 7.4rem;
+        height: 7.4rem;
+        border-radius: 50%;
+        background: var(--bg, #f3efe6);
+        display: grid;
+        place-items: center;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.55rem;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-optin {
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-start;
+        padding: 0.95rem 1.05rem;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        margin: 0 auto;
+        max-width: 22rem;
+        width: 100%;
+      }
+      .v-a-optin:focus-within {
+        outline: 2px solid var(--ink, #1a3a32);
+        outline-offset: 2px;
+      }
+      .v-a-optin input {
+        margin-top: 0.2rem;
+        width: 1.2rem;
+        height: 1.2rem;
+        accent-color: var(--accent, #c45c26);
+        flex-shrink: 0;
+      }
+      .v-a-optin strong {
+        display: block;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.02rem;
+        letter-spacing: -0.02em;
+        margin-bottom: 0.2rem;
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-optin small {
+        display: block;
+        color: rgba(26, 58, 50, 0.72);
+        line-height: 1.4;
+        font-size: 0.88rem;
+      }
+      .v-a-due {
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        padding: 0.95rem 1.05rem 1rem;
+        margin-bottom: 0.75rem;
+        animation: proto-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .v-a-due ::selection {
+        background: rgba(196, 92, 38, 0.28);
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-due h3 {
+        margin: 0 0 0.15rem;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--ink, #1a3a32);
+      }
+      .v-a-due p {
+        margin: 0 0 0.75rem;
+        font-size: 0.9rem;
+        color: rgba(26, 58, 50, 0.72);
+        line-height: 1.4;
+      }
+      .v-a-due .cta {
+        border: none;
+        border-radius: 999px;
+        padding: 0.55rem 0.95rem;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.9rem;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+        min-height: 2.5rem;
+      }
+      .v-a-due .cta:focus-visible {
+        outline: 2px solid var(--ink, #1a3a32);
+        outline-offset: 2px;
+      }
+
+      /* —— B : carte « Démarrer avec rappel » avant le ring ; dû = interstitial —— */
+      .v-b-gate {
+        min-height: 70vh;
+        padding: 1.4rem 1.2rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1rem;
+        text-align: center;
+      }
+      .v-b-gate h2 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.7rem;
+        letter-spacing: -0.03em;
+        margin: 0;
+      }
+      .v-b-card {
+        border: 2px solid var(--ink, #1a3a32);
+        border-radius: 20px;
+        padding: 1.1rem 1.2rem;
+        text-align: left;
+        background: #fffaf3;
+      }
+      .v-b-card label {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        cursor: pointer;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.05rem;
+      }
+      .v-b-card input {
+        width: 1.35rem;
+        height: 1.35rem;
+      }
+      .v-b-card p {
+        margin: 0.55rem 0 0 2.1rem;
+        font-size: 0.88rem;
+        color: rgba(26, 58, 50, 0.72);
+      }
+      .v-b-start {
+        border: none;
+        border-radius: 16px;
+        padding: 0.95rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.1rem;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+      }
+      .v-b-start.ghost {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .v-b-inter {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #1a3a32;
+        color: #f7f3ea;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem 1.4rem;
+        text-align: center;
+        gap: 0.8rem;
+      }
+      .v-b-inter h2 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.8rem;
+        margin: 0;
+      }
+      .v-b-inter button {
+        border: none;
+        border-radius: 14px;
+        padding: 0.9rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+        margin-top: 0.6rem;
+      }
+
+      /* —— C : chip sticky bas ; dû = bottom sheet —— */
+      .v-c-essai {
+        min-height: 70vh;
+        padding: 1rem 1.1rem 6rem;
+        position: relative;
+      }
+      .v-c-essai h2 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        text-align: center;
+        margin: 1rem 0;
+      }
+      .v-c-time {
+        text-align: center;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 2.6rem;
+        font-variant-numeric: tabular-nums;
+        margin: 1.5rem 0;
+      }
+      .v-c-chip {
+        position: fixed;
+        left: 50%;
+        bottom: 4.6rem;
+        transform: translateX(-50%);
+        z-index: 45;
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.55rem 0.85rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(255, 250, 243, 0.96);
+        box-shadow: 0 6px 20px rgba(26, 58, 50, 0.12);
+        font-size: 0.9rem;
+        max-width: calc(100% - 2rem);
+        cursor: pointer;
+      }
+      .v-c-chip[data-on='true'] {
+        border-color: var(--accent, #c45c26);
+        background: rgba(196, 92, 38, 0.12);
+      }
+      .v-c-sheet {
+        position: fixed;
+        inset: 0;
+        z-index: 55;
+        background: rgba(26, 58, 50, 0.42);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .v-c-panel {
+        width: min(28rem, 100%);
+        background: var(--card);
+        border-radius: 22px 22px 0 0;
+        padding: 1.1rem 1.15rem 1.6rem;
+      }
+      .v-c-panel h3 {
+        margin: 0 0 0.3rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+      }
+      .v-c-panel p {
+        margin: 0 0 0.9rem;
+        color: rgba(26, 58, 50, 0.72);
+      }
+      .v-c-panel button {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        padding: 0.85rem;
+        font-family: var(--font-display);
+        font-weight: 800;
+        background: var(--accent, #c45c26);
+        color: #fff8f0;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE jetable — CONSO-34 · opt-in fin d’essai · pas de persistence
+    </div>
+    <div class="proto-shell" id="root"></div>
+    <nav class="proto-switcher" aria-label="Variantes prototype">
+      <a href="?variant=A">A</a>
+      <a href="?variant=B">B</a>
+      <a href="?variant=C">C</a>
+    </nav>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const variant = (params.get('variant') || 'A').toUpperCase();
+      document
+        .querySelectorAll('.proto-switcher a')
+        .forEach((a) => {
+          a.setAttribute(
+            'aria-current',
+            a.getAttribute('href') === `?variant=${variant}` ? 'true' : 'false',
+          );
+        });
+
+      /** @type {{ scene: 'essai'|'home', optIn: boolean, started: boolean, cancelled: boolean, consumed: boolean, endsAt: number|null, action: string }} */
+      const state = {
+        scene: 'essai',
+        optIn: false,
+        started: variant !== 'B',
+        cancelled: false,
+        consumed: false,
+        endsAt: null,
+        action: 'Marcher 10 minutes',
+      };
+
+      function dump() {
+        return JSON.stringify(
+          {
+            variant,
+            ...state,
+            due:
+              state.optIn &&
+              !state.cancelled &&
+              !state.consumed &&
+              state.endsAt != null &&
+              state.endsAt <= Date.now(),
+          },
+          null,
+          2,
+        );
+      }
+
+      function ensureEndsAt() {
+        if (state.optIn && state.endsAt == null) {
+          state.endsAt = Date.now() + 10 * 60 * 1000;
+        }
+        if (!state.optIn) state.endsAt = null;
+      }
+
+      function render() {
+        ensureEndsAt();
+        const root = document.getElementById('root');
+        const due =
+          state.optIn &&
+          !state.cancelled &&
+          !state.consumed &&
+          state.endsAt != null &&
+          state.endsAt <= Date.now();
+
+        const tools = `
+          <p class="proto-meta">Variante <strong>${variant}</strong> — bascule scène / horloge (mémoire seule).</p>
+          <div class="proto-tools">
+            <button type="button" data-act="scene-essai">Scène Essai</button>
+            <button type="button" data-act="scene-home">Scène Accueil</button>
+            <button type="button" data-act="force-due">Avancer endsAt (dû)</button>
+            <button type="button" data-act="reset">Reset</button>
+          </div>`;
+
+        let body = '';
+        if (state.scene === 'home') {
+          body = renderHome(due);
+        } else if (variant === 'A') {
+          body = renderEssaiA();
+        } else if (variant === 'B') {
+          body = state.started ? renderEssaiBRunning() : renderEssaiBGate();
+        } else {
+          body = renderEssaiC();
+        }
+
+        root.innerHTML = tools + body + `<pre class="proto-dump">${dump()}</pre>`;
+        root.querySelectorAll('[data-act]').forEach((el) => {
+          el.addEventListener('click', onAct);
+        });
+        root.querySelectorAll('[data-optin]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            state.optIn = !!e.target.checked;
+            if (state.optIn) state.cancelled = false;
+            render();
+          });
+        });
+        root.querySelectorAll('[data-chip]').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.optIn = !state.optIn;
+            if (state.optIn) state.cancelled = false;
+            render();
+          });
+        });
+      }
+
+      function renderHome(due) {
+        const hero = `
+          <div class="proto-hero">
+            <p class="brand">Consommation</p>
+            <div class="proto-fake-count">3</div>
+            <p style="margin:0;opacity:.7;font-size:.9rem">Aujourd’hui · démo</p>
+          </div>`;
+        if (!due) {
+          return (
+            hero +
+            `<p class="proto-meta">Aucun Rappel fin d’essai dû (real-data-only).</p>`
+          );
+        }
+        if (variant === 'A') {
+          return (
+            hero +
+            `<div class="v-a-due">
+              <h3>Ton essai est terminé</h3>
+              <p>${state.action} — dis-nous si ça a aidé.</p>
+              <button type="button" class="cta" data-act="retour">Donner mon retour</button>
+            </div>`
+          );
+        }
+        if (variant === 'B') {
+          return (
+            hero +
+            `<div class="v-b-inter" role="dialog" aria-modal="true">
+              <h2>Essai terminé</h2>
+              <p>${state.action}</p>
+              <p style="opacity:.8">Tu avais demandé un rappel de fin.</p>
+              <button type="button" data-act="retour">Continuer vers le retour</button>
+            </div>`
+          );
+        }
+        return (
+          hero +
+          `<div class="v-c-sheet" role="dialog" aria-modal="true">
+            <div class="v-c-panel">
+              <h3>Fin d’essai</h3>
+              <p>${state.action} — prêt pour le retour ?</p>
+              <button type="button" data-act="retour">Ouvrir le retour</button>
+            </div>
+          </div>`
+        );
+      }
+
+      function renderEssaiA() {
+        return `
+          <div class="v-a-essai">
+            <div class="top"><button type="button" class="close" data-act="fermer">Fermer</button></div>
+            <h2>${state.action}</h2>
+            <div class="v-a-ring" style="--p: 28"><span>08:42</span></div>
+            <label class="v-a-optin">
+              <input type="checkbox" data-optin ${state.optIn ? 'checked' : ''} />
+              <span>
+                <strong>Me prévenir à la fin</strong>
+                <small>Opt-in. Sans ça : Minuteur seul, pas de notif ni de dû. Ne compte pas dans les 3 rappels.</small>
+              </span>
+            </label>
+          </div>`;
+      }
+
+      function renderEssaiBGate() {
+        return `
+          <div class="v-b-gate">
+            <h2>${state.action}</h2>
+            <div class="v-b-card">
+              <label>
+                <input type="checkbox" data-optin ${state.optIn ? 'checked' : ''} />
+                Me prévenir à la fin
+              </label>
+              <p>Push seulement si Compte + permission. Sinon tu le verras à l’ouverture.</p>
+            </div>
+            <button type="button" class="v-b-start" data-act="start">Démarrer le minuteur</button>
+            <button type="button" class="v-b-start ghost" data-act="fermer">Annuler</button>
+          </div>`;
+      }
+
+      function renderEssaiBRunning() {
+        return `
+          <div class="v-b-gate">
+            <div class="top" style="align-self:flex-end"><button type="button" class="v-b-start ghost" data-act="fermer">Fermer</button></div>
+            <h2>${state.action}</h2>
+            <p style="font-family:var(--font-display);font-weight:800;font-size:2.4rem;margin:0">08:42</p>
+            <p class="proto-meta">Opt-in : ${state.optIn ? 'oui' : 'non'} (figé au démarrage dans cette variante)</p>
+          </div>`;
+      }
+
+      function renderEssaiC() {
+        return `
+          <div class="v-c-essai">
+            <div style="display:flex;justify-content:flex-end">
+              <button type="button" data-act="fermer" style="border:none;background:transparent;font:inherit;font-weight:700;cursor:pointer">Fermer</button>
+            </div>
+            <h2>${state.action}</h2>
+            <div class="v-c-time">08:42</div>
+            <p class="proto-meta" style="text-align:center">Minuteur in-app · fermer = stop</p>
+            <button type="button" class="v-c-chip" data-chip data-on="${state.optIn}">
+              <span aria-hidden="true">${state.optIn ? '●' : '○'}</span>
+              <span>${state.optIn ? 'Rappel de fin activé' : 'Activer le rappel de fin'}</span>
+            </button>
+          </div>`;
+      }
+
+      function onAct(e) {
+        const act = e.currentTarget.getAttribute('data-act');
+        if (act === 'scene-essai') {
+          state.scene = 'essai';
+        } else if (act === 'scene-home') {
+          state.scene = 'home';
+        } else if (act === 'force-due') {
+          state.optIn = true;
+          state.cancelled = false;
+          state.consumed = false;
+          state.endsAt = Date.now() - 1000;
+          state.scene = 'home';
+        } else if (act === 'reset') {
+          state.scene = 'essai';
+          state.optIn = false;
+          state.started = variant !== 'B';
+          state.cancelled = false;
+          state.consumed = false;
+          state.endsAt = null;
+        } else if (act === 'fermer') {
+          state.cancelled = true;
+          state.optIn = false;
+          state.endsAt = null;
+          state.scene = 'home';
+        } else if (act === 'start') {
+          state.started = true;
+        } else if (act === 'retour') {
+          state.consumed = true;
+          state.scene = 'home';
+        }
+        render();
+      }
+
+      render();
+    </script>
+  </body>
+</html>

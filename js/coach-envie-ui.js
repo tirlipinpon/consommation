@@ -22,11 +22,18 @@ import {
   validateEnvie,
 } from './coach-flow.js';
 import {
+  cancelActiveFinEssaiRappels,
+  cancelFinEssaiRappel,
+  consumeFinEssaiRappel,
+  createFinEssaiRappel,
+  createIdbEssaiFinStore,
   createIdbRetourStore,
   upsertRetour,
   VERDICT_LABELS,
 } from './coach-followup.js';
+import { tryEnablePushForRappels } from './coach-rappels-ui.js';
 import { requestCoachPropose } from './coach-propose-api.js';
+import { requestFlushEssaiFinPush } from './push-api.js';
 import {
   findLatestEdgeProposition,
   resolveDisplayProposeIds,
@@ -95,11 +102,37 @@ export function createEnvieSheetController(opts = {}) {
   let privacyShown = false;
   /** @type {ReturnType<typeof setInterval> | null} */
   let essaiTimerId = null;
+  /** @type {string | null} */
+  let activeFinEssaiId = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let finPushTimerId = null;
 
   function clearEssaiTimer() {
     if (essaiTimerId != null) {
       clearInterval(essaiTimerId);
       essaiTimerId = null;
+    }
+    if (finPushTimerId != null) {
+      clearTimeout(finPushTimerId);
+      finPushTimerId = null;
+    }
+  }
+
+  async function clearActiveFinEssai() {
+    const id = activeFinEssaiId;
+    activeFinEssaiId = null;
+    if (!id) {
+      try {
+        await cancelActiveFinEssaiRappels(createIdbEssaiFinStore());
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    try {
+      await cancelFinEssaiRappel(createIdbEssaiFinStore(), id);
+    } catch {
+      /* ignore */
     }
   }
 
@@ -126,6 +159,7 @@ export function createEnvieSheetController(opts = {}) {
     selectedActionId = null;
     step = 'envie';
     privacyShown = false;
+    await clearActiveFinEssai();
     clearDom();
     if (!id) return;
     const store = createIdbEnvieStore();
@@ -559,13 +593,14 @@ export function createEnvieSheetController(opts = {}) {
   }
 
   /**
-   * Essai chronométré (variante A) — Minuteur in-app, fermer = stop (ADR 0010).
+   * Essai chronométré (variante A) — Minuteur + opt-in Rappel fin d’essai (ADR 0010/0012).
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string} actionId
    */
   function showEssai(envie, actionId) {
     step = 'essai';
     selectedActionId = actionId;
+    activeFinEssaiId = null;
     clearDom();
     host = document.createElement('div');
     host.id = 'coach-envie-flow-host';
@@ -581,7 +616,10 @@ export function createEnvieSheetController(opts = {}) {
     close.className = 'coach-essai-close';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => {
-      showRetour(envie, actionId, true);
+      void (async () => {
+        await clearActiveFinEssai();
+        showRetour(envie, actionId, true);
+      })();
     });
     top.appendChild(close);
 
@@ -596,6 +634,7 @@ export function createEnvieSheetController(opts = {}) {
     if (minutes != null) {
       const totalSec = Math.round(minutes * 60);
       const started = Date.now();
+      const endsAt = started + totalSec * 1000;
       const wrap = document.createElement('div');
       wrap.className = 'coach-essai-ring-wrap';
       const ring = document.createElement('div');
@@ -609,8 +648,62 @@ export function createEnvieSheetController(opts = {}) {
       wrap.appendChild(ring);
       const hint = document.createElement('p');
       hint.className = 'coach-essai-hint';
-      hint.textContent = 'Minuteur in-app · fermer = stop · pas de notif';
+      hint.textContent = 'Minuteur in-app · fermer = stop · pas de notif sans opt-in';
       host.append(wrap, hint);
+
+      const optin = document.createElement('label');
+      optin.className = 'coach-essai-optin';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.setAttribute('aria-describedby', 'coach-essai-optin-help');
+      const optText = document.createElement('span');
+      const optStrong = document.createElement('strong');
+      optStrong.textContent = 'Me prévenir à la fin';
+      const optHelp = document.createElement('small');
+      optHelp.id = 'coach-essai-optin-help';
+      optHelp.textContent =
+        'Opt-in. Sans ça : Minuteur seul. Ne compte pas dans les 3 rappels.';
+      optText.append(optStrong, optHelp);
+      optin.append(check, optText);
+      host.appendChild(optin);
+
+      check.addEventListener('change', () => {
+        void (async () => {
+          const finStore = createIdbEssaiFinStore();
+          if (!check.checked) {
+            await clearActiveFinEssai();
+            return;
+          }
+          try {
+            const row = await createFinEssaiRappel(finStore, {
+              actionId,
+              envieId: envie.id,
+              endsAt,
+              pushRequested: true,
+            });
+            activeFinEssaiId = row.id;
+            const pushStatus = await tryEnablePushForRappels();
+            if (pushStatus === 'granted') {
+              const delay = Math.max(0, endsAt - Date.now());
+              if (finPushTimerId != null) clearTimeout(finPushTimerId);
+              finPushTimerId = setTimeout(() => {
+                void requestFlushEssaiFinPush().catch(() => {});
+              }, delay);
+            }
+            if (pushStatus === 'denied' || pushStatus === 'no_compte') {
+              toast(
+                pushStatus === 'no_compte'
+                  ? 'Rappel enregistré — push seulement avec Compte'
+                  : 'Rappel enregistré — tu le verras à l’ouverture',
+              );
+            }
+          } catch (e) {
+            console.warn(e);
+            check.checked = false;
+            toast('Opt-in impossible');
+          }
+        })();
+      });
 
       const tick = () => {
         const left = Math.max(
@@ -622,7 +715,18 @@ export function createEnvieSheetController(opts = {}) {
         timeEl.textContent = formatMmSs(left);
         if (left <= 0) {
           clearEssaiTimer();
-          showRetour(envie, actionId, false);
+          void (async () => {
+            const id = activeFinEssaiId;
+            activeFinEssaiId = null;
+            if (id) {
+              try {
+                await consumeFinEssaiRappel(createIdbEssaiFinStore(), id);
+              } catch {
+                /* ignore */
+              }
+            }
+            showRetour(envie, actionId, false);
+          })();
         }
       };
       tick();
@@ -642,6 +746,32 @@ export function createEnvieSheetController(opts = {}) {
     }
 
     document.body.appendChild(host);
+  }
+
+  /**
+   * Reprend un Retour après un Rappel fin d’essai dû à l’ouverture.
+   * @param {{ actionId: string, envieId?: string, finRappelId: string }} opts
+   */
+  async function resumeRetourFromFinEssai(opts) {
+    const actionId = String(opts.actionId || '');
+    if (!actionId || !opts.finRappelId) return;
+    await abandonActive({ silent: true });
+    let envie = null;
+    if (opts.envieId) {
+      const all = await createIdbEnvieStore().list();
+      envie = all.find((r) => r.id === opts.envieId) || null;
+    }
+    if (!envie) {
+      envie = { id: opts.envieId || newCoachId(), status: 'validee', updatedAt: Date.now() };
+    }
+    activeEnvieId = envie.id;
+    selectedActionId = actionId;
+    try {
+      await consumeFinEssaiRappel(createIdbEssaiFinStore(), opts.finRappelId);
+    } catch {
+      /* already consumed */
+    }
+    showRetour(envie, actionId, false);
   }
 
   /**
@@ -908,7 +1038,7 @@ export function createEnvieSheetController(opts = {}) {
     return wrap;
   }
 
-  return { open, abandonActive };
+  return { open, abandonActive, resumeRetourFromFinEssai };
 }
 
 /**

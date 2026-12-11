@@ -98,11 +98,11 @@ _Avoid_: Suggestion, tip, remplacement silencieux mid-édition
 
 **Essai**:
 Tentative ponctuelle d’une action d’aide (souvent juste après le choix dans une **Proposition IA**), avec **Minuteur** in-app si l’action a une durée. Distinct du **Plan** (engagement multi-jours). Fermer l’écran arrête l’essai.
-_Avoid_: Plan, session coaching, notif de fin
+_Avoid_: Plan, session coaching
 
 **Minuteur**:
-Compte à rebours visible dans l’app pendant un **Essai**. Pas de **Notification push** ni d’alarme système pour la fin de ce décompte (AC CONSO-32).
-_Avoid_: Rappel, alarm, Web Push de fin d’essai
+Compte à rebours visible dans l’app pendant un **Essai**. Sans opt-in, aucune **Notification push** ni alarme système pour ce décompte (AC CONSO-32 / ADR 0010).
+_Avoid_: Rappel, **Rappel fin d’essai**, alarm
 
 **Retour d’essai**:
 Verdict structuré après un **Essai** : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Lié à l’action essayée (et éventuellement **Plan** / **Envie**). Ce n’est pas une note libre.
@@ -113,15 +113,19 @@ IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_pe
 _Avoid_: Custom tips free-text, catalogue éditable utilisateur, perso = seulement IDs hors catalogue
 
 **Rappel**:
-Intention récurrente du **Coach** (libellé, heure du **Jour local**, activé ou non), typée `checkin` | `habitude` | `anticipation`. Au plus trois **Rappels** au total. Distinct du `rappelAt` optionnel d’un **Plan** et du rappel fin d’**Essai** ponctuel (autre story).
-_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app, rappelAt de Plan
+Intention récurrente du **Coach** (libellé, heure du **Jour local**, activé ou non), typée `checkin` | `habitude` | `anticipation`. Au plus trois **Rappels** au total. Distinct du `rappelAt` optionnel d’un **Plan** et du **Rappel fin d’essai**.
+_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app, rappelAt de Plan, **Rappel fin d’essai**
+
+**Rappel fin d’essai**:
+Intention **ponctuelle** de prévenir à la fin prévue d’un **Essai** chronométré, créée seulement après opt-in explicite. N’occupe aucun des trois slots de **Rappel**. Annulée si l’essai est fermé ou si un **Retour d’essai** est déposé.
+_Avoid_: Rappel (récurrent), Minuteur, alarme système obligatoire
 
 **Rappel dû**:
-**Rappel** activé dont l’heure du **Jour local** est passée et qui n’a pas encore été acquitté ce jour — à montrer au moins à l’ouverture de l’app (repli si pas de **Notification push**).
+**Rappel** activé dont l’heure du **Jour local** est passée et qui n’a pas encore été acquitté ce jour — à montrer au moins à l’ouverture de l’app (repli si pas de **Notification push**). Un **Rappel fin d’essai** échu non annulé se montre aussi à l’ouverture (reprise vers le Retour).
 _Avoid_: Inbox générique, badge seul, toast marketing
 
 **Notification push**:
-Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** lui-même.
+Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** ni le **Rappel fin d’essai** eux-mêmes.
 _Avoid_: Rappel, toast in-app, badge seul
 
 **Jour zéro**:

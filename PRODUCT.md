@@ -38,7 +38,7 @@ Suivi multi-pistes (cigarette + verre) local-first : +1 immédiat, undo par pist
 - Pas de raccourci PWA « +1 verre » pour l’instant.
 - UI en français. Onboarding Coach opt-in sous le hero (substance, conso/jour, mode, pourquoi + prix) ; carnet utilisable sans Coach. Réglages Coach complets via **Modifier** (feuille) avec effet J+1 (pending).
 - Page **Confidentialité** (`privacy.html`) : carnet local + sync si compte ; aucun audio stocké par l’app ; Coach optionnel = résumé limité → Edge / modèle, réponse = IDs d’actions. Lien depuis l’accueil.
-- **Notification push** (Web Push) : **go** sur Android Chrome PWA avec **Compte** (app fermée prouvée en spike CONSO-20 / 46). Payload minimal ; multi-appareils. Sans Compte ou permission refusée → pas de push ; les **Rappels** pourront se montrer au moins à l’ouverture (CONSO-33). iOS hors critère.
+- **Notification push** (Web Push) : **go** sur Android Chrome PWA avec **Compte** (app fermée prouvée en spike CONSO-20 / 46). Payload minimal ; multi-appareils. Sans Compte ou permission refusée → pas de push ; les **Rappels** se montrent au moins à l’ouverture (CONSO-33). **Rappel fin d’essai** (CONSO-34) : push seulement après opt-in explicite sur l’**Essai** chronométré ; sinon repli ouverture. iOS hors critère.
 
 **Hors scope actuel (README)**
 - Programme d’arrêt imposé, polish iOS poussé, stats avancées. UI Coach / Dictée / CRUD Rappels produit : tickets suivants.
