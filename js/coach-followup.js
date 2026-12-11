@@ -33,12 +33,23 @@ const VERDICT_SET = new Set(Object.keys(VERDICT_LABELS));
  * @property {number} updatedAt
  */
 
+/** @typedef {'checkin'|'habitude'|'anticipation'} RappelKind */
+
+/** @type {RappelKind[]} */
+export const RAPPEL_KINDS = ['checkin', 'habitude', 'anticipation'];
+
+const KIND_SET = new Set(RAPPEL_KINDS);
+
+export const MAX_RAPPELS = 3;
+
 /**
  * @typedef {object} CoachRappel
  * @property {string} id
+ * @property {RappelKind} kind
  * @property {string} label
  * @property {number} minuteOfDay
  * @property {boolean} enabled
+ * @property {string} [lastAckLocalDate]
  * @property {number} updatedAt
  */
 
@@ -161,22 +172,85 @@ export function idsListePersoFromRetours(retours) {
 
 /**
  * @param {ReturnType<typeof createMemoryRappelStore>} store
- * @param {{ label: string, minuteOfDay: number, enabled?: boolean, id?: string }} input
+ * @param {{
+ *   label: string,
+ *   minuteOfDay: number,
+ *   kind: string,
+ *   enabled?: boolean,
+ *   id?: string,
+ *   lastAckLocalDate?: string,
+ * }} input
  */
 export async function upsertRappel(store, input, now = Date.now()) {
   const minute = Number(input.minuteOfDay);
   if (!Number.isFinite(minute) || minute < 0 || minute >= 1440) {
     throw new Error('minuteOfDay invalide');
   }
+  const kind = String(input.kind || '');
+  if (!KIND_SET.has(kind)) {
+    throw new Error('kind invalide');
+  }
+  const id = input.id || newCoachId();
+  const existing = await store.list();
+  const isUpdate = existing.some((r) => r.id === id);
+  if (!isUpdate && existing.length >= MAX_RAPPELS) {
+    throw new Error('plafond rappels');
+  }
   /** @type {CoachRappel} */
   const row = {
-    id: input.id || newCoachId(),
+    id,
+    kind: /** @type {RappelKind} */ (kind),
     label: String(input.label || ''),
     minuteOfDay: minute,
     enabled: input.enabled !== false,
     updatedAt: now,
   };
+  const prev = existing.find((r) => r.id === id);
+  const ack =
+    input.lastAckLocalDate != null
+      ? String(input.lastAckLocalDate)
+      : prev?.lastAckLocalDate;
+  if (ack) row.lastAckLocalDate = ack;
   return store.put(row);
+}
+
+/**
+ * @param {Array<CoachRappel|object>} rappels
+ * @param {{ minuteOfDay: number, localDate: string }} clock
+ * @returns {CoachRappel[]}
+ */
+export function listDueRappels(rappels, clock) {
+  const minute = Number(clock.minuteOfDay);
+  const localDate = String(clock.localDate || '');
+  return (rappels || []).filter((r) => {
+    if (!r || r.enabled === false) return false;
+    if (Number(r.minuteOfDay) > minute) return false;
+    if (r.lastAckLocalDate && String(r.lastAckLocalDate) === localDate) return false;
+    return true;
+  });
+}
+
+/**
+ * @param {ReturnType<typeof createMemoryRappelStore>} store
+ * @param {string} id
+ * @param {string} localDate
+ */
+export async function acknowledgeRappel(store, id, localDate, now = Date.now()) {
+  const rows = await store.list();
+  const cur = rows.find((r) => r.id === id);
+  if (!cur) throw new Error('rappel introuvable');
+  return upsertRappel(
+    store,
+    {
+      id: cur.id,
+      kind: cur.kind || 'checkin',
+      label: cur.label,
+      minuteOfDay: cur.minuteOfDay,
+      enabled: cur.enabled,
+      lastAckLocalDate: String(localDate),
+    },
+    now,
+  );
 }
 
 export const syncRetours = syncCollection;

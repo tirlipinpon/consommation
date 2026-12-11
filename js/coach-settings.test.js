@@ -13,6 +13,7 @@ import {
   cancelPending,
   formatLocalDate,
   getEffectiveProfile,
+  localMinuteOfDay,
   schedulePending,
 } from './coach-settings.js';
 
@@ -39,6 +40,13 @@ test('formatLocalDate : jour civil dans le fuseau', () => {
   const ms = Date.UTC(2026, 2, 10, 23, 30, 0);
   assert.equal(formatLocalDate(ms, 'Europe/Paris'), '2026-03-11');
   assert.equal(formatLocalDate(ms, 'UTC'), '2026-03-10');
+});
+
+test('localMinuteOfDay : minutes depuis minuit fuseau', () => {
+  // 2026-03-10 23:30 UTC → 00:30 à Paris
+  const ms = Date.UTC(2026, 2, 10, 23, 30, 0);
+  assert.equal(localMinuteOfDay(ms, 'Europe/Paris'), 30);
+  assert.equal(localMinuteOfDay(ms, 'UTC'), 23 * 60 + 30);
 });
 
 test('schedulePending : écrit pending, actif inchangé', async () => {

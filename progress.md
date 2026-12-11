@@ -1,35 +1,35 @@
-﻿# Progress — /ship-ticket CONSO-32
+﻿# Progress — /ship-ticket CONSO-33
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-11 09:35
+Dernière mise à jour — 2026-12-11 10:15
 
 ## Étapes prévues
 
-- [x] Choisir le ticket (CONSO-32)
-- [x] grill-with-docs — ADR 0010 + glossaire
-- [x] to-spec — CONSO-32
-- [x] to-tickets — CONSO-69 → CONSO-70
-- [x] prototype A (anneau plein écran)
-- [x] STOP variante — **A**
-- [ ] /impeccable (polish A)
+- [x] Choisir le ticket (CONSO-33)
+- [x] grill-with-docs — ADR 0011 + glossaire
+- [x] to-spec — CONSO-33
+- [x] to-tickets — CONSO-71 → CONSO-72
+- [x] prototype A/B/C (rappels)
+- [x] STOP validation variante — **A**
+- [x] /impeccable sur A
 - [ ] implement-spec + PR develop
 - [ ] code-review
-- [ ] Merge develop
-- [ ] Vérif browser + clôture Jira
+- [ ] Merge develop + vérif browser
+- [ ] Jira Terminé
 
 ## Étape actuelle
 
-Étape 6/10 — /impeccable sur variante A, puis implement-spec
+Étape 7/10 — implement-spec : data + UI CRUD + dus (branche feature/conso-33-rappels).
 
 ## Dernier résultat utile
 
-Variante **A** validée (anneau + verdicts empilés). Spec CONSO-32 ; graphe CONSO-69 → CONSO-70.
+Tests followup verts (kind, plafond 3, due, ack). UI feuille + bannière branchées dashboard. Migration Supabase kind/ack.
 
 ## Prochaine action
 
-Polish impeccable sur A, puis branche develop + TDD (CONSO-69/70).
+Commit, PR → develop, revue, merge, vérif browser.
 
 ## Blocages
 

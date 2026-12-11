@@ -2773,6 +2773,128 @@ a {
   background: rgba(255, 250, 243, 0.95);
 }
 
+/* —— Rappels (CONSO-33 / variante A) —— */
+.coach-rappels-due {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card, rgba(255, 252, 246, 0.72));
+  padding: 0.95rem 1.05rem 1rem;
+  margin-bottom: 0.65rem;
+}
+.coach-rappels-due-title {
+  margin: 0 0 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.coach-rappels-due-lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+  line-height: 1.4;
+}
+.coach-rappels-due-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+.coach-rappels-due-item:first-of-type {
+  border-top: none;
+  padding-top: 0.15rem;
+}
+.coach-rappels-due-item .btn {
+  flex-shrink: 0;
+  border-radius: 999px;
+  min-height: 2.5rem;
+}
+.coach-rappels-kind {
+  font-size: 0.8rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.68));
+}
+.coach-rappels-label {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.coach-rappels-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  color: var(--ink-soft, rgba(26, 58, 50, 0.7));
+}
+.coach-rappels-manage,
+.coach-rappels-manage-entry {
+  width: 100%;
+  margin-top: 0.55rem;
+  border-radius: 999px;
+  min-height: 2.75rem;
+}
+.coach-rappels-manage-entry {
+  margin-bottom: 0.55rem;
+}
+.coach-rappels-empty {
+  margin: 0.5rem 0 0;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  color: var(--ink-soft, rgba(26, 58, 50, 0.72));
+  font-size: 0.92rem;
+}
+.coach-rappels-list {
+  margin-top: 0.35rem;
+}
+.coach-rappels-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.coach-rappels-row .btn {
+  border-radius: 999px;
+  min-height: 2.5rem;
+}
+.coach-rappels-form {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+.coach-rappels-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.coach-rappels-form input,
+.coach-rappels-form select {
+  font: inherit;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-cream, #fffaf3);
+  color: var(--ink);
+  min-height: 2.75rem;
+}
+.coach-rappels-form input:focus-visible,
+.coach-rappels-form select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.coach-rappels-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 0.45rem;
+  grid-template-columns: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

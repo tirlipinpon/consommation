@@ -113,8 +113,12 @@ IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_pe
 _Avoid_: Custom tips free-text, catalogue éditable utilisateur, perso = seulement IDs hors catalogue
 
 **Rappel**:
-Intention planifiée du **Coach** (libellé, moment, activé ou non) — check-in, habitude, anticipation, ou fin d’essai ponctuelle. Peut être livré à l’ouverture de l’app et/ou via **Notification push**.
-_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app
+Intention récurrente du **Coach** (libellé, heure du **Jour local**, activé ou non), typée `checkin` | `habitude` | `anticipation`. Au plus trois **Rappels** au total. Distinct du `rappelAt` optionnel d’un **Plan** et du rappel fin d’**Essai** ponctuel (autre story).
+_Avoid_: Alarm générique, notification (le canal), cron, **Minuteur** in-app, rappelAt de Plan
+
+**Rappel dû**:
+**Rappel** activé dont l’heure du **Jour local** est passée et qui n’a pas encore été acquitté ce jour — à montrer au moins à l’ouverture de l’app (repli si pas de **Notification push**).
+_Avoid_: Inbox générique, badge seul, toast marketing
 
 **Notification push**:
 Livraison système d’un message alors que l’app est fermée (Web Push + service worker), réservée aux utilisateurs avec **Compte**. Ce n’est pas le **Rappel** lui-même.
