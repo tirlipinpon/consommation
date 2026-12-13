@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1a3a32" />
+    <meta name="description" content="Outils admin Consommation" />
+    <title>Outils admin — Consommation</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("conso-theme");
+          if (t !== "dark" && t !== "light") {
+            t =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          }
+          document.documentElement.setAttribute("data-theme", t);
+          if (t === "dark") {
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", "#141f1c");
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <main class="app admin-app">
+      <header class="app-header">
+        <p class="muted admin-back">
+          <a href="./index.html">← Accueil</a>
+        </p>
+        <h1 class="brand admin-brand">Outils admin</h1>
+        <p class="muted" id="admin-blurb">Surface opérateur · hors parcours carnet</p>
+      </header>
+
+      <div id="admin-refus" class="section admin-refus" hidden>
+        <h2>Accès refusé</h2>
+        <p class="muted" id="admin-refus-msg">
+          Ce compte n’a pas accès aux outils admin.
+        </p>
+        <p><a class="btn" href="./index.html">Retour à l’accueil</a></p>
+      </div>
+
+      <div id="admin-hub" hidden>
+        <div class="admin-tabs" role="tablist" aria-label="Sections outils">
+          <button
+            type="button"
+            class="admin-tab"
+            role="tab"
+            id="tab-demo"
+            data-admin-tab="demo"
+            aria-selected="true"
+            aria-controls="panel-demo"
+          >
+            Démo
+          </button>
+          <button
+            type="button"
+            class="admin-tab"
+            role="tab"
+            id="tab-push"
+            data-admin-tab="push"
+            aria-selected="false"
+            aria-controls="panel-push"
+          >
+            Push
+          </button>
+          <button type="button" class="admin-tab" role="tab" disabled>
+            IA
+          </button>
+          <button type="button" class="admin-tab" role="tab" disabled>
+            Tokens
+          </button>
+          <button type="button" class="admin-tab" role="tab" disabled>
+            Opt-in
+          </button>
+        </div>
+
+        <section
+          class="section admin-panel"
+          id="panel-demo"
+          role="tabpanel"
+          aria-labelledby="tab-demo"
+        >
+          <h2>Données démo</h2>
+          <p class="admin-demo-count" id="admin-demo-count" aria-live="polite">0</p>
+          <p class="muted">
+            Événements <code>origin: demo</code> · hors sync · invisibles dans le
+            carnet.
+          </p>
+          <div class="actions-row">
+            <button class="btn btn-primary" id="admin-demo-add" type="button">
+              Ajouter la démo
+            </button>
+            <button class="btn" id="admin-demo-rollback" type="button" disabled>
+              Retirer la démo
+            </button>
+          </div>
+        </section>
+
+        <section
+          class="section admin-panel"
+          id="panel-push"
+          role="tabpanel"
+          aria-labelledby="tab-push"
+          hidden
+        >
+          <h2>Push test</h2>
+          <p class="muted">Spike Notification push (test Android, app fermée).</p>
+          <div class="actions-row">
+            <button class="btn" id="admin-push-enable" type="button">
+              Activer les notifs (test)
+            </button>
+            <button class="btn btn-primary" id="admin-push-send" type="button">
+              Envoyer un push test
+            </button>
+          </div>
+          <p class="muted" id="admin-push-status" role="status"></p>
+        </section>
+      </div>
+    </main>
+    <div class="toast" id="toast" hidden role="status"></div>
+    <script src="./vendor/supabase.min.js"></script>
+    <script type="module" src="./js/admin-app.js"></script>
+  </body>
+</html>
