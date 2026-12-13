@@ -131,6 +131,90 @@ async function recordCallLog(
   if (error) console.error("call_log insert", error);
 }
 
+/** Compte les réussites du jour. Repli sur l’ancien drapeau si la migration n’est pas là. */
+async function readEnvieQuota(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  substance: string,
+  localDate: string,
+): Promise<{ max: number; count: number; legacy: boolean }> {
+  const maxQuery = await admin
+    .from("coach_ai_feature_config")
+    .select("quota_max")
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .maybeSingle();
+  if (maxQuery.error) {
+    const legacy = await admin
+      .from("coach_ai_quota")
+      .select("user_id")
+      .eq("user_id", userId)
+      .eq("substance", substance)
+      .eq("local_date", localDate)
+      .maybeSingle();
+    return { max: 1, count: legacy.data ? 1 : 0, legacy: true };
+  }
+  const max = maxQuery.data?.quota_max == null ? 1 : Number(maxQuery.data.quota_max);
+  const row = await admin
+    .from("coach_ai_quota")
+    .select("success_count")
+    .eq("user_id", userId)
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .eq("scope_key", substance)
+    .eq("window_key", localDate)
+    .maybeSingle();
+  if (row.error) {
+    const legacy = await admin
+      .from("coach_ai_quota")
+      .select("user_id")
+      .eq("user_id", userId)
+      .eq("substance", substance)
+      .eq("local_date", localDate)
+      .maybeSingle();
+    return { max: 1, count: legacy.data ? 1 : 0, legacy: true };
+  }
+  return { max, count: row.data?.success_count ?? 0, legacy: false };
+}
+
+async function markEnvieSuccess(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  substance: string,
+  localDate: string,
+  previousCount: number,
+  legacy: boolean,
+) {
+  if (legacy) {
+    const { error } = await admin.from("coach_ai_quota").insert({
+      user_id: userId,
+      substance,
+      local_date: localDate,
+    });
+    if (error) console.error("quota insert", error);
+    return;
+  }
+  if (previousCount <= 0) {
+    const { error } = await admin.from("coach_ai_quota").insert({
+      user_id: userId,
+      substance,
+      local_date: localDate,
+      feature_key: ENVIE_PROPOSE_FEATURE,
+      scope_key: substance,
+      window_key: localDate,
+      success_count: 1,
+    });
+    if (error) console.error("quota insert", error);
+    return;
+  }
+  const { error } = await admin
+    .from("coach_ai_quota")
+    .update({ success_count: previousCount + 1 })
+    .eq("user_id", userId)
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .eq("scope_key", substance)
+    .eq("window_key", localDate);
+  if (error) console.error("quota update", error);
+}
+
 type GenerationResult =
   | {
     ok: true;
@@ -312,18 +396,30 @@ Deno.serve(async (req) => {
     return json(200, { ids: idemRow.response_ids });
   }
 
-  const { data: quotaRow } = await admin
-    .from("coach_ai_quota")
-    .select("user_id")
-    .eq("user_id", userId)
-    .eq("substance", summary.substance)
-    .eq("local_date", summary.localDate)
-    .maybeSingle();
-  if (quotaRow) {
+  const feature = await loadEnvieFeature(admin);
+  const quota = await readEnvieQuota(
+    admin,
+    userId,
+    summary.substance,
+    summary.localDate,
+  );
+  if (quota.count >= quota.max) {
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: feature.model,
+        promptVersion: feature.prompt.version,
+        tokensIn: 0,
+        tokensOut: 0,
+        status: "quota_exhausted",
+        durationMs: null,
+      }),
+    );
     return json(429, { error: "quota_exhausted", ids: [] });
   }
-
-  const feature = await loadEnvieFeature(admin);
   let gen: GenerationResult;
   try {
     gen = await runEnvieGeneration(summary, feature);
@@ -395,14 +491,14 @@ Deno.serve(async (req) => {
     return json(500, { error: "idempotency_store_failed" });
   }
 
-  const { error: quotaErr } = await admin.from("coach_ai_quota").insert({
-    user_id: userId,
-    substance: summary.substance,
-    local_date: summary.localDate,
-  });
-  if (quotaErr) {
-    console.error("quota insert", quotaErr);
-  }
+  await markEnvieSuccess(
+    admin,
+    userId,
+    summary.substance,
+    summary.localDate,
+    quota.count,
+    quota.legacy,
+  );
 
   return json(200, { ids });
 });

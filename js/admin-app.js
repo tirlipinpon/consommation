@@ -14,6 +14,8 @@ import {
   vapidPublicKeyBytes,
 } from './push-api.js';
 import { bindThemeToggle } from './theme.js';
+import { presentQuotaLine } from './coach-ai-quota.js';
+import { requestAdminQuotas } from './admin-ai-quota.js';
 
 const toastEl = document.getElementById('toast');
 const refusEl = document.getElementById('admin-refus');
@@ -100,6 +102,97 @@ function showTab(id) {
     const on = panel.id === `panel-${id}`;
     /** @type {HTMLElement} */ (panel).hidden = !on;
   });
+  if (id === 'tokens') loadQuotaTable().catch(() => {});
+}
+
+const quotaStatus = document.getElementById('admin-quota-status');
+const quotaBody = document.getElementById('admin-quota-body');
+const quotaScroll = document.querySelector('.admin-quota-scroll');
+
+function setQuotaStatus(msg) {
+  if (quotaStatus) quotaStatus.textContent = msg;
+}
+
+/**
+ * @param {{ featureKey: string, label: string, window: string, successes: number, max: number, costLabel: string }[]} rows
+ */
+function renderQuotaRows(rows) {
+  if (!quotaBody) return;
+  quotaBody.replaceChildren();
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.textContent = row.label;
+    const win = document.createElement('td');
+    win.textContent = row.window;
+    const ok = document.createElement('td');
+    ok.textContent = String(row.successes);
+    const cost = document.createElement('td');
+    cost.textContent = row.costLabel;
+    const maxCell = document.createElement('td');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '999';
+    input.step = '1';
+    input.value = String(row.max);
+    input.setAttribute('aria-label', `Plafond ${row.label}`);
+    input.addEventListener('change', () => {
+      const next = Number(input.value);
+      const previous = row.max;
+      if (!Number.isInteger(next) || next < 0) {
+        input.value = String(previous);
+        return;
+      }
+      input.disabled = true;
+      requestAdminQuotas('set', { featureKey: row.featureKey, quotaMax: next })
+        .then(({ status, body }) => {
+          if (status === 200 && Array.isArray(body?.lines)) {
+            renderQuotaRows(body.lines.map(presentQuotaLine));
+            setQuotaStatus('');
+            toast('Plafond enregistré');
+            return;
+          }
+          input.value = String(previous);
+          setQuotaStatus('Le plafond n’a pas été enregistré.');
+          toast('Enregistrement impossible');
+        })
+        .catch(() => {
+          input.value = String(previous);
+          setQuotaStatus('Hors ligne — le plafond n’a pas changé.');
+          toast('Hors ligne');
+        })
+        .finally(() => {
+          input.disabled = false;
+        });
+    });
+    maxCell.append(input);
+    tr.append(name, win, ok, cost, maxCell);
+    quotaBody.append(tr);
+  }
+}
+
+async function loadQuotaTable() {
+  if (!quotaBody) return;
+  setQuotaStatus('Lecture des plafonds…');
+  quotaBody.replaceChildren();
+  if (quotaScroll) quotaScroll.hidden = true;
+  try {
+    const { status, body } = await requestAdminQuotas('read');
+    if (status === 200 && Array.isArray(body?.lines)) {
+      renderQuotaRows(body.lines.map(presentQuotaLine));
+      if (quotaScroll) quotaScroll.hidden = false;
+      setQuotaStatus(body.lines.length ? '' : 'Aucun plafond configuré.');
+      return;
+    }
+    setQuotaStatus(
+      status === 403
+        ? 'Ce compte ne peut pas lire les plafonds.'
+        : 'Impossible de lire les plafonds.',
+    );
+  } catch {
+    setQuotaStatus('Hors ligne — les plafonds ne sont pas affichés.');
+  }
 }
 
 /**
