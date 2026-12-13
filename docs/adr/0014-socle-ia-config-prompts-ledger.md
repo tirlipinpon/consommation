@@ -1,6 +1,6 @@
 # Socle IA : config par feature, prompts versionnés, journal d’appels
 
-Les appels modèle du **Coach** (aujourd’hui « J’ai envie » via Edge `coach-propose`) passent par un **Socle IA** côté serveur : une **Fonctionnalité IA** a une config (modèle, limites, outils autorisés), un **Prompt versionné**, et chaque tentative est une ligne du **Journal d’appels IA** (tokens, coût estimé, statut, `prompt_version`) **sans** `texteValide` ni note perso. La **génération** et les **embeddings** sont deux runners distincts ; le **Quota IA** produit reste sur `coach_ai_quota` / idempotence, tandis que le journal est la source unique pour les budgets multi-features (CONSO-94). ADR 0002 reste vrai (Edge + OpenAI, réponse IDs only) ; ce socle remplace le prompt inline et l’absence de traçabilité.
+Les appels modèle du **Coach** (aujourd’hui « J’ai envie » via Edge `coach-propose`) passent par un **Socle IA** côté serveur : une **Fonctionnalité IA** a une config (modèle, limites, outils autorisés), un **Prompt versionné**, et chaque tentative est une ligne du **Journal d’appels IA** (tokens, coût estimé, statut, `prompt_version`) **sans** `texteValide` ni note perso. La **génération** et les **embeddings** sont deux runners distincts ; le **Quota IA** produit reste sur `coach_ai_quota` / idempotence, tandis que le journal est la source unique du coût affiché (le plafond qui bloque est le **Quota IA**, ADR 0016). ADR 0002 reste vrai (Edge + OpenAI, réponse IDs only) ; ce socle remplace le prompt inline et l’absence de traçabilité.
 
 ## Considered Options
 

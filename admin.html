@@ -83,7 +83,15 @@
           <button type="button" class="admin-tab" role="tab" disabled>
             IA
           </button>
-          <button type="button" class="admin-tab" role="tab" disabled>
+          <button
+            type="button"
+            class="admin-tab"
+            role="tab"
+            id="tab-tokens"
+            data-admin-tab="tokens"
+            aria-selected="false"
+            aria-controls="panel-tokens"
+          >
             Tokens
           </button>
           <button type="button" class="admin-tab" role="tab" disabled>
@@ -131,6 +139,34 @@
             </button>
           </div>
           <p class="muted" id="admin-push-status" role="status"></p>
+        </section>
+
+        <section
+          class="section admin-panel"
+          id="panel-tokens"
+          role="tabpanel"
+          aria-labelledby="tab-tokens"
+          hidden
+        >
+          <h2>Journal</h2>
+          <p class="muted" id="admin-quota-note">
+            Règle par personne. Les réussites comptent tout le monde sur ta fenêtre.
+          </p>
+          <p class="muted" id="admin-quota-status" role="status"></p>
+          <div class="admin-quota-scroll">
+            <table class="admin-quota-table">
+              <thead>
+                <tr>
+                  <th>Fonction</th>
+                  <th>Fenêtre</th>
+                  <th>Réussites</th>
+                  <th>Coût estimé</th>
+                  <th>Plafond / personne</th>
+                </tr>
+              </thead>
+              <tbody id="admin-quota-body"></tbody>
+            </table>
+          </div>
         </section>
       </div>
     </main>
