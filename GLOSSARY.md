@@ -68,6 +68,18 @@ _Avoid_: Streak gamifié, 7 jours d’événements, réussite entité séparée
 Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
 _Avoid_: Account cloud obligatoire, user profile métier
 
+**Outils admin**:
+Surface opérateur (hors parcours carnet / coach) pour données démo, socle IA, journal tokens, opt-in / effacement et push test. Entrée depuis **Compte** seulement si session admin ; page dédiée, pas un menu bas dans l’app.
+_Avoid_: Menu bas admin, réglages utilisateur, Profil coach
+
+**Page admin**:
+Page séparée (`admin.html`) qui porte les **Outils admin**. Même **Compte** Supabase ; refus explicite si non admin.
+_Avoid_: Onglet dans index, second produit, second login
+
+**Données démo**:
+Événements locaux marqués `origin: demo`, hors **Sync**, destinés aux tests opérateur. Invisibles dans le **Carnet** ; ajout / retrait et preuve (compteur) seulement via les **Outils admin**.
+_Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
+
 **Sync**:
 Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Le local reste utilisable hors ligne.
 _Avoid_: Backup seul, « toujours online »
