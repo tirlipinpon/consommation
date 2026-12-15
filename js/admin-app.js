@@ -16,6 +16,7 @@ import {
 import { bindThemeToggle } from './theme.js';
 import { presentQuotaLine } from './coach-ai-quota.js';
 import { requestAdminQuotas } from './admin-ai-quota.js';
+import { mountAdminModelRates } from './admin-model-rates-ui.js';
 
 const toastEl = document.getElementById('toast');
 const refusEl = document.getElementById('admin-refus');
@@ -102,8 +103,19 @@ function showTab(id) {
     const on = panel.id === `panel-${id}`;
     /** @type {HTMLElement} */ (panel).hidden = !on;
   });
-  if (id === 'tokens') loadQuotaTable().catch(() => {});
+  if (id === 'tokens') {
+    loadQuotaTable().catch(() => {});
+    modelRatesUi?.load().catch(() => {});
+  }
 }
+
+const ratesRoot = document.getElementById('admin-rates-root');
+const modelRatesUi = ratesRoot
+  ? mountAdminModelRates({
+      root: ratesRoot,
+      toast: (msg) => toast(msg),
+    })
+  : null;
 
 const quotaStatus = document.getElementById('admin-quota-status');
 const quotaBody = document.getElementById('admin-quota-body');

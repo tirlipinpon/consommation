@@ -1,35 +1,34 @@
-﻿# Progress — /ship-ticket CONSO-137 (prérequis IA)
+﻿# Progress — /ship-ticket CONSO-130 (tarif modèle)
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 13:50
+Dernière mise à jour — 2026-12-15 14:22
 
 ## Étapes prévues
 
-- [x] Trancher branchement IA (grill + ADR 0021 + glossaire Runner OpenAI)
-- [x] Spec + résumé parcours (GitHub #77)
-- [x] Tranches Jira : CONSO-137 / 138 ; CONSO-130 bloqué + réécrit
-- [x] Prototype sauté — Edge sans écran à juger
-- [x] STOP variante sauté
-- [x] /impeccable sauté
-- [ ] implement-spec + TDD + PR develop (CONSO-138)
-- [ ] Revue
+- [x] Trancher décisions tarif modèle (grill + ADR 0022 + glossaire Tarif modèle)
+- [x] Spec + résumé parcours (GitHub #79)
+- [x] Tranches Jira : CONSO-139 Data → CONSO-140 Edge → CONSO-141 FE
+- [x] Prototype Tokens A + tri colonnes (validé)
+- [x] /impeccable sur variante A
+- [x] implement-spec + TDD (branche feature/conso-130-tarif-modele)
+- [ ] Revue + PR develop + CI
 - [ ] Merge develop
-- [ ] Vérif Edge envie + seed model_pricing
-- [ ] Proposer le prochain ticket (CONSO-130 une fois débloqué)
+- [ ] Vérif browser / admin Tokens
+- [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 7/11 — implement-spec (branche depuis develop, TDD runner).
+Étape 8–9/11 — PR / merge develop.
 
 ## Dernier résultat utile
 
-CONSO-137 / 138 En cours. CONSO-130 → Selected, bloqué par 137. Spec [#77](https://github.com/tirlipinpon/consommation/issues/77). ADR 0021.
+Variante A + tri ; table `coach_ai_model_rates` poussée ; Edges `admin-ai-rates` + `coach-propose` déployées ; UI Tokens branchée ; tests Socle verts.
 
 ## Prochaine action
 
-Branche `feature/conso-137-runner-openai` depuis develop à jour ; TDD runner + migration envie + seed.
+Push + PR `--base develop` → CI smoke → merge → vérif Tokens.
 
 ## Blocages
 

@@ -22,6 +22,8 @@ const CHAT_RATES_PER_M: Record<string, { in: number; out: number }> = {
   default: { in: 0.15, out: 0.6 },
 };
 
+export const MODEL_PRICE_ABSURD_MAX_USD = 1000;
+
 function applyPlaceholders(
   template: string,
   input: {
@@ -117,7 +119,70 @@ export function parseModelPricingJson(
   if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
     return { ok: false, error: "invalid_json" };
   }
+  if (inn > MODEL_PRICE_ABSURD_MAX_USD || out > MODEL_PRICE_ABSURD_MAX_USD) {
+    return { ok: false, error: "absurd_price" };
+  }
   return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
+}
+
+export function bootstrapChatRates(model: string): { in: number; out: number } {
+  return CHAT_RATES_PER_M[model] || CHAT_RATES_PER_M.default;
+}
+
+export function resolveChatRates(
+  model: string,
+  stored: { in: number; out: number } | null | undefined,
+): { in: number; out: number; source: "stored" | "bootstrap" } {
+  if (
+    stored &&
+    Number.isFinite(Number(stored.in)) &&
+    Number.isFinite(Number(stored.out))
+  ) {
+    return { in: Number(stored.in), out: Number(stored.out), source: "stored" };
+  }
+  const boot = bootstrapChatRates(model);
+  return { in: boot.in, out: boot.out, source: "bootstrap" };
+}
+
+export function needsLazyModelPricing(
+  stored: { in: number; out: number } | null | undefined,
+): boolean {
+  return stored == null;
+}
+
+export function utcRateDate(d: Date = new Date()): string {
+  return d.toISOString().slice(0, 10);
+}
+
+export function renderModelPricingUserTemplate(
+  template: string,
+  model: string,
+): string {
+  return String(template || "").replaceAll("{{model}}", String(model || ""));
+}
+
+export function sortModelRateRows<
+  T extends {
+    model: string;
+    inPerMillionUsd: number;
+    outPerMillionUsd: number;
+    rateDate: string;
+  },
+>(
+  rows: T[],
+  key: "model" | "inPerMillionUsd" | "outPerMillionUsd" | "rateDate",
+  dir: "asc" | "desc",
+): T[] {
+  const mul = dir === "asc" ? 1 : -1;
+  return [...(rows || [])].sort((a, b) => {
+    let cmp = 0;
+    if (key === "model" || key === "rateDate") {
+      cmp = String(a[key] || "").localeCompare(String(b[key] || ""), "fr");
+    } else {
+      cmp = Number(a[key]) - Number(b[key]);
+    }
+    return cmp * mul;
+  });
 }
 
 export type OpenAiChatResult =
@@ -251,8 +316,11 @@ export function estimateChatCostUsd(p: {
   model: string;
   tokensIn: number;
   tokensOut: number;
+  rates?: { in: number; out: number } | null;
 }): number {
-  const rates = CHAT_RATES_PER_M[p.model] || CHAT_RATES_PER_M.default;
+  const rates = p.rates
+    ? { in: Number(p.rates.in), out: Number(p.rates.out) }
+    : bootstrapChatRates(p.model);
   const tin = Math.max(0, Number(p.tokensIn) || 0);
   const tout = Math.max(0, Number(p.tokensOut) || 0);
   return (tin / 1_000_000) * rates.in + (tout / 1_000_000) * rates.out;
@@ -269,6 +337,7 @@ export function shapeCallLogRow(input: {
   estimatedCostUsd?: number | null;
   durationMs?: number | null;
   status: string;
+  rates?: { in: number; out: number } | null;
 }): Record<string, unknown> {
   const tokensIn = input.tokensIn == null ? null : Number(input.tokensIn);
   const tokensOut = input.tokensOut == null ? null : Number(input.tokensOut);
@@ -280,6 +349,7 @@ export function shapeCallLogRow(input: {
         model,
         tokensIn: tokensIn || 0,
         tokensOut: tokensOut || 0,
+        rates: input.rates || null,
       });
   return {
     user_id: String(input.userId || ""),

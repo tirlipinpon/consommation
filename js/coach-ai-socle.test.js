@@ -8,13 +8,18 @@ import {
   assertToolsAllowed,
   buildEnvieUserPrompt,
   estimateChatCostUsd,
+  needsLazyModelPricing,
   parseModelIdsJson,
   parseModelPricingJson,
+  renderModelPricingUserTemplate,
   renderUserTemplate,
+  resolveChatRates,
   resolveFeatureConfig,
   runOpenAiChatCompletion,
   shapeCallLogRow,
   shapeEmbeddingCallLog,
+  sortModelRateRows,
+  utcRateDate,
 } from './coach-ai-socle.js';
 
 test('buildEnvieUserPrompt: inclut substance et ids autorisés, pas d’outil inventé', () => {
@@ -341,6 +346,74 @@ test('parseModelPricingJson: deux nombres OK ; invalide → erreur', () => {
   assert.equal(
     parseModelPricingJson('{"in_per_million_usd":-1,"out_per_million_usd":0.6}').ok,
     false,
+  );
+  assert.equal(
+    parseModelPricingJson('{"in_per_million_usd":1001,"out_per_million_usd":0.6}')
+      .ok,
+    false,
+  );
+  assert.equal(
+    parseModelPricingJson('{"in_per_million_usd":1001,"out_per_million_usd":0.6}')
+      .error,
+    'absurd_price',
+  );
+});
+
+test('resolveChatRates: stocké sinon bootstrap', () => {
+  assert.deepEqual(resolveChatRates('gpt-4o-mini', { in: 0.2, out: 0.8 }), {
+    in: 0.2,
+    out: 0.8,
+    source: 'stored',
+  });
+  assert.equal(resolveChatRates('gpt-4o-mini', null).source, 'bootstrap');
+  assert.equal(resolveChatRates('gpt-4o-mini', null).in, 0.15);
+});
+
+test('estimateChatCostUsd: préfère rates injectés au bootstrap', () => {
+  const withStored = estimateChatCostUsd({
+    model: 'gpt-4o-mini',
+    tokensIn: 1_000_000,
+    tokensOut: 0,
+    rates: { in: 0.5, out: 2 },
+  });
+  assert.equal(withStored, 0.5);
+  const boot = estimateChatCostUsd({
+    model: 'gpt-4o-mini',
+    tokensIn: 1_000_000,
+    tokensOut: 0,
+  });
+  assert.equal(boot, 0.15);
+});
+
+test('needsLazyModelPricing: seulement si aucun tarif stocké', () => {
+  assert.equal(needsLazyModelPricing(null), true);
+  assert.equal(needsLazyModelPricing(undefined), true);
+  assert.equal(needsLazyModelPricing({ in: 0.1, out: 0.2 }), false);
+});
+
+test('sortModelRateRows: asc/desc sur modèle et prix', () => {
+  const rows = [
+    { model: 'b', inPerMillionUsd: 0.3, outPerMillionUsd: 1, rateDate: '2026-12-14' },
+    { model: 'a', inPerMillionUsd: 0.1, outPerMillionUsd: 2, rateDate: '2026-12-15' },
+  ];
+  assert.deepEqual(
+    sortModelRateRows(rows, 'model', 'asc').map((r) => r.model),
+    ['a', 'b'],
+  );
+  assert.deepEqual(
+    sortModelRateRows(rows, 'inPerMillionUsd', 'desc').map((r) => r.model),
+    ['b', 'a'],
+  );
+});
+
+test('utcRateDate: YYYY-MM-DD UTC', () => {
+  assert.equal(utcRateDate(new Date('2026-12-15T23:30:00Z')), '2026-12-15');
+});
+
+test('renderModelPricingUserTemplate: remplace {{model}}', () => {
+  assert.equal(
+    renderModelPricingUserTemplate('Prix de {{model}} ?', 'gpt-4o-mini'),
+    'Prix de gpt-4o-mini ?',
   );
 });
 

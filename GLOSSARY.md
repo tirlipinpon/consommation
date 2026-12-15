@@ -136,6 +136,10 @@ _Avoid_: Prompt inline non versionné, prompt côté client
 Ledger technique d’un appel (feature, modèle réel, version de **Prompt versionné**, tokens in/out, coût estimé, durée, statut), sans `texteValide` ni note perso. Il affiche le coût et ne décide pas du **Quota IA**.
 _Avoid_: Logs console seuls, seconde table de coûts, budget qui bloque, dump du résumé utilisateur
 
+**Tarif modèle**:
+Prix public courant (USD pour 1 million de tokens en entrée et en sortie) d’un modèle, stocké avec la date du jour UTC, utilisé pour estimer le coût d’une ligne du **Journal d’appels IA**. Bootstrap figé tant qu’aucun **Tarif modèle** n’existe ; rafraîchi via la **Fonctionnalité IA** `model_pricing` (bouton admin, ou filet si aucun tarif stocké).
+_Avoid_: Facture provider, budget qui bloque, confondre avec le **Quota IA**, tarif figé permanent dans le code
+
 **Dictée**:
 Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne stocke ni n’envoie l’audio ; le navigateur peut le traiter chez son fournisseur.
 _Avoid_: Enregistrement audio app, upload micro vers Supabase

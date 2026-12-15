@@ -17,6 +17,9 @@ const CHAT_RATES_PER_M = {
   default: { in: 0.15, out: 0.6 },
 };
 
+/** Au-delà : réponse model_pricing refusée (ADR 0022). */
+export const MODEL_PRICE_ABSURD_MAX_USD = 1000;
+
 /** Template seed v1 (placeholders) — source de vérité du Prompt versionné user. */
 export const ENVIE_USER_TEMPLATE_V1 = [
   "Tu aides quelqu'un qui a une envie de consommer.",
@@ -137,7 +140,75 @@ export function parseModelPricingJson(content) {
   if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
     return { ok: false, error: 'invalid_json' };
   }
+  if (inn > MODEL_PRICE_ABSURD_MAX_USD || out > MODEL_PRICE_ABSURD_MAX_USD) {
+    return { ok: false, error: 'absurd_price' };
+  }
   return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
+}
+
+/**
+ * @param {string} model
+ * @returns {{ in: number, out: number }}
+ */
+export function bootstrapChatRates(model) {
+  return CHAT_RATES_PER_M[model] || CHAT_RATES_PER_M.default;
+}
+
+/**
+ * @param {string} model
+ * @param {{ in: number, out: number } | null | undefined} stored
+ */
+export function resolveChatRates(model, stored) {
+  if (
+    stored &&
+    Number.isFinite(Number(stored.in)) &&
+    Number.isFinite(Number(stored.out))
+  ) {
+    return { in: Number(stored.in), out: Number(stored.out), source: 'stored' };
+  }
+  const boot = bootstrapChatRates(model);
+  return { in: boot.in, out: boot.out, source: 'bootstrap' };
+}
+
+/**
+ * Filet lazy : uniquement s’il n’existe aucune ligne Tarif modèle.
+ * @param {{ in: number, out: number } | null | undefined} stored
+ */
+export function needsLazyModelPricing(stored) {
+  return stored == null;
+}
+
+/**
+ * @param {Date} [d]
+ */
+export function utcRateDate(d = new Date()) {
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * @param {string} template
+ * @param {string} model
+ */
+export function renderModelPricingUserTemplate(template, model) {
+  return String(template || '').replaceAll('{{model}}', String(model || ''));
+}
+
+/**
+ * @param {Array<{ model: string, inPerMillionUsd: number, outPerMillionUsd: number, rateDate: string }>} rows
+ * @param {'model'|'inPerMillionUsd'|'outPerMillionUsd'|'rateDate'} key
+ * @param {'asc'|'desc'} dir
+ */
+export function sortModelRateRows(rows, key, dir) {
+  const mul = dir === 'asc' ? 1 : -1;
+  return [...(rows || [])].sort((a, b) => {
+    let cmp = 0;
+    if (key === 'model' || key === 'rateDate') {
+      cmp = String(a[key] || '').localeCompare(String(b[key] || ''), 'fr');
+    } else {
+      cmp = Number(a[key]) - Number(b[key]);
+    }
+    return cmp * mul;
+  });
 }
 
 /**
@@ -272,6 +343,7 @@ export function shapeCallLogRow(input) {
           model,
           tokensIn: tokensIn || 0,
           tokensOut: tokensOut || 0,
+          rates: input.rates || null,
         });
   return {
     user_id: String(input.userId || ''),
@@ -288,10 +360,17 @@ export function shapeCallLogRow(input) {
 }
 
 /**
- * @param {{ model: string, tokensIn: number, tokensOut: number }} p
+ * @param {{
+ *   model: string,
+ *   tokensIn: number,
+ *   tokensOut: number,
+ *   rates?: { in: number, out: number } | null,
+ * }} p
  */
 export function estimateChatCostUsd(p) {
-  const rates = CHAT_RATES_PER_M[p.model] || CHAT_RATES_PER_M.default;
+  const rates = p.rates
+    ? { in: Number(p.rates.in), out: Number(p.rates.out) }
+    : bootstrapChatRates(p.model);
   const tin = Math.max(0, Number(p.tokensIn) || 0);
   const tout = Math.max(0, Number(p.tokensOut) || 0);
   return (tin / 1_000_000) * rates.in + (tout / 1_000_000) * rates.out;
