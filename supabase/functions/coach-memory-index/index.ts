@@ -337,12 +337,15 @@ async function reindexUser(
   }
   const substanceDefault = await profileSubstance(admin, userId);
   const counts = { upsert: 0, delete: 0, skip: 0, error: 0 };
+  const presentEnvie = new Set<string>();
+  const presentCheckin = new Set<string>();
 
   const { data: envies } = await admin
     .from("coach_envies")
     .select("id, status, texte_valide")
     .eq("user_id", userId);
   for (const row of envies || []) {
+    presentEnvie.add(String(row.id));
     const decision = decideMemoryIndexAction({
       embeddingsOptIn: optIn,
       source: {
@@ -371,6 +374,7 @@ async function reindexUser(
     .select("id, substance, note")
     .eq("user_id", userId);
   for (const row of checkins || []) {
+    presentCheckin.add(String(row.id));
     const decision = decideMemoryIndexAction({
       embeddingsOptIn: optIn,
       source: {
@@ -391,6 +395,27 @@ async function reindexUser(
     const key = out.applied === "error" ? "error" : out.applied;
     counts[key as keyof typeof counts] =
       (counts[key as keyof typeof counts] || 0) + 1;
+  }
+
+  // Sources cloud absentes → retirer le vecteur (US delete).
+  const { data: vectors } = await admin
+    .from("coach_memory_vectors")
+    .select("source_type, source_id")
+    .eq("user_id", userId);
+  for (const v of vectors || []) {
+    const sid = String(v.source_id);
+    const alive =
+      v.source_type === "envie"
+        ? presentEnvie.has(sid)
+        : presentCheckin.has(sid);
+    if (alive) continue;
+    await admin
+      .from("coach_memory_vectors")
+      .delete()
+      .eq("user_id", userId)
+      .eq("source_type", v.source_type)
+      .eq("source_id", sid);
+    counts.delete += 1;
   }
 
   return { ok: true as const, counts, embeddingsOptIn: optIn };
