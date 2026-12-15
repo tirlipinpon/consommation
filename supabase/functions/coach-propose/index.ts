@@ -417,11 +417,23 @@ function proposePayload(
   ids: string[],
   justifications: ReturnType<typeof selectJustificationFacts>,
   similarStatus: SimilarStatus,
+  lieu?: { ask: boolean; situations: SituationLike[] },
 ) {
+  const situations = lieu?.situations || [];
   return {
     ids,
     justifications: justificationsToSnake(justifications),
     similar_status: similarStatus,
+    ask_lieu: Boolean(lieu?.ask),
+    lieu_situations: situations.map((s) => ({
+      action_id: s.actionId ?? null,
+      verdict: s.verdict ?? null,
+      verdicts: s.verdicts ?? null,
+      score: s.score ?? 0,
+      essai_local_date: s.essaiLocalDate ?? null,
+      envie_local_date: s.envieLocalDate ?? null,
+      envie_hour: s.envieHour ?? null,
+    })),
   };
 }
 
@@ -619,7 +631,10 @@ Deno.serve(async (req) => {
   const justifications = ordered.ids.length
     ? ordered.justifications
     : selectJustificationFacts(ids, similar.situations);
-  const payload = proposePayload(ids, justifications, similar.status);
+  const payload = proposePayload(ids, justifications, similar.status, {
+    ask: ordered.ask,
+    situations: similar.situations,
+  });
 
   await recordCallLog(
     admin,

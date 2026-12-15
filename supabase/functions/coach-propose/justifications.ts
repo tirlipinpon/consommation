@@ -232,14 +232,15 @@ function displayFact(
   return null;
 }
 
-/** Miroir de orderProposeFromSituations (js/coach-propose-justifications.js, ADR 0026). */
+/** Miroir de orderProposeFromSituations (js/coach-propose-justifications.js, ADR 0026 / 0027). */
 export function orderProposeFromSituations(input: {
   nowHour: number | null;
   situations?: SituationLike[];
   modelIds?: string[];
   allowedIds?: string[];
   max?: number;
-}): { ids: string[]; justifications: JustificationFacts[] } {
+  lieu?: "chez_toi" | "dehors" | "passe" | null;
+}): { ids: string[]; justifications: JustificationFacts[]; ask: boolean } {
   const nowCreneau = creneauOfHour(input?.nowHour);
   const events = situationEvents(input?.situations || []);
   const allowed = new Set((input?.allowedIds || []).map(String).filter(Boolean));
@@ -263,8 +264,37 @@ export function orderProposeFromSituations(input: {
   const head = [...claire.entries()].sort((a, b) =>
     b[1].score - a[1].score || (a[1].date < b[1].date ? 1 : -1)
   )[0]?.[0] || null;
+  const homeIds = new Set(["tea", "cold_water"]);
+  const outsideIds = new Set(["walk_10", "fresh_air"]);
+  const bestExcept = (excluded: Set<string>) => {
+    let bestId: string | null = null;
+    let bestScore = -Infinity;
+    let bestDate = "";
+    for (const [actionId, meta] of claire) {
+      if (excluded.has(actionId)) continue;
+      if (
+        !bestId ||
+        meta.score > bestScore ||
+        (meta.score === bestScore && meta.date > bestDate)
+      ) {
+        bestId = actionId;
+        bestScore = meta.score;
+        bestDate = meta.date;
+      }
+    }
+    return bestId;
+  };
+  const homeHead = bestExcept(outsideIds);
+  const outsideHead = bestExcept(homeIds);
+  const ask = Boolean(homeHead && outsideHead && homeHead !== outsideHead);
+  let chosen = head;
+  if (ask && input?.lieu === "chez_toi" && homeHead && allowed.has(homeHead)) {
+    chosen = homeHead;
+  } else if (ask && input?.lieu === "dehors" && outsideHead && allowed.has(outsideHead)) {
+    chosen = outsideHead;
+  }
   const ids: string[] = [];
-  if (head && allowed.has(head)) ids.push(head);
+  if (chosen && allowed.has(chosen)) ids.push(chosen);
   for (const raw of input?.modelIds || []) {
     const id = String(raw);
     if (!id || ids.includes(id) || !allowed.has(id)) continue;
@@ -272,7 +302,7 @@ export function orderProposeFromSituations(input: {
   }
   const ineligible = (id: string) =>
     ["pas", "faiblit", "autre", "faible"].includes(actionKind(id, events, nowCreneau));
-  if (!head) {
+  if (!chosen) {
     let guard = ids.length;
     while (
       guard-- > 0 &&
@@ -290,5 +320,5 @@ export function orderProposeFromSituations(input: {
     const fact = displayFact(id, actionKind(id, events, nowCreneau), events, nowCreneau);
     if (fact) justifications.push(fact);
   }
-  return { ids: kept, justifications };
+  return { ids: kept, justifications, ask };
 }
