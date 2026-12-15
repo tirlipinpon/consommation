@@ -21,6 +21,7 @@ import {
 } from './coach-days.js';
 import { createSupabaseCheckinRemote, createSupabaseZeroRemote } from './coach-days-remote.js';
 import { getEffectiveProfile } from './coach-settings.js';
+import { requestMemoryIndex } from './admin-memory-optin.js';
 import {
   clearEnviePending,
   clearPlanPending,
@@ -281,6 +282,16 @@ export async function fullSync() {
     takeEnviePending,
     clearEnviePending,
   );
+  // Kick serveur : l’Edge indexe (ou skip si opt-in OFF). Ne bloque pas la sync.
+  requestMemoryIndex('reindex_user')
+    .then(({ status }) => {
+      if (status >= 400) {
+        console.warn('memory reindex kick', status);
+      }
+    })
+    .catch((err) => {
+      console.warn('memory reindex kick', err);
+    });
   await syncCoachCollection(
     'propositions',
     syncPropositions,

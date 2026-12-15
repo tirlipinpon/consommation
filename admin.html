@@ -94,7 +94,15 @@
           >
             Tokens
           </button>
-          <button type="button" class="admin-tab" role="tab" disabled>
+          <button
+            type="button"
+            class="admin-tab"
+            role="tab"
+            id="tab-optin"
+            data-admin-tab="optin"
+            aria-selected="false"
+            aria-controls="panel-optin"
+          >
             Opt-in
           </button>
         </div>
@@ -167,6 +175,25 @@
               <tbody id="admin-quota-body"></tbody>
             </table>
           </div>
+        </section>
+
+        <section
+          class="section admin-panel"
+          id="panel-optin"
+          role="tabpanel"
+          aria-labelledby="tab-optin"
+          hidden
+        >
+          <h2>Opt-in embeddings</h2>
+          <p class="muted">
+            Interrupteur pour le Compte connecté (tests CONSO-88). L’écran
+            utilisateur arrive avec CONSO-92. Sans opt-in : aucun embedding.
+          </p>
+          <p class="muted" id="admin-optin-status" role="status"></p>
+          <label class="actions-row">
+            <input type="checkbox" id="admin-optin-toggle" />
+            <span>Mémoire sémantique activée pour ce Compte</span>
+          </label>
         </section>
       </div>
     </main>
