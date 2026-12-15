@@ -1,36 +1,36 @@
-﻿# Progress — /ship-ticket CONSO-85
+﻿# Progress — /ship-ticket CONSO-86
 
 ## Statut
 
-Terminé
-Dernière mise à jour — 2026-12-15 10:40
+En cours
+Dernière mise à jour — 2026-12-15 12:55
 
 ## Étapes prévues
 
-- [x] Trancher le lien essai → envie / action / retour (grill)
-- [x] Spec + résumé parcours (GitHub #67)
-- [x] Tranche Jira : CONSO-132 sous CONSO-85 ; CONSO-86 bloqué par CONSO-85
-- [x] Prototype sauté — pas d’écran à juger
+- [x] Trancher les décisions sync mémoire (grill)
+- [x] Spec + résumé parcours (GitHub #70)
+- [x] Tranches Jira : CONSO-133 sous CONSO-86
+- [x] Prototype sauté — pas d’écran à juger (sync / data)
 - [x] STOP variante sauté avec le prototype
 - [x] /impeccable sauté avec le prototype
-- [x] implement-spec (CONSO-132)
-- [x] Revue
-- [x] Merge develop (PR #68, CI smoke verte)
-- [x] Vérif browser sur develop
-- [x] Proposer le prochain ticket
+- [ ] implement-spec + TDD (CONSO-133) — code vert, migration SQL en repo
+- [ ] Revue
+- [ ] Merge develop
+- [ ] Vérif browser
+- [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Terminé.
+Étape 7/11 — code TDD vert ; commit / PR ; migration remote à appliquer (MCP auth instable).
 
 ## Dernier résultat utile
 
-Sur `develop` (`73a2c73`). Fermer avant le choix n’ajoute pas d’essai. Choisir une action enregistre l’essai (cigarette, jour, proposition) sans retour. « Ça m’a aidé » attache un seul retour. Une deuxième action reste inconnue. Jira CONSO-85 et CONSO-132 en Terminé. Données de vérif effacées du navigateur.
+9 tests sync essais verts. `syncEssais` dans fullSync avant retours. Mappers purs + table SQL locale. Apply remote via MCP Supabase échoue (auth qui ne tient pas) ; `db push` bloqué par historique migrations distant ≠ local.
 
 ## Prochaine action
 
-Aucune sur ce ticket. Prochain : CONSO-86 (sync de cette fiche).
+Commit + PR develop ; retenter apply_migration ; revue ; merge.
 
 ## Blocages
 
-Aucun
+Apply migration remote (MCP) — à résoudre avant vérif multi-appareils Compte.

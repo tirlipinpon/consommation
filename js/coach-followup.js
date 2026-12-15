@@ -92,6 +92,7 @@ export const MAX_RAPPELS = 3;
 const P_RETOUR = 'coach-retour-pending-deletes';
 const P_RAPPEL = 'coach-rappel-pending-deletes';
 const P_ESSAI_FIN = 'coach-essai-fin-pending-deletes';
+const P_ESSAI = 'coach-essai-pending-deletes';
 const ESSAI_FIN_STATUS = new Set(['active', 'cancelled', 'consumed']);
 
 export function newCoachId() {
@@ -488,6 +489,7 @@ export async function cancelActiveFinEssaiRappels(store, now = Date.now()) {
   return out;
 }
 
+export const syncEssais = syncCollection;
 export const syncRetours = syncCollection;
 export const syncRappels = syncCollection;
 export const syncEssaiFinRappels = syncCollection;
@@ -496,6 +498,12 @@ export function followupForExport(retours, rappels, essaiFin = [], essais = []) 
   return { retours, rappels, essaiFinRappels: essaiFin, essais };
 }
 
+export function takeEssaiPending() {
+  return readPendingDeletes(P_ESSAI);
+}
+export function clearEssaiPending() {
+  writePendingDeletes(P_ESSAI, []);
+}
 export function takeRetourPending() {
   return readPendingDeletes(P_RETOUR);
 }
@@ -515,6 +523,10 @@ export function clearEssaiFinPending() {
   writePendingDeletes(P_ESSAI_FIN, []);
 }
 
+export async function deleteEssaiTracking(store, id) {
+  await store.remove(id);
+  queuePendingDelete(P_ESSAI, id);
+}
 export async function deleteRetourTracking(store, id) {
   await store.remove(id);
   queuePendingDelete(P_RETOUR, id);

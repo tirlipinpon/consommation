@@ -1,4 +1,21 @@
 import { supabase } from './supabase-client.js';
+import {
+  mapEssaiFinFromDb,
+  mapEssaiFinToDb,
+  mapEssaiFromDb,
+  mapEssaiToDb,
+  mapRetourFromDb,
+  mapRetourToDb,
+} from './coach-flow-remote-map.js';
+
+export {
+  mapEssaiFinFromDb,
+  mapEssaiFinToDb,
+  mapEssaiFromDb,
+  mapEssaiToDb,
+  mapRetourFromDb,
+  mapRetourToDb,
+} from './coach-flow-remote-map.js';
 
 /**
  * @param {string} table
@@ -123,31 +140,26 @@ export function createSupabasePlanRemote(userId, withTimeout) {
 }
 
 /** @param {string} userId @param {(p: Promise<unknown>, ms: number) => Promise<any>} withTimeout */
+export function createSupabaseEssaiRemote(userId, withTimeout) {
+  return makeRemote(
+    'coach_essais',
+    userId,
+    withTimeout,
+    (row) => mapEssaiToDb(row, userId),
+    mapEssaiFromDb,
+    'id, envie_id, action_id, proposition_id, substance, local_date, updated_at',
+  );
+}
+
+/** @param {string} userId @param {(p: Promise<unknown>, ms: number) => Promise<any>} withTimeout */
 export function createSupabaseRetourRemote(userId, withTimeout) {
   return makeRemote(
     'coach_retours',
     userId,
     withTimeout,
-    (row) => ({
-      id: row.id,
-      user_id: userId,
-      plan_id: row.planId ?? null,
-      envie_id: row.envieId ?? null,
-      action_id: row.actionId ?? null,
-      verdict: row.verdict ?? null,
-      texte: row.texte,
-      updated_at: row.updatedAt,
-    }),
-    (r) => ({
-      id: r.id,
-      texte: r.texte,
-      ...(r.plan_id ? { planId: r.plan_id } : {}),
-      ...(r.envie_id ? { envieId: r.envie_id } : {}),
-      ...(r.action_id ? { actionId: r.action_id } : {}),
-      ...(r.verdict ? { verdict: r.verdict } : {}),
-      updatedAt: Number(r.updated_at),
-    }),
-    'id, plan_id, envie_id, action_id, verdict, texte, updated_at',
+    (row) => mapRetourToDb(row, userId),
+    mapRetourFromDb,
+    'id, plan_id, envie_id, action_id, verdict, texte, essai_id, proposition_id, substance, local_date, updated_at',
   );
 }
 
@@ -188,27 +200,8 @@ export function createSupabaseEssaiFinRemote(userId, withTimeout) {
     'coach_essai_fin_rappels',
     userId,
     withTimeout,
-    (row) => ({
-      id: row.id,
-      user_id: userId,
-      action_id: row.actionId,
-      envie_id: row.envieId ?? null,
-      ends_at: row.endsAt,
-      status: row.status || 'active',
-      push_requested: Boolean(row.pushRequested),
-      push_sent_at: row.pushSentAt ?? null,
-      updated_at: row.updatedAt,
-    }),
-    (r) => ({
-      id: r.id,
-      actionId: String(r.action_id),
-      ...(r.envie_id ? { envieId: String(r.envie_id) } : {}),
-      endsAt: Number(r.ends_at),
-      status: r.status || 'active',
-      ...(r.push_requested ? { pushRequested: true } : {}),
-      ...(r.push_sent_at != null ? { pushSentAt: Number(r.push_sent_at) } : {}),
-      updatedAt: Number(r.updated_at),
-    }),
-    'id, action_id, envie_id, ends_at, status, push_requested, push_sent_at, updated_at',
+    (row) => mapEssaiFinToDb(row, userId),
+    mapEssaiFinFromDb,
+    'id, action_id, envie_id, essai_id, ends_at, status, push_requested, push_sent_at, updated_at',
   );
 }

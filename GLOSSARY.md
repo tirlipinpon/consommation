@@ -81,7 +81,7 @@ _Avoid_: Onglet dans index, second produit, second login
 _Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
 
 **Sync**:
-Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Le local reste utilisable hors ligne.
+Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Inclut l’**Essai** et le lien porté par le **Retour d’essai** / **Rappel fin d’essai**. Le local reste utilisable hors ligne.
 _Avoid_: Backup seul, « toujours online »
 
 **Substance coachée**:
@@ -137,7 +137,7 @@ Engagement accepté par l’utilisateur (action, libellé de situation, durée e
 _Avoid_: Suggestion, tip, remplacement silencieux mid-édition
 
 **Essai**:
-Tentative enregistrée d’une action d’aide, déclenchée après une **Envie** validée (souvent depuis une **Proposition IA**). Le jour et la **Substance coachée** sont ceux du moment où l’essai commence. Sans **Retour d’essai**, le résultat est inconnu. Plusieurs essais peuvent suivre la même envie. Supprimer l’envie ne supprime pas l’essai. Distinct du **Plan**. Fermer l’écran arrête le minuteur ; l’essai déjà commencé reste.
+Tentative enregistrée d’une action d’aide, déclenchée après une **Envie** validée (souvent depuis une **Proposition IA**). Le jour et la **Substance coachée** sont ceux du moment où l’essai commence. Sans **Retour d’essai**, le résultat est inconnu. Plusieurs essais peuvent suivre la même envie. Supprimer l’envie ne supprime pas l’essai. Avec un **Compte**, l’essai participe à la **Sync**. Distinct du **Plan**. Fermer l’écran arrête le minuteur ; l’essai déjà commencé reste.
 _Avoid_: Plan, session coaching, retour sans verdict
 
 **Minuteur**:
@@ -145,7 +145,7 @@ Compte à rebours visible dans l’app pendant un **Essai**. Sans opt-in, aucune
 _Avoid_: Rappel, **Rappel fin d’essai**, alarm
 
 **Retour d’essai**:
-Verdict structuré déposé sur un **Essai** déjà commencé : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Un essai a au plus un retour. L’inconnu n’est pas un verdict : c’est l’absence de retour. Ce n’est pas une note libre.
+Verdict structuré déposé sur un **Essai** déjà commencé : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Un essai a au plus un retour. L’inconnu n’est pas un verdict : c’est l’absence de retour. Le lien vers l’essai (et les copies jour / substance / proposition) voyage avec la **Sync** ; un retour plus ancien peut exister sans ce lien. Ce n’est pas une note libre.
 _Avoid_: Feedback free-text, rating 1–5, commentaire coach, quatrième verdict « inconnu »
 
 **Liste personnelle**:

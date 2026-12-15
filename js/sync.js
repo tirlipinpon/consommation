@@ -37,21 +37,26 @@ import {
 } from './coach-flow.js';
 import {
   clearEssaiFinPending,
+  clearEssaiPending,
   clearRappelPending,
   clearRetourPending,
   createIdbEssaiFinStore,
+  createIdbEssaiStore,
   createIdbRappelStore,
   createIdbRetourStore,
   syncEssaiFinRappels,
+  syncEssais,
   syncRappels,
   syncRetours,
   takeEssaiFinPending,
+  takeEssaiPending,
   takeRappelPending,
   takeRetourPending,
 } from './coach-followup.js';
 import {
   createSupabaseEnvieRemote,
   createSupabaseEssaiFinRemote,
+  createSupabaseEssaiRemote,
   createSupabasePlanRemote,
   createSupabasePropRemote,
   createSupabaseRappelRemote,
@@ -291,6 +296,14 @@ export async function fullSync() {
     createSupabasePlanRemote,
     takePlanPending,
     clearPlanPending,
+  );
+  await syncCoachCollection(
+    'essais',
+    syncEssais,
+    createIdbEssaiStore(),
+    createSupabaseEssaiRemote,
+    takeEssaiPending,
+    clearEssaiPending,
   );
   await syncCoachCollection(
     'retours',
