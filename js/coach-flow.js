@@ -38,6 +38,7 @@ import {
  * @property {string} [localDate]
  * @property {string} [substance]
  * @property {Array<{ actionId: string, essaiLocalDate?: string|null, envieLocalDate?: string|null, retour?: string|null }>} [justifications]
+ * @property {'ok'|'empty'|'opt_in_off'|'skipped'} [similarStatus]
  * @property {number} updatedAt
  */
 
@@ -183,6 +184,7 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
  *   localDate?: string,
  *   substance?: string,
  *   justifications?: CoachProposition['justifications'],
+ *   similarStatus?: CoachProposition['similarStatus'],
  * }} input
  */
 export async function saveProposition(store, input, now = Date.now()) {
@@ -205,6 +207,7 @@ export async function saveProposition(store, input, now = Date.now()) {
       retour: j.retour || null,
     }));
   }
+  if (input.similarStatus) row.similarStatus = input.similarStatus;
   return store.put(row);
 }
 

@@ -64,8 +64,20 @@ test('selectJustificationFacts : ignore situation sans actionId', () => {
 });
 
 test('formatJustificationPhrase : date + libellé + retour ; inconnu → null', () => {
-  const labels = { walk_10: 'Marche 10 min', tea: 'Thé' };
+  const labels = { walk_10: 'Marche 10 min', tea: 'Thé', perso_x: 'Ma pause dessin' };
   const resolve = (id) => labels[id] || id;
+  assert.equal(
+    formatJustificationPhrase(
+      {
+        actionId: 'perso_x',
+        essaiLocalDate: '2026-04-01',
+        envieLocalDate: null,
+        retour: 'aide',
+      },
+      resolve,
+    ),
+    'Le 1 avril, Ma pause dessin t’a aidé.',
+  );
   assert.equal(
     formatJustificationPhrase(
       {
