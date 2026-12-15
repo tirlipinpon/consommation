@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
 import {
   justificationsToSnake,
+  orderProposeFromSituations,
   selectJustificationFacts,
   situationsPromptBlock,
   type SituationLike,
@@ -317,6 +318,22 @@ async function runEnvieGeneration(
   };
 }
 
+function hourInTimeZone(ms: number, timeZone: string): number | null {
+  if (!Number.isFinite(ms) || !timeZone) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "numeric",
+      hourCycle: "h23",
+    }).formatToParts(new Date(ms));
+    const h = parts.find((p) => p.type === "hour");
+    const n = h ? Number(h.value) : NaN;
+    return Number.isInteger(n) && n >= 0 && n <= 23 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 async function prefetchSituations(opts: {
   supabaseUrl: string;
   anonKey: string;
@@ -324,6 +341,7 @@ async function prefetchSituations(opts: {
   substance: string;
   queryText: string;
   excludeSourceId?: string;
+  timezone?: string;
 }): Promise<{ status: SimilarStatus; situations: SituationLike[] }> {
   try {
     const res = await fetch(`${opts.supabaseUrl}/functions/v1/coach-memory-index`, {
@@ -355,18 +373,38 @@ async function prefetchSituations(opts: {
       return { status: "empty", situations: [] };
     }
     const situations: SituationLike[] = matches.map(
-      (m: Record<string, unknown>) => ({
-        actionId: m.actionId != null ? String(m.actionId) : null,
-        verdict: m.verdict != null ? String(m.verdict) : null,
-        essaiLocalDate: m.essaiLocalDate != null
-          ? String(m.essaiLocalDate)
-          : null,
-        envieLocalDate: m.envieLocalDate != null
-          ? String(m.envieLocalDate)
-          : null,
-        score: typeof m.score === "number" ? m.score : Number(m.score) || 0,
-        text: m.text != null ? String(m.text) : "",
-      }),
+      (m: Record<string, unknown>) => {
+        const opened = Number(m.envieOpenedAt);
+        const fromOpened = Number.isFinite(opened)
+          ? hourInTimeZone(opened, opts.timezone || "")
+          : null;
+        const hourRaw = m.envieHour ?? m.hour;
+        const hourNum = Number(hourRaw);
+        const envieHour = Number.isInteger(hourNum) && hourNum >= 0 && hourNum <= 23
+          ? hourNum
+          : fromOpened;
+        const actionId = m.actionId != null ? String(m.actionId) : null;
+        const essais = Array.isArray(m.essais) ? m.essais : [];
+        const verdicts = essais
+          .map((e) => e as Record<string, unknown>)
+          .filter((row) => {
+            const id = row?.actionId ?? row?.action_id;
+            return actionId && id != null && String(id) === actionId;
+          })
+          .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))
+          .map((row) => (row.verdict != null ? String(row.verdict) : ""))
+          .filter((v) => v === "aide" || v === "un_peu" || v === "pas_aujourdhui");
+        return {
+          actionId,
+          verdict: m.verdict != null ? String(m.verdict) : null,
+          verdicts: verdicts.length ? verdicts : null,
+          essaiLocalDate: m.essaiLocalDate != null ? String(m.essaiLocalDate) : null,
+          envieLocalDate: m.envieLocalDate != null ? String(m.envieLocalDate) : null,
+          envieHour,
+          score: typeof m.score === "number" ? m.score : Number(m.score) || 0,
+          text: m.text != null ? String(m.text) : "",
+        };
+      },
     );
     return { status: "ok", situations };
   } catch (err) {
@@ -467,6 +505,7 @@ Deno.serve(async (req) => {
               envieLocalDate: j.envie_local_date != null
                 ? String(j.envie_local_date)
                 : null,
+              envieHour: j.envie_hour != null ? Number(j.envie_hour) : null,
               score: 1,
             };
           },
@@ -515,6 +554,7 @@ Deno.serve(async (req) => {
     substance: summary.substance,
     queryText: summary.texteEnvieValide,
     excludeSourceId: summary.excludeSourceId,
+    timezone: summary.timezone,
   });
 
   let gen: GenerationResult;
@@ -558,13 +598,27 @@ Deno.serve(async (req) => {
     return json(502, { error: "provider_error" });
   }
 
-  const ids = filterProposeIds({
+  const filtered = filterProposeIds({
     candidates: gen.ids,
     allowedCatalogueIds: summary.idsCatalogueAutorises,
     persoIds: summary.idsListePerso,
     max: 3,
   });
-  const justifications = selectJustificationFacts(ids, similar.situations);
+  const allowedIds = [
+    ...summary.idsCatalogueAutorises,
+    ...summary.idsListePerso,
+  ];
+  const ordered = orderProposeFromSituations({
+    nowHour: hourInTimeZone(Date.now(), summary.timezone),
+    situations: similar.situations,
+    modelIds: filtered,
+    allowedIds,
+    max: 3,
+  });
+  const ids = ordered.ids.length ? ordered.ids : filtered;
+  const justifications = ordered.ids.length
+    ? ordered.justifications
+    : selectJustificationFacts(ids, similar.situations);
   const payload = proposePayload(ids, justifications, similar.status);
 
   await recordCallLog(

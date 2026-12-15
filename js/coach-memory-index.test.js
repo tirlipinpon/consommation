@@ -328,6 +328,15 @@ test('buildSimilarSituations : joint texte, dates, action, retour inconnu', () =
     essaiLocalDate: '2026-11-02',
     actionId: 'marche',
     verdict: 'aide',
+    envieOpenedAt: null,
+    essais: [
+      {
+        actionId: 'marche',
+        verdict: 'aide',
+        localDate: '2026-11-02',
+        updatedAt: 50,
+      },
+    ],
   });
   assert.deepEqual(out[1], {
     sourceType: 'envie',
@@ -339,6 +348,8 @@ test('buildSimilarSituations : joint texte, dates, action, retour inconnu', () =
     essaiLocalDate: null,
     actionId: null,
     verdict: null,
+    envieOpenedAt: null,
+    essais: [],
   });
 });
 

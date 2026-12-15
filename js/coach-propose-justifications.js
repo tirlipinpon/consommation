@@ -32,6 +32,7 @@ const SIMILAR_STATUSES = new Set(['ok', 'empty', 'opt_in_off', 'skipped']);
  *   essaiLocalDate?: string | null,
  *   envieLocalDate?: string | null,
  *   retour?: string | null,
+ *   envieHour?: number | null,
  *   score?: number,
  * }} JustificationFacts
  *
@@ -40,6 +41,9 @@ const SIMILAR_STATUSES = new Set(['ok', 'empty', 'opt_in_off', 'skipped']);
  *   verdict?: string | null,
  *   essaiLocalDate?: string | null,
  *   envieLocalDate?: string | null,
+ *   envieHour?: number | null,
+ *   hour?: number | null,
+ *   verdicts?: string[] | null,
  *   score?: number,
  * }} SituationLike
  */
@@ -121,6 +125,217 @@ export function selectJustificationFacts(proposedIds, situations) {
 }
 
 /**
+ * Partie du Jour local. Heure locale 0–23.
+ * @param {unknown} hour
+ * @returns {'matin'|'après-midi'|'soir'|'nuit'|null}
+ */
+export function creneauOfHour(hour) {
+  const h = Number(hour);
+  if (!Number.isInteger(h) || h < 0 || h > 23) return null;
+  if (h >= 5 && h < 11) return 'matin';
+  if (h >= 11 && h < 17) return 'après-midi';
+  if (h >= 17 && h < 22) return 'soir';
+  return 'nuit';
+}
+
+/**
+ * @param {SituationLike | null | undefined} situation
+ * @returns {number | null}
+ */
+function situationHour(situation) {
+  const raw = situation?.envieHour ?? situation?.hour;
+  const h = Number(raw);
+  if (!Number.isInteger(h) || h < 0 || h > 23) return null;
+  return h;
+}
+
+/**
+ * @param {SituationLike[]} situations
+ */
+function situationEvents(situations) {
+  /** @type {Array<{ actionId: string, verdict: string, hour: number | null, date: string, score: number, order: number, essaiLocalDate: string | null, envieLocalDate: string | null }>} */
+  const events = [];
+  for (const s of situations || []) {
+    const actionId = s?.actionId != null ? String(s.actionId) : '';
+    if (!actionId) continue;
+    const verdicts =
+      Array.isArray(s.verdicts) && s.verdicts.length
+        ? s.verdicts.map((v) => String(v))
+        : s.verdict
+          ? [String(s.verdict)]
+          : [];
+    const hour = situationHour(s);
+    const date = String(s.essaiLocalDate || s.envieLocalDate || '');
+    verdicts.forEach((verdict, order) => {
+      if (!VERDICT_RANK[verdict]) return;
+      events.push({
+        actionId,
+        verdict,
+        hour,
+        date,
+        score: Number(s.score) || 0,
+        order,
+        essaiLocalDate: s.essaiLocalDate || null,
+        envieLocalDate: s.envieLocalDate || null,
+      });
+    });
+  }
+  events.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    const ha = a.hour == null ? -1 : a.hour;
+    const hb = b.hour == null ? -1 : b.hour;
+    if (ha !== hb) return ha - hb;
+    return a.order - b.order;
+  });
+  return events;
+}
+
+/**
+ * @param {string} actionId
+ * @param {ReturnType<typeof situationEvents>} events
+ * @param {string | null} nowCreneau
+ */
+function actionKind(actionId, events, nowCreneau) {
+  const mine = events.filter((e) => e.actionId === actionId);
+  const same = mine.filter(
+    (e) => nowCreneau && creneauOfHour(e.hour) === nowCreneau,
+  );
+  if (same.length) {
+    const last = same[same.length - 1].verdict;
+    const hadAide = same.some((e) => e.verdict === 'aide');
+    if (hadAide && last === 'un_peu') return 'faiblit';
+    if (last === 'aide') return 'claire';
+    if (last === 'pas_aujourdhui') return 'pas';
+    if (last === 'un_peu') return 'faible';
+  }
+  if (mine.some((e) => creneauOfHour(e.hour) && creneauOfHour(e.hour) !== nowCreneau)) {
+    return 'autre';
+  }
+  return 'aucun';
+}
+
+/**
+ * @param {ReturnType<typeof situationEvents>[number]} event
+ * @returns {JustificationFacts}
+ */
+function factFromEvent(event) {
+  return {
+    actionId: event.actionId,
+    essaiLocalDate: event.essaiLocalDate,
+    envieLocalDate: event.envieLocalDate,
+    retour: event.verdict,
+    envieHour: event.hour,
+  };
+}
+
+/**
+ * @param {string} actionId
+ * @param {string} kind
+ * @param {ReturnType<typeof situationEvents>} events
+ * @param {string | null} nowCreneau
+ * @returns {JustificationFacts | null}
+ */
+function displayFact(actionId, kind, events, nowCreneau) {
+  const mine = events.filter((e) => e.actionId === actionId);
+  const same = mine.filter(
+    (e) => nowCreneau && creneauOfHour(e.hour) === nowCreneau,
+  );
+  if (kind === 'claire') {
+    const aides = same
+      .filter((e) => e.verdict === 'aide')
+      .sort((a, b) => b.score - a.score || (a.date < b.date ? 1 : -1));
+    return aides[0] ? factFromEvent(aides[0]) : null;
+  }
+  if (kind === 'faiblit' || kind === 'faible') {
+    const ups = same.filter((e) => e.verdict === 'un_peu');
+    return ups.length ? factFromEvent(ups[ups.length - 1]) : null;
+  }
+  if (kind === 'pas') {
+    const bad = same.filter((e) => e.verdict === 'pas_aujourdhui');
+    return bad.length ? factFromEvent(bad[bad.length - 1]) : null;
+  }
+  if (kind === 'autre') {
+    const aides = mine
+      .filter((e) => e.verdict === 'aide')
+      .sort((a, b) => b.score - a.score || (a.date < b.date ? 1 : -1));
+    return aides[0] ? factFromEvent(aides[0]) : null;
+  }
+  return null;
+}
+
+/**
+ * Remet en tête l’aide claire du même Créneau. Ne change pas les souvenirs.
+ * @param {{
+ *   nowHour: number | null,
+ *   situations?: SituationLike[],
+ *   modelIds?: string[],
+ *   allowedIds?: string[],
+ *   max?: number,
+ * }} input
+ * @returns {{ ids: string[], justifications: JustificationFacts[] }}
+ */
+export function orderProposeFromSituations(input) {
+  const nowCreneau = creneauOfHour(input?.nowHour);
+  const events = situationEvents(input?.situations || []);
+  const allowed = new Set((input?.allowedIds || []).map(String).filter(Boolean));
+  const max = Number.isInteger(input?.max) && input.max > 0 ? input.max : 3;
+
+  /** @type {Map<string, { score: number, date: string }>} */
+  const claire = new Map();
+  for (const event of events) {
+    if (actionKind(event.actionId, events, nowCreneau) !== 'claire') continue;
+    if (event.verdict !== 'aide') continue;
+    if (creneauOfHour(event.hour) !== nowCreneau) continue;
+    const prev = claire.get(event.actionId);
+    if (
+      !prev ||
+      event.score > prev.score ||
+      (event.score === prev.score && event.date > prev.date)
+    ) {
+      claire.set(event.actionId, { score: event.score, date: event.date });
+    }
+  }
+  const head =
+    [...claire.entries()].sort(
+      (a, b) => b[1].score - a[1].score || (a[1].date < b[1].date ? 1 : -1),
+    )[0]?.[0] || null;
+
+  /** @type {string[]} */
+  const ids = [];
+  if (head && allowed.has(head)) ids.push(head);
+  for (const raw of input?.modelIds || []) {
+    const id = String(raw);
+    if (!id || ids.includes(id) || !allowed.has(id)) continue;
+    ids.push(id);
+  }
+  const ineligible = (id) =>
+    ['pas', 'faiblit', 'autre', 'faible'].includes(
+      actionKind(id, events, nowCreneau),
+    );
+  if (!head) {
+    let guard = ids.length;
+    while (
+      guard-- > 0 &&
+      ids.length > 1 &&
+      ineligible(ids[0]) &&
+      ids.some((id) => !ineligible(id))
+    ) {
+      const first = ids.shift();
+      if (first) ids.push(first);
+    }
+  }
+
+  const kept = ids.slice(0, max);
+  /** @type {JustificationFacts[]} */
+  const justifications = [];
+  for (const id of kept) {
+    const fact = displayFact(id, actionKind(id, events, nowCreneau), events, nowCreneau);
+    if (fact) justifications.push(fact);
+  }
+  return { ids: kept, justifications };
+}
+
+/**
  * @param {JustificationFacts} facts
  * @param {(actionId: string) => string} resolveLabel
  * @returns {string | null}
@@ -134,7 +349,11 @@ export function formatJustificationPhrase(facts, resolveLabel) {
   const datePart =
     formatLocalDateFr(facts.essaiLocalDate) ||
     formatLocalDateFr(facts.envieLocalDate);
-  if (datePart) return `${datePart}, ${label} ${retour}.`;
+  const hour = Number(facts.envieHour);
+  const hourOk = Number.isInteger(hour) && hour >= 0 && hour <= 23;
+  const when =
+    datePart && hourOk ? `${datePart} à ${hour} h` : datePart;
+  if (when) return `${when}, ${label} ${retour}.`;
   return `${label} ${retour}.`;
 }
 
@@ -164,7 +383,10 @@ export function parseProposeJustificationsPayload(raw) {
     const actionId = String(row.action_id ?? row.actionId ?? '').trim();
     if (!actionId) continue;
     const retourRaw = row.retour ?? row.verdict;
-    justifications.push({
+    const hourRaw = row.envie_hour ?? row.envieHour;
+    const hour = Number(hourRaw);
+    /** @type {JustificationFacts} */
+    const fact = {
       actionId,
       essaiLocalDate:
         row.essai_local_date != null || row.essaiLocalDate != null
@@ -178,7 +400,9 @@ export function parseProposeJustificationsPayload(raw) {
         retourRaw != null && String(retourRaw)
           ? String(retourRaw)
           : null,
-    });
+    };
+    if (Number.isInteger(hour) && hour >= 0 && hour <= 23) fact.envieHour = hour;
+    justifications.push(fact);
   }
   return { similarStatus, justifications };
 }

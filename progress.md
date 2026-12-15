@@ -1,35 +1,35 @@
-﻿# Progress — /ship-ticket CONSO-90
+﻿# Progress — /ship-ticket CONSO-91
 
 ## Statut
 
-Terminé
-Dernière mise à jour — 2026-12-15 17:25
+En cours
+Dernière mise à jour — 2026-12-15 20:15
 
 ## Étapes prévues
 
-- [x] Trancher comment on justifie les actions avec les situations similaires (grill + ADR 0025) (CONSO-90)
-- [x] Spec + résumé parcours (GitHub #92)
-- [x] Tranches Jira : CONSO-148 → CONSO-149 → CONSO-150
-- [x] Prototype UI des propositions + why (variantes A/B/C)
-- [x] STOP validation variante — **C** (héros justifié)
-- [x] /impeccable sur la variante C
-- [x] implement-spec + PR #93 → develop
-- [x] Revue + follow-ups PR #94
-- [x] Merge develop
-- [x] Vérif browser (proto C + index ; seams tests verts ; Edge déployée)
-- [x] Proposer le prochain ticket
+- [x] Trancher comment un retour d’essai change la prochaine proposition (grill + ADR 0026)
+- [x] Spec + résumé parcours (GitHub #96)
+- [x] Tranches Jira : CONSO-151 bloque CONSO-152
+- [x] Prototype UI des trois présentations (A / B / C)
+- [x] STOP validation variante — **B** (frise de l’heure)
+- [x] /impeccable sur la variante B (frise, accent seulement sur l’action du moment)
+- [ ] implement-spec + TDD + PR develop
+- [ ] Revue
+- [ ] Merge develop
+- [ ] Vérif browser
+- [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Terminé
+Étape 7/11 — code de la frise et de l’ordre par créneau, puis PR
 
 ## Dernier résultat utile
 
-Propose affiche un héros justifié (variante C) à partir des Situations similaires. `similarStatus` persisté ; note historique si empty / opt-in off / skipped. develop = origin/develop. Jira CONSO-90 / 148–150 Terminé(e).
+Variante B retenue. L’aide claire du même créneau passe en tête avec la date et l’heure. Aide qui faiblit et « Pas aujourd’hui » restent hors de la tête. Tests du seam verts.
 
 ## Prochaine action
 
-Proposer CONSO-91 — attendre `/ship-ticket`.
+Ouvrir la PR vers develop, puis la revue.
 
 ## Blocages
 

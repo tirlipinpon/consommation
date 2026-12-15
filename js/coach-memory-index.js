@@ -196,7 +196,7 @@ export function pickBestLinkedEssai(essais) {
 /**
  * @param {{
  *   ranked: Array<{ sourceType: string, sourceId: string, substance: string, score: number }>,
- *   sourcesByKey: Record<string, { text?: string, envieLocalDate?: string | null }>,
+ *   sourcesByKey: Record<string, { text?: string, envieLocalDate?: string | null, openedAt?: number | null }>,
  *   essaisByEnvieId: Record<string, LinkedEssai[]>,
  * }} input
  */
@@ -217,9 +217,20 @@ export function buildSimilarSituations(input) {
       score: r.score,
       text: String(src.text || ''),
       envieLocalDate: src.envieLocalDate || null,
+      envieOpenedAt: src.openedAt ?? null,
       essaiLocalDate: best?.localDate || null,
       actionId: best?.actionId || null,
       verdict: best?.verdict || null,
+      essais: (r.sourceType === 'envie' ? essaisByEnvie[r.sourceId] || [] : [])
+        .filter((e) => e && e.verdict)
+        .slice()
+        .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))
+        .map((e) => ({
+          actionId: e.actionId || null,
+          verdict: e.verdict || null,
+          localDate: e.localDate || null,
+          updatedAt: Number(e.updatedAt) || 0,
+        })),
     };
   });
 }
