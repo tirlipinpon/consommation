@@ -7,6 +7,15 @@ export const MODEL_PRICING_FEATURE = "model_pricing";
 export const OPENAI_CHAT_COMPLETIONS_URL =
   "https://api.openai.com/v1/chat/completions";
 
+export const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
+
+export const MODEL_PRICING_SEARCH_DOMAINS = [
+  "openai.com",
+  "platform.openai.com",
+  "deepseek.com",
+  "api-docs.deepseek.com",
+];
+
 export const ENVIE_USER_TEMPLATE_V1 = [
   "Tu aides quelqu'un qui a une envie de consommer.",
   'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
@@ -17,10 +26,86 @@ export const ENVIE_USER_TEMPLATE_V1 = [
   "Pas de texte libre. Pas d'ids hors liste.",
 ].join("\n");
 
+/** Catalogue Tokens : chat/texte récents (OpenAI GPT-6 + DeepSeek). */
+export const ACTIVE_RATE_CANDIDATE_MODELS = [
+  "deepseek-flash",
+  "deepseek-v4-pro",
+  "gpt-6-luna",
+  "gpt-6-sol",
+  "gpt-6.1-sol",
+  "gpt-6.1-terra",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol",
+  "gpt-6.3-astra",
+];
+
+export const DEFAULT_PRODUCT_MODEL = "gpt-6-luna";
+
+export function isOpenAiProductModel(model: string): boolean {
+  const m = String(model || "").trim();
+  if (!m || !ACTIVE_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  if (EXCLUDED_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  if (!/^gpt-6/i.test(m)) return false;
+  if (/image|realtime|live|transcribe|whisper|cyber|rosalind|healthcare/i.test(m)) {
+    return false;
+  }
+  return true;
+}
+
+export function openAiChatReasoningEffort(model: string): "none" | "low" {
+  const m = String(model || "");
+  if (/luna|terra/i.test(m)) return "none";
+  return "low";
+}
+
+/** Exclus du sélecteur Tokens même s’ils restent en base / features. */
+export const EXCLUDED_RATE_CANDIDATE_MODELS = [
+  "deepseek-chat",
+  "deepseek-reasoner",
+  "deepseek-v4-flash",
+  "deepseek-v4-flash-vision-exp",
+  "gpt-4o",
+  "gpt-4o-2024-08-06",
+  "gpt-4o-2024-11-20",
+  "gpt-4o-mini",
+  "gpt-4o-mini-2024-07-18",
+  "gpt-4.1",
+  "gpt-4.1-2025-04-14",
+  "gpt-4.1-mini",
+  "gpt-4.1-mini-2025-04-14",
+];
+
+export function buildRateCandidateModels(input: {
+  fromFeatures?: string[];
+  fromRates?: string[];
+} = {}): string[] {
+  const excluded = new Set(EXCLUDED_RATE_CANDIDATE_MODELS.map(String));
+  const merged = new Set([
+    ...ACTIVE_RATE_CANDIDATE_MODELS,
+    ...(input.fromFeatures || []).map(String),
+    ...(input.fromRates || []).map(String),
+  ]);
+  return [...merged]
+    .map((m) => String(m || "").trim())
+    .filter((m) => m && !excluded.has(m))
+    .sort((a, b) => a.localeCompare(b, "fr"));
+}
+
 const CHAT_RATES_PER_M: Record<string, { in: number; out: number }> = {
+  "gpt-6-luna": { in: 0.1, out: 0.5 },
+  "gpt-6-sol": { in: 2, out: 10 },
+  "gpt-6.1-sol": { in: 2, out: 10 },
+  "gpt-6.1-terra": { in: 1, out: 5 },
+  "gpt-6.2-astra": { in: 8, out: 40 },
+  "gpt-6.2-sol": { in: 2, out: 10 },
+  "gpt-6.3-astra": { in: 8, out: 40 },
   "gpt-4o-mini": { in: 0.15, out: 0.6 },
-  default: { in: 0.15, out: 0.6 },
+  "deepseek-flash": { in: 0.15, out: 0.6 },
+  "deepseek-v4-pro": { in: 0.66, out: 1.98 },
+  default: { in: 0.1, out: 0.5 },
 };
+
+export const MODEL_PRICE_ABSURD_MIN_USD = 0.001;
 
 export const MODEL_PRICE_ABSURD_MAX_USD = 1000;
 
@@ -103,6 +188,7 @@ export function parseModelPricingJson(
   | { ok: true; inPerMillionUsd: number; outPerMillionUsd: number }
   | { ok: false; error: string } {
   let parsed: {
+    verified?: unknown;
     in_per_million_usd?: unknown;
     out_per_million_usd?: unknown;
   };
@@ -114,12 +200,20 @@ export function parseModelPricingJson(
   if (!parsed || typeof parsed !== "object") {
     return { ok: false, error: "invalid_json" };
   }
+  if (parsed.verified !== true) {
+    return { ok: false, error: "unverified" };
+  }
   const inn = Number(parsed.in_per_million_usd);
   const out = Number(parsed.out_per_million_usd);
   if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
     return { ok: false, error: "invalid_json" };
   }
-  if (inn > MODEL_PRICE_ABSURD_MAX_USD || out > MODEL_PRICE_ABSURD_MAX_USD) {
+  if (
+    inn < MODEL_PRICE_ABSURD_MIN_USD ||
+    out < MODEL_PRICE_ABSURD_MIN_USD ||
+    inn > MODEL_PRICE_ABSURD_MAX_USD ||
+    out > MODEL_PRICE_ABSURD_MAX_USD
+  ) {
     return { ok: false, error: "absurd_price" };
   }
   return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
@@ -197,6 +291,7 @@ export type OpenAiChatResult =
   | {
     ok: false;
     error: "missing_api_key" | "timeout" | "provider_error";
+    detail?: string;
     tokensIn: null;
     tokensOut: null;
     model: string;
@@ -231,6 +326,20 @@ export async function runOpenAiChatCompletion(input: {
   const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const maxOut = Math.max(1, Number(input.maxOutputTokens) || 256);
+  const body: Record<string, unknown> = {
+    model,
+    response_format: { type: "json_object" },
+    messages: Array.isArray(input.messages) ? input.messages : [],
+  };
+  if (/^gpt-6/i.test(model)) {
+    body.max_completion_tokens = maxOut;
+    body.reasoning_effort = openAiChatReasoningEffort(model);
+  } else {
+    body.temperature =
+      input.temperature == null ? 0.2 : Number(input.temperature);
+    body.max_tokens = maxOut;
+  }
 
   let resp: Response;
   try {
@@ -241,13 +350,7 @@ export async function runOpenAiChatCompletion(input: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        temperature: input.temperature == null ? 0.2 : Number(input.temperature),
-        max_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
-        response_format: { type: "json_object" },
-        messages: Array.isArray(input.messages) ? input.messages : [],
-      }),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     clearTimeout(timer);
@@ -302,6 +405,195 @@ export async function runOpenAiChatCompletion(input: {
   const tokensOut =
     usage.completion_tokens != null ? Number(usage.completion_tokens) : null;
   const content = data?.choices?.[0]?.message?.content || "";
+  return {
+    ok: true,
+    content: String(content),
+    tokensIn: Number.isFinite(tokensIn as number) ? tokensIn : null,
+    tokensOut: Number.isFinite(tokensOut as number) ? tokensOut : null,
+    model,
+    durationMs,
+  };
+}
+
+export function extractResponsesOutputText(data: Record<string, unknown>): string {
+  if (!data || typeof data !== "object") return "";
+  if (typeof data.output_text === "string" && data.output_text.trim()) {
+    return data.output_text;
+  }
+  const parts: string[] = [];
+  const output = Array.isArray(data.output) ? data.output : [];
+  for (const item of output) {
+    const row = item as { type?: string; content?: Array<{ type?: string; text?: string }> };
+    if (!row || row.type !== "message" || !Array.isArray(row.content)) continue;
+    for (const part of row.content) {
+      if (part && part.type === "output_text" && part.text) {
+        parts.push(String(part.text));
+      }
+    }
+  }
+  return parts.join("");
+}
+
+export function buildPricingLookupInput(
+  messages: Array<{ role: string; content: string }>,
+): string {
+  const rows = Array.isArray(messages) ? messages : [];
+  const system = rows
+    .filter((m) => m && m.role === "system")
+    .map((m) => String(m.content || ""))
+    .join("\n")
+    .trim();
+  const user = rows
+    .filter((m) => m && m.role === "user")
+    .map((m) => String(m.content || ""))
+    .join("\n")
+    .trim();
+  return [system, user].filter(Boolean).join("\n\n");
+}
+
+export function extractJsonObjectText(content: string): string {
+  const raw = String(content || "").trim();
+  if (!raw) return raw;
+  if (raw.startsWith("{")) return raw;
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start >= 0 && end > start) return raw.slice(start, end + 1);
+  return raw;
+}
+
+/** Runner model_pricing : Responses API + web_search (vérif publique). */
+export async function runOpenAiPricingLookup(input: {
+  apiKey: string;
+  model: string;
+  messages: Array<{ role: string; content: string }>;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  fetchImpl?: typeof fetch;
+}): Promise<OpenAiChatResult> {
+  const model = String(input.model || "");
+  const apiKey = String(input.apiKey || "").trim();
+  const started = Date.now();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: "missing_api_key",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs: 0,
+    };
+  }
+
+  const fetchFn = input.fetchImpl || fetch;
+  const timeoutMs = Math.max(1, Number(input.timeoutMs) || 60000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const lookupInput = buildPricingLookupInput(input.messages);
+  const body: Record<string, unknown> = {
+    model,
+    max_output_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
+    tools: [
+      {
+        type: "web_search",
+        filters: { allowed_domains: [...MODEL_PRICING_SEARCH_DOMAINS] },
+      },
+    ],
+    tool_choice: "auto",
+    input: lookupInput,
+  };
+  if (/^gpt-6/i.test(model)) {
+    body.reasoning = { effort: openAiChatReasoningEffort(model) };
+  } else {
+    body.temperature = 0;
+  }
+
+  let resp: Response;
+  try {
+    resp = await fetchFn(OPENAI_RESPONSES_URL, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted = err instanceof DOMException && err.name === "AbortError";
+    return {
+      ok: false,
+      error: aborted ? "timeout" : "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
+  if (!resp.ok) {
+    let detail = "";
+    try {
+      const raw = await resp.text();
+      detail = String(raw || "").slice(0, 400);
+      try {
+        const errJson = JSON.parse(raw) as {
+          error?: { message?: string };
+          message?: string;
+        };
+        detail = String(errJson?.error?.message || errJson?.message || detail);
+      } catch {
+        /* keep raw slice */
+      }
+    } catch {
+      /* ignore */
+    }
+    return {
+      ok: false,
+      error: "provider_error",
+      detail: detail || undefined,
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      error: "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  const usage = (data?.usage || {}) as {
+    input_tokens?: number;
+    output_tokens?: number;
+    prompt_tokens?: number;
+    completion_tokens?: number;
+  };
+  const tokensIn =
+    usage.input_tokens != null
+      ? Number(usage.input_tokens)
+      : usage.prompt_tokens != null
+      ? Number(usage.prompt_tokens)
+      : null;
+  const tokensOut =
+    usage.output_tokens != null
+      ? Number(usage.output_tokens)
+      : usage.completion_tokens != null
+      ? Number(usage.completion_tokens)
+      : null;
+  const content = extractJsonObjectText(extractResponsesOutputText(data));
   return {
     ok: true,
     content: String(content),

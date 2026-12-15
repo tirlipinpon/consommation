@@ -5,7 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { supabase } from './supabase-client.js';
 
 /**
- * @param {'list'|'refresh'} action
+ * @param {'list'|'refresh'|'set_default'} action
  * @param {{ model?: string }} [extra]
  */
 export async function requestAdminRates(action, extra = {}) {

@@ -1,7 +1,7 @@
 /**
  * Tokens — section Tarif modèle (variante A + tri colonnes). CONSO-130 / CONSO-141.
  */
-import { sortModelRateRows } from './coach-ai-socle.js';
+import { isOpenAiProductModel, sortModelRateRows } from './coach-ai-socle.js';
 import { requestAdminRates } from './admin-ai-rates.js';
 
 /**
@@ -18,6 +18,8 @@ export function mountAdminModelRates(opts) {
   let rates = [];
   /** @type {string[]} */
   let candidates = [];
+  /** @type {string|null} */
+  let defaultProductModel = null;
   let selected = '';
   let sortKey = /** @type {'model'|'inPerMillionUsd'|'outPerMillionUsd'|'rateDate'} */ (
     'model'
@@ -40,6 +42,10 @@ export function mountAdminModelRates(opts) {
     return [...new Set([...candidates, ...rates.map((r) => r.model)])].sort();
   }
 
+  function canSetDefault(model) {
+    return isOpenAiProductModel(model);
+  }
+
   function setStatus(kind, text) {
     statusKind = kind;
     statusText = text;
@@ -53,10 +59,10 @@ export function mountAdminModelRates(opts) {
     }
 
     const opts = models
-      .map(
-        (m) =>
-          `<option value="${m}" ${m === selected ? 'selected' : ''}>${m}</option>`,
-      )
+      .map((m) => {
+        const mark = m === defaultProductModel ? ' (Envies)' : '';
+        return `<option value="${m}" ${m === selected ? 'selected' : ''}>${m}${mark}</option>`;
+      })
       .join('');
 
     const statusClass =
@@ -93,14 +99,18 @@ export function mountAdminModelRates(opts) {
         })
         .join('');
       const rows = sorted
-        .map(
-          (r) => `<tr>
-            <td><code>${r.model}</code></td>
+        .map((r) => {
+          const envies =
+            r.model === defaultProductModel
+              ? ' <span class="muted">· Envies</span>'
+              : '';
+          return `<tr>
+            <td><code>${r.model}</code>${envies}</td>
             <td>${money(r.inPerMillionUsd)}</td>
             <td>${money(r.outPerMillionUsd)}</td>
             <td>${r.rateDate} UTC</td>
-          </tr>`,
-        )
+          </tr>`;
+        })
         .join('');
       tableHtml = `<div class="admin-quota-scroll">
         <table class="admin-quota-table admin-rates-table">
@@ -111,16 +121,28 @@ export function mountAdminModelRates(opts) {
       </div>`;
     }
 
+    const defaultLabel = defaultProductModel
+      ? `<code>${defaultProductModel}</code>`
+      : '—';
+    const setDefaultDisabled =
+      busy || !selected || !canSetDefault(selected) || selected === defaultProductModel
+        ? 'disabled'
+        : '';
+
     root.innerHTML = `
       <div class="admin-rates-block">
         <h2>Tarifs modèle</h2>
         <p class="muted">Barème du journal · un clic force une demande. Colonnes triables.</p>
+        <p class="muted">Modèle Envies (défaut) : ${defaultLabel}</p>
         <div class="admin-rates-toolbar">
           <label class="admin-rates-label">Modèle
             <select id="admin-rates-model" ${busy ? 'disabled' : ''}>${opts || '<option value="">—</option>'}</select>
           </label>
           <button type="button" class="btn btn-primary" id="admin-rates-refresh" ${busy || !selected ? 'disabled' : ''}>
             ${busy ? 'Rafraîchissement…' : 'Rafraîchir les tarifs'}
+          </button>
+          <button type="button" class="btn" id="admin-rates-set-default" ${setDefaultDisabled}>
+            Utiliser pour les Envies
           </button>
         </div>
         <p class="${statusClass}" role="status" id="admin-rates-status">${statusText || ' '}</p>
@@ -133,12 +155,19 @@ export function mountAdminModelRates(opts) {
     if (sel) {
       sel.addEventListener('change', () => {
         selected = /** @type {HTMLSelectElement} */ (sel).value;
+        render();
       });
     }
     const btn = root.querySelector('#admin-rates-refresh');
     if (btn) {
       btn.addEventListener('click', () => {
         void refresh();
+      });
+    }
+    const btnDefault = root.querySelector('#admin-rates-set-default');
+    if (btnDefault) {
+      btnDefault.addEventListener('click', () => {
+        void setDefault();
       });
     }
     root.querySelectorAll('[data-sort]').forEach((el) => {
@@ -167,6 +196,9 @@ export function mountAdminModelRates(opts) {
     }
     if (Array.isArray(body?.candidates)) {
       candidates = body.candidates.map(String);
+    }
+    if (body?.defaultProductModel != null) {
+      defaultProductModel = String(body.defaultProductModel || '') || null;
     }
   }
 
@@ -212,14 +244,59 @@ export function mountAdminModelRates(opts) {
         toast('Tarif mis à jour');
       } else {
         applyPayload(body || {});
-        setStatus(
-          'err',
-          'Échec — tarif inchangé (réponse absurde, hors ligne ou panne).',
-        );
+        const reason = String(body?.error || '');
+        const provider = String(body?.detail || '').trim();
+        const detail =
+          reason === 'unverified'
+            ? 'prix non confirmé (l’IA a refusé d’inventer)'
+            : reason === 'absurd_price'
+              ? 'prix hors plage crédible'
+              : reason === 'provider_error' && provider
+                ? `provider: ${provider.slice(0, 160)}`
+                : reason
+                  ? reason
+                  : 'réponse absurde, hors ligne ou panne';
+        setStatus('err', `Échec — tarif inchangé (${detail}).`);
         toast('Refresh impossible');
       }
     } catch {
       setStatus('err', 'Hors ligne — tarif inchangé.');
+      toast('Hors ligne');
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function setDefault() {
+    if (!selected || busy || !canSetDefault(selected)) return;
+    busy = true;
+    setStatus('idle', 'Mise à jour du modèle Envies…');
+    render();
+    try {
+      const { status, body } = await requestAdminRates('set_default', {
+        model: selected,
+      });
+      if (status === 200 && body?.ok) {
+        applyPayload(body);
+        setStatus(
+          'ok',
+          `Envies → ${body.defaultProductModel || selected}`,
+        );
+        toast('Modèle Envies mis à jour');
+      } else {
+        applyPayload(body || {});
+        const reason = String(body?.error || '');
+        setStatus(
+          'err',
+          reason === 'model_not_allowed'
+            ? 'Ce modèle ne peut pas servir les Envies (OpenAI vivant seulement).'
+            : 'Impossible de changer le modèle Envies.',
+        );
+        toast('Changement impossible');
+      }
+    } catch {
+      setStatus('err', 'Hors ligne — modèle Envies inchangé.');
       toast('Hors ligne');
     } finally {
       busy = false;
