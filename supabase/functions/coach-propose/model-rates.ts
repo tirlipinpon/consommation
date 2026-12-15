@@ -6,6 +6,7 @@ import {
   needsLazyModelPricing,
   parseModelPricingJson,
   renderModelPricingUserTemplate,
+  buildRateCandidateModels,
   resolveChatRates,
   resolveFeatureConfig,
   runOpenAiPricingLookup,
@@ -50,25 +51,18 @@ export async function listModelRates(admin: AdminClient) {
   return { ok: true as const, rates };
 }
 
-/** Modèles connus hors features actives (ex. DeepSeek) — refresh tarif seulement. */
-const EXTRA_RATE_CANDIDATE_MODELS = ["deepseek-chat", "deepseek-reasoner"];
-
+/** Candidats Tokens : catalogue vivant (filtre retirés / bientôt coupés). */
 export async function listCandidateModels(admin: AdminClient) {
   const { data, error } = await admin
     .from("coach_ai_feature_config")
     .select("model")
     .eq("active", true);
-  if (error) return [...EXTRA_RATE_CANDIDATE_MODELS].sort();
-  const fromFeatures = (data || []).map((r: { model: string }) => String(r.model));
+  const fromFeatures = error
+    ? []
+    : (data || []).map((r: { model: string }) => String(r.model));
   const listed = await listModelRates(admin);
   const fromRates = listed.ok ? listed.rates.map((r) => r.model) : [];
-  return [
-    ...new Set([
-      ...fromFeatures,
-      ...fromRates,
-      ...EXTRA_RATE_CANDIDATE_MODELS,
-    ]),
-  ].sort();
+  return buildRateCandidateModels({ fromFeatures, fromRates });
 }
 
 async function loadPricingFeature(admin: AdminClient) {

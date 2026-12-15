@@ -11,4 +11,4 @@ Auth: Bearer JWT + email allowlist (`tonyski3d@gmail.com`).
 
 Secrets Edge :
 - `OPENAI_API_KEY` — requis pour le refresh (Responses + web_search / `model_pricing`)
-- `DEEPSEEK_API_KEY` — stocké pour un futur branchement multi-provider ; les modèles `deepseek-chat` / `deepseek-reasoner` apparaissent déjà dans les candidats tarif (le prix est vérifié via OpenAI + web)
+- `DEEPSEEK_API_KEY` — stocké pour un futur branchement multi-provider ; candidats Tokens vivants : `gpt-6-luna`, `deepseek-flash`, `deepseek-v4-pro` (retirés / bientôt coupés exclus du sélecteur)
