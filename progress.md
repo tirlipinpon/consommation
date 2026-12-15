@@ -1,36 +1,36 @@
-﻿# Progress — /ship-ticket CONSO-86
+﻿# Progress — /ship-ticket CONSO-87
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 12:55
+Dernière mise à jour — 2026-12-15 13:10
 
 ## Étapes prévues
 
-- [x] Trancher les décisions sync mémoire (grill)
-- [x] Spec + résumé parcours (GitHub #70)
-- [x] Tranches Jira : CONSO-133 sous CONSO-86
-- [x] Prototype sauté — pas d’écran à juger (sync / data)
-- [x] STOP variante sauté avec le prototype
-- [x] /impeccable sauté avec le prototype
-- [ ] implement-spec + TDD (CONSO-133) — code vert, migration SQL en repo
+- [x] Trancher les décisions mémoire Edge (grill + ADR 0019 + glossaire)
+- [x] Spec + résumé parcours (GitHub #72)
+- [x] Tranches Jira : CONSO-134 sous CONSO-87 ; sœur CONSO-135
+- [x] Prototype sauté — Edge sans écran à juger
+- [x] STOP variante sauté
+- [x] /impeccable sauté
+- [ ] implement-spec + TDD + PR develop
 - [ ] Revue
 - [ ] Merge develop
-- [ ] Vérif browser
+- [ ] Vérif browser / Edge
 - [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 7/11 — code TDD vert ; commit / PR ; migration remote à appliquer (MCP auth instable).
+Étape 7/11 — implement-spec (CONSO-134) : Edge Pack mémoire factuelle minimal.
 
 ## Dernier résultat utile
 
-9 tests sync essais verts. `syncEssais` dans fullSync avant retours. Mappers purs + table SQL locale. Apply remote via MCP Supabase échoue (auth qui ne tient pas) ; `db push` bloqué par historique migrations distant ≠ local.
+Grill OK. Spec [#72](https://github.com/tirlipinpon/consommation/issues/72). Jira : CONSO-87 (En cours) → sous-tâche CONSO-134 ; CONSO-135 (plan/rappels/essais) bloquée par 87. Proto / STOP / impeccable sautés (pas d’UI).
 
 ## Prochaine action
 
-Commit + PR develop ; retenter apply_migration ; revue ; merge.
+Branche depuis develop → TDD builder + Edge → PR `--base develop`.
 
 ## Blocages
 
-Apply migration remote (MCP) — à résoudre avant vérif multi-appareils Compte.
+Aucun
