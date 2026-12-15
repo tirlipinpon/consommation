@@ -12,6 +12,7 @@ import {
   openEnvie,
   saveProposition,
   validateEnvie,
+  setEnvieLieu,
 } from './coach-flow.js';
 
 test('envie ouverte → abandonnée sans texte validé', async () => {
@@ -125,4 +126,15 @@ test('getActivePlan = plus récent ; brouillon non écrit tant que pas accepté'
   );
   assert.equal(getActivePlan(await plans.list())?.id, neu.id);
   assert.equal(getActivePlan(await plans.list())?.rappelAt, 99);
+});
+
+test('setEnvieLieu retient chez toi, dehors ou passer sur cette envie', async () => {
+  const store = createMemoryEnvieStore();
+  const e = await openEnvie(store, 1);
+  const home = await setEnvieLieu(store, e.id, 'chez_toi', 2);
+  assert.equal(home?.lieuDecision, 'chez_toi');
+  const again = await setEnvieLieu(store, e.id, 'passe', 3);
+  assert.equal(again?.lieuDecision, 'passe');
+  const ignored = await setEnvieLieu(store, e.id, 'ailleurs', 4);
+  assert.equal(ignored?.lieuDecision, 'passe');
 });

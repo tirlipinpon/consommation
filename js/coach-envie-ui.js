@@ -18,6 +18,7 @@ import {
   getActivePlan,
   openEnvie,
   saveProposition,
+  setEnvieLieu,
   validateEnvie,
 } from './coach-flow.js';
 import {
@@ -40,13 +41,14 @@ import {
   findLatestEdgeProposition,
   resolveDisplayProposeIds,
 } from './coach-propose-resolve.js';
-import { formatJustificationPhrase } from './coach-propose-justifications.js';
+import { formatJustificationPhrase, orderProposeFromSituations } from './coach-propose-justifications.js';
 import {
   isQuotaExhaustedKnown,
   markQuotaExhausted,
 } from './coach-quota-session.js';
 import { AUDIO_SPEECH_BROWSER } from './privacy-copy.js';
 import { supabase } from './supabase-client.js';
+import { requestMemoryIndex } from './admin-memory-optin.js';
 
 /** @param {number} sec */
 function formatMmSs(sec) {
@@ -520,9 +522,58 @@ export function createEnvieSheetController(opts = {}) {
 
     title.textContent = 'Que faire maintenant ?';
 
+    const allowedIds = [...CATALOGUE_IDS, ...(ctx.idsListePerso || [])];
+    const nowHour = hourNow(ctx.timezone);
+
     if (resolved.source === 'quota_replay') {
       lede.textContent = '';
-      renderQuotaReplayPanels(envie, replayIds, justifications, resolveLabel, similarStatus);
+      let situations = [];
+      if (hasAuth && envie.texteValide) {
+        try {
+          const found = await requestMemoryIndex('find_similar', {
+            queryText: envie.texteValide,
+            substance: ctx.substance,
+          });
+          const matches = Array.isArray(found.body?.matches) ? found.body.matches : [];
+          situations = matches.map((m) => ({
+            actionId: m.actionId != null ? String(m.actionId) : null,
+            verdict: m.verdict != null ? String(m.verdict) : null,
+            verdicts: Array.isArray(m.essais)
+              ? m.essais.map((e) => (e && e.verdict != null ? String(e.verdict) : '')).filter(Boolean)
+              : null,
+            score: Number(m.score) || 0,
+            essaiLocalDate: m.essaiLocalDate != null ? String(m.essaiLocalDate) : null,
+            envieHour: hourNowFrom(m.envieOpenedAt, ctx.timezone),
+          }));
+        } catch {
+          situations = [];
+        }
+      }
+      const paintQuota = async (lieu) => {
+        if (lieu) {
+          envie.lieuDecision = lieu;
+          await setEnvieLieu(createIdbEnvieStore(), envie.id, lieu);
+        }
+        const ordered = orderProposeFromSituations({
+          nowHour,
+          situations,
+          modelIds: replayIds,
+          allowedIds,
+          lieu: lieu || null,
+        });
+        const ids = ordered.ask ? ordered.ids : replayIds;
+        const facts = ordered.ask && ordered.justifications.length
+          ? ordered.justifications
+          : justifications;
+        renderQuotaReplayPanels(envie, ids, facts, resolveLabel, similarStatus, {
+          ask: ordered.ask,
+          lieu: lieu || null,
+          onLieu: (next) => {
+            void paintQuota(next);
+          },
+        });
+      };
+      await paintQuota(envie.lieuDecision || null);
       toast('Quota IA du jour atteint — rejeu + catalogue');
       return;
     }
@@ -537,14 +588,43 @@ export function createEnvieSheetController(opts = {}) {
       lede.textContent = 'Catalogue local — choisis une action.';
     }
 
-    renderProposeLayout(
-      envie,
-      proposedIds,
-      justifications,
-      similarStatus,
-      resolveLabel,
-      propSource === 'edge',
-    );
+    const lieuSituations = resolved.lieuSituations || [];
+    const paintEdge = async (lieu) => {
+      if (lieu) {
+        envie.lieuDecision = lieu;
+        await setEnvieLieu(createIdbEnvieStore(), envie.id, lieu);
+      }
+      const ordered = orderProposeFromSituations({
+        nowHour,
+        situations: lieuSituations,
+        modelIds: proposedIds,
+        allowedIds,
+        lieu: lieu || null,
+      });
+      const ids = ordered.ask ? ordered.ids : proposedIds;
+      const facts =
+        ordered.ask && ordered.justifications.length
+          ? ordered.justifications
+          : justifications;
+      renderProposeLayout(
+        envie,
+        ids,
+        facts,
+        similarStatus,
+        resolveLabel,
+        propSource === 'edge',
+        ordered.ask
+          ? {
+              ask: true,
+              lieu: lieu || null,
+              onLieu: (next) => {
+                void paintEdge(next);
+              },
+            }
+          : null,
+      );
+    };
+    await paintEdge(propSource === 'edge' ? envie.lieuDecision || null : null);
   }
 
   /**
@@ -607,6 +687,59 @@ export function createEnvieSheetController(opts = {}) {
   }
 
   /**
+   * Bandeau lieu (variante B, CONSO-99). La pastille choisie est l’accent.
+   * @param {'chez_toi'|'dehors'|'passe'|null} current
+   * @param {(lieu: 'chez_toi'|'dehors'|'passe') => void} onPick
+   */
+  function appendLieuBand(current, onPick) {
+    const band = document.createElement('div');
+    band.className = 'coach-lieu-band';
+    band.setAttribute('role', 'group');
+    band.setAttribute('aria-label', 'Chez toi ou dehors');
+    const options = [
+      ['chez_toi', 'Chez toi'],
+      ['dehors', 'Dehors'],
+      ['passe', 'Passer'],
+    ];
+    for (const [value, label] of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.setAttribute('aria-pressed', current === value ? 'true' : 'false');
+      btn.addEventListener('click', () => onPick(value));
+      band.appendChild(btn);
+    }
+    return band;
+  }
+
+  /**
+   * @param {string} timezone
+   */
+  function hourNow(timezone) {
+    return hourNowFrom(Date.now(), timezone);
+  }
+
+  /**
+   * @param {number | null | undefined} ms
+   * @param {string} timezone
+   */
+  function hourNowFrom(ms, timezone) {
+    const when = Number(ms);
+    if (!Number.isFinite(when)) return null;
+    try {
+      const raw = new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezone || undefined,
+        hour: 'numeric',
+        hourCycle: 'h23',
+      }).format(new Date(when));
+      const n = Number(raw);
+      return Number.isInteger(n) && n >= 0 && n <= 23 ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Variante C — héros justifié + autres aides compactes (CONSO-90).
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string[]} ids
@@ -614,6 +747,7 @@ export function createEnvieSheetController(opts = {}) {
    * @param {string} [similarStatus]
    * @param {(id: string) => string} [resolveLabel]
    * @param {boolean} [fromEdge]
+   * @param {{ ask?: boolean, lieu?: 'chez_toi'|'dehors'|'passe'|null, onLieu?: (lieu: 'chez_toi'|'dehors'|'passe') => void }} [lieuOptions]
    */
   function renderProposeLayout(
     envie,
@@ -622,8 +756,12 @@ export function createEnvieSheetController(opts = {}) {
     similarStatus,
     resolveLabel = catalogueLabel,
     fromEdge = false,
+    lieuOptions = null,
   ) {
     if (!host) return;
+    host
+      .querySelectorAll('.coach-lieu-slot, .coach-onboard-actions, .coach-hist-note')
+      .forEach((node) => node.remove());
 
     if (
       fromEdge &&
@@ -639,10 +777,16 @@ export function createEnvieSheetController(opts = {}) {
       host.appendChild(note);
     }
 
+    const slot = document.createElement('div');
+    slot.className = 'coach-lieu-slot';
+    if (lieuOptions?.ask && typeof lieuOptions.onLieu === 'function') {
+      slot.appendChild(appendLieuBand(lieuOptions.lieu || null, lieuOptions.onLieu));
+    }
     const frise = appendProposeFrise(ids, justifications, resolveLabel, (id) =>
       showEssai(envie, id),
     );
-    if (frise) host.appendChild(frise);
+    if (frise) slot.appendChild(frise);
+    host.appendChild(slot);
 
     const actions = document.createElement('div');
     actions.className = 'coach-onboard-actions';
@@ -707,8 +851,14 @@ export function createEnvieSheetController(opts = {}) {
     justifications = [],
     resolveLabel = catalogueLabel,
     similarStatus = 'skipped',
+    lieuOptions = null,
   ) {
     if (!host) return;
+    host
+      .querySelectorAll(
+        '.coach-quota-note, .coach-quota-stack, .coach-onboard-actions, .coach-hist-note',
+      )
+      .forEach((node) => node.remove());
 
     const note = document.createElement('div');
     note.className = 'coach-quota-note';
@@ -750,6 +900,9 @@ export function createEnvieSheetController(opts = {}) {
     const rowR = document.createElement('div');
     rowR.className = 'coach-quota-row';
     if (replayIds.length) {
+      if (lieuOptions?.ask && typeof lieuOptions.onLieu === 'function') {
+        rowR.appendChild(appendLieuBand(lieuOptions.lieu || null, lieuOptions.onLieu));
+      }
       const frise = appendProposeFrise(replayIds, justifications, resolveLabel, (id) =>
         showEssai(envie, id),
       );

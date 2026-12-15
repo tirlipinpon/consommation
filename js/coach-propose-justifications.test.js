@@ -289,3 +289,72 @@ test('orderProposeFromSituations : identifiant hors liste autorisée ignoré', (
   });
   assert.deepEqual(out.ids, ['tea']);
 });
+
+test('orderProposeFromSituations : question de lieu quand la tisane et la marche se disputent le soir', () => {
+  const base = {
+    nowHour: 20,
+    allowedIds: ['tea', 'walk_10', 'breath_3', 'water'],
+    modelIds: ['breath_3', 'water'],
+    situations: [
+      {
+        actionId: 'tea',
+        verdict: 'aide',
+        score: 0.91,
+        essaiLocalDate: '2026-03-12',
+        envieHour: 21,
+      },
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.88,
+        essaiLocalDate: '2026-03-18',
+        envieHour: 20,
+      },
+    ],
+  };
+  const pending = orderProposeFromSituations(base);
+  assert.equal(pending.ask, true);
+  assert.deepEqual(pending.ids, ['tea', 'breath_3', 'water']);
+
+  const home = orderProposeFromSituations({ ...base, lieu: 'chez_toi' });
+  assert.deepEqual(home.ids, ['tea', 'breath_3', 'water']);
+
+  const outside = orderProposeFromSituations({ ...base, lieu: 'dehors' });
+  assert.deepEqual(outside.ids, ['walk_10', 'breath_3', 'water']);
+
+  const skipped = orderProposeFromSituations({ ...base, lieu: 'passe' });
+  assert.deepEqual(skipped.ids, ['tea', 'breath_3', 'water']);
+});
+
+test('orderProposeFromSituations : pas de question si respirer gagne des deux côtés', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 20,
+    allowedIds: ['tea', 'walk_10', 'breath_3'],
+    modelIds: ['tea', 'walk_10'],
+    situations: [
+      {
+        actionId: 'breath_3',
+        verdict: 'aide',
+        score: 0.95,
+        essaiLocalDate: '2026-03-04',
+        envieHour: 21,
+      },
+      {
+        actionId: 'tea',
+        verdict: 'aide',
+        score: 0.8,
+        essaiLocalDate: '2026-03-01',
+        envieHour: 19,
+      },
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.8,
+        essaiLocalDate: '2026-03-02',
+        envieHour: 20,
+      },
+    ],
+  });
+  assert.equal(out.ask, false);
+  assert.equal(out.ids[0], 'breath_3');
+});

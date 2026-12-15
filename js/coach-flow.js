@@ -22,6 +22,7 @@ import {
  * @property {string} id
  * @property {EnvieStatus} status
  * @property {string} [texteValide]
+ * @property {'chez_toi'|'dehors'|'passe'} [lieuDecision]
  * @property {number} openedAt
  * @property {number} updatedAt
  */
@@ -170,6 +171,24 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
     ...cur,
     status: 'validee',
     texteValide: trimmed,
+    updatedAt: now,
+  });
+}
+
+/**
+ * Retient la Question de lieu sur cette Envie (ADR 0027).
+ * @param {ReturnType<typeof createMemoryEnvieStore>} store
+ * @param {string} id
+ * @param {'chez_toi'|'dehors'|'passe'} lieu
+ */
+export async function setEnvieLieu(store, id, lieu, now = Date.now()) {
+  const all = await store.list();
+  const cur = all.find((r) => r.id === id);
+  if (!cur) return null;
+  if (lieu !== 'chez_toi' && lieu !== 'dehors' && lieu !== 'passe') return cur;
+  return store.put({
+    ...cur,
+    lieuDecision: lieu,
     updatedAt: now,
   });
 }

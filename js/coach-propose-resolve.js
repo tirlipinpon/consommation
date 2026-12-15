@@ -77,6 +77,8 @@ function filterReplayIds(opts) {
  *   error: string|null,
  *   justifications: import('./coach-propose-justifications.js').JustificationFacts[],
  *   similarStatus: 'ok'|'empty'|'opt_in_off'|'skipped',
+ *   askLieu: boolean,
+ *   lieuSituations: import('./coach-propose-justifications.js').SituationLike[],
  * }>}
  */
 export async function resolveDisplayProposeIds(opts) {
@@ -97,6 +99,8 @@ export async function resolveDisplayProposeIds(opts) {
       error: null,
       justifications: [],
       similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   }
 
@@ -112,6 +116,8 @@ export async function resolveDisplayProposeIds(opts) {
       error: 'quota_exhausted',
       justifications: [...(opts.lastEdgeJustifications || [])],
       similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   }
 
@@ -135,6 +141,8 @@ export async function resolveDisplayProposeIds(opts) {
         error: null,
         justifications,
         similarStatus: parsed.similarStatus,
+        askLieu: res.body.ask_lieu === true,
+        lieuSituations: mapLieuSituations(res.body.lieu_situations),
       };
     }
     const err =
@@ -153,6 +161,8 @@ export async function resolveDisplayProposeIds(opts) {
         error: 'quota_exhausted',
         justifications: [...(opts.lastEdgeJustifications || [])],
         similarStatus: 'skipped',
+        askLieu: false,
+        lieuSituations: [],
       };
     }
     return {
@@ -161,6 +171,8 @@ export async function resolveDisplayProposeIds(opts) {
       error: String(err),
       justifications: [],
       similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   } catch {
     return {
@@ -169,8 +181,31 @@ export async function resolveDisplayProposeIds(opts) {
       error: 'network',
       justifications: [],
       similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   }
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {import('./coach-propose-justifications.js').SituationLike[]}
+ */
+export function mapLieuSituations(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((row) => {
+    const s = row && typeof row === 'object' ? row : {};
+    const hour = Number(s.envie_hour ?? s.envieHour);
+    return {
+      actionId: s.action_id != null ? String(s.action_id) : s.actionId != null ? String(s.actionId) : null,
+      verdict: s.verdict != null ? String(s.verdict) : null,
+      verdicts: Array.isArray(s.verdicts) ? s.verdicts.map(String) : null,
+      score: Number(s.score) || 0,
+      essaiLocalDate: s.essai_local_date != null ? String(s.essai_local_date) : s.essaiLocalDate || null,
+      envieLocalDate: s.envie_local_date != null ? String(s.envie_local_date) : s.envieLocalDate || null,
+      envieHour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null,
+    };
+  });
 }
 
 /**

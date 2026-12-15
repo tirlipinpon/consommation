@@ -100,6 +100,10 @@ _Avoid_: Match embedding brut, voisin technique sans faits, why inventé
 Partie du **Jour local** — matin, après-midi, soir ou nuit — à laquelle une **Envie** est rattachée. Une action n’est remise en tête que si un **Retour d’essai** clair tombe dans le même **Créneau**.
 _Avoid_: Heure exacte, fuseau, slot de **Rappel**
 
+**Question de lieu**:
+Question « Chez toi ou dehors ? » pendant une **Envie**. Elle n’apparaît que si une aide à la maison et une aide dehors se disputent la première place parmi des **Situations similaires** au même **Créneau**, chacune avec un **Retour d’essai** clair. La réponse désigne laquelle passe devant. Répondre ou passer est retenu pour cette **Envie**. Ce n’est pas une nouvelle **Proposition IA**.
+_Avoid_: Créneau, question libre du modèle, contrainte de durée
+
 **Justification**:
 Phrase courte affichée avec une action d’une **Proposition IA**, assemblée côté client à partir des faits d’une **Situation similaire** (date, heure de l’**Envie** si connue, action, **Retour d’essai**) dont l’`actionId` est celui de la carte. Ce n’est pas du texte libre du modèle.
 _Avoid_: Why inventé, free-text LLM, conseil générique, justification sans situation
