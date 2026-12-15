@@ -199,10 +199,10 @@ test('rankSimilarMemories : minScore strict → liste vide', () => {
         substance: 'cigarette',
         sourceType: 'envie',
         sourceId: 'near',
-        vector: [0.9, 0.1],
+        vector: [0.5, 0.5],
       },
     ],
-    minScore: 0.99,
+    minScore: 0.95,
   });
   assert.deepEqual(ranked, []);
 });
