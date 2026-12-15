@@ -93,8 +93,12 @@ Index serveur, par **Compte**, des textes éligibles (**Envie** validée, **note
 _Avoid_: Pack factuel, dump carnet, résumé inventé, similarité sans index
 
 **Situation similaire**:
-Voisin retrouvé dans la **Mémoire sémantique** pour une requête (même **Compte** et **Substance coachée**) : texte source, score, dates d’**Envie** / d’**Essai** si connus, `actionId` éventuellement lié, et **Retour d’essai** retenu ou inconnu. Au plus cinq par recherche. Ce n’est pas une **Proposition IA**.
+Voisin retrouvé dans la **Mémoire sémantique** pour une requête (même **Compte** et **Substance coachée**) : texte source, score, dates d’**Envie** / d’**Essai** si connus, `actionId` éventuellement lié, et **Retour d’essai** retenu ou inconnu. Au plus cinq par recherche. Ce n’est pas une **Proposition IA**. Sert de base factuelle à une **Justification** quand l’action proposée correspond.
 _Avoid_: Match embedding brut, voisin technique sans faits, why inventé
+
+**Justification**:
+Phrase courte affichée avec une action d’une **Proposition IA**, assemblée côté client à partir des faits d’une **Situation similaire** (date d’essai ou d’envie, action, **Retour d’essai**) dont l’`actionId` est celui de la carte. Ce n’est pas du texte libre du modèle.
+_Avoid_: Why inventé, free-text LLM, conseil générique, justification sans situation
 
 **Opt-in embeddings**:
 Consentement par **Compte** (défaut OFF) qui autorise l’indexation pour la **Mémoire sémantique**. Sans opt-in, aucun appel embedding ; l’écran utilisateur d’activation est hors de ce terme (ticket dédié).
@@ -117,7 +121,7 @@ Trace d’une envie ouverte par l’utilisateur. Statuts : `ouverte` (parcours e
 _Avoid_: Craving log flou, « urge » sans statut, brouillon autosauvegardé
 
 **Proposition IA**:
-Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.
+Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**, avec éventuellement des **Justifications** structurées (faits, pas free-text modèle) persistées pour le rejeu sous **Quota IA**.
 _Avoid_: Advice free-text, réponse LLM brute stockée
 
 **Catalogue**:

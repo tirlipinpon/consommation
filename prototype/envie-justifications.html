@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a3a32" />
+    <title>PROTOTYPE — Justifications propose (CONSO-90)</title>
+    <!--
+      Three variants of the « J’ai envie » propose step with Justifications,
+      switchable via ?variant=A|B|C. Throwaway — no persistence.
+      Question: how should dated why-from-past sit next to action choices?
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <style>
+      .proto-banner {
+        background: #1a120c;
+        color: #f7f3ea;
+        text-align: center;
+        font-size: 0.85rem;
+        padding: 0.55rem 1rem;
+      }
+      .proto-shell {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 1rem 1rem 6.5rem;
+      }
+      .proto-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.75rem 0 1rem;
+      }
+      .proto-tools button {
+        font: inherit;
+        font-size: 0.8rem;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        cursor: pointer;
+      }
+      .proto-tools button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--on-ink, #f7f3ea);
+        border-color: transparent;
+      }
+      .proto-state {
+        margin: 0.5rem 0 0;
+        font-family: ui-monospace, monospace;
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+        color: var(--ink-soft);
+      }
+      .proto-switch {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: #111;
+        color: #fff;
+        border-radius: 999px;
+        padding: 0.35rem;
+        z-index: 20;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      }
+      .proto-switch button {
+        background: transparent;
+        color: #fff;
+        border: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        font-size: 1.1rem;
+        cursor: pointer;
+      }
+      .proto-switch button:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .proto-switch span {
+        min-width: 13rem;
+        text-align: center;
+        font-size: 0.82rem;
+      }
+      .sheet-title {
+        font-family: var(--font-display, Syne, sans-serif);
+        font-weight: 800;
+        font-size: 1.45rem;
+        letter-spacing: -0.03em;
+        margin: 0 0 0.35rem;
+      }
+      .sheet-lede {
+        margin: 0 0 0.85rem;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+      }
+      .hist-note {
+        margin: 0 0 0.85rem;
+        padding: 0.7rem 0.85rem;
+        border-radius: 14px;
+        background: rgba(26, 58, 50, 0.08);
+        border: 1px solid var(--line);
+        font-size: 0.9rem;
+      }
+
+      /* A — why as quiet second line under title */
+      .v-a .coach-propose-card .why {
+        display: block;
+        margin-top: 0.45rem;
+        font-size: 0.88rem;
+        line-height: 1.35;
+        color: var(--ink);
+      }
+      .v-a .coach-propose-card .why em {
+        font-style: normal;
+        color: var(--ink-soft);
+      }
+
+      /* B — matched cards get a left rail + why chip above label */
+      .v-b .coach-propose-cards {
+        gap: 0.7rem;
+      }
+      .v-b .coach-propose-card {
+        border-left-width: 4px;
+        border-left-color: transparent;
+        padding-left: 0.95rem;
+      }
+      .v-b .coach-propose-card.has-why {
+        border-left-color: var(--accent, #c45c26);
+        background: linear-gradient(
+          90deg,
+          rgba(196, 92, 38, 0.08),
+          var(--card) 42%
+        );
+      }
+      .v-b .why-chip {
+        display: inline-block;
+        margin: 0 0 0.45rem;
+        font-size: 0.75rem;
+        letter-spacing: 0.02em;
+        padding: 0.2rem 0.55rem;
+        border-radius: 999px;
+        background: rgba(196, 92, 38, 0.14);
+        color: var(--ink);
+      }
+
+      /* C — héros justifié (retenu) : encre + accent terre-cuite sur le CTA */
+      .v-c .hero-justified {
+        margin: 0 0 1.1rem;
+        padding: 1.2rem 1.15rem 1.25rem;
+        border-radius: 22px;
+        background: var(--ink, #1a3a32);
+        color: var(--on-ink, #f7f3ea);
+        border: 0;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        min-height: 3rem;
+        box-shadow: 0 10px 28px rgba(26, 58, 50, 0.18);
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        animation: hero-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes hero-in {
+        from {
+          opacity: 0.55;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .v-c .hero-justified {
+          animation: none;
+          transition: none;
+        }
+      }
+      .v-c .hero-justified:hover {
+        transform: translateY(-1px);
+      }
+      .v-c .hero-justified:focus-visible {
+        outline: 2px solid var(--accent, #c45c26);
+        outline-offset: 3px;
+      }
+      .v-c .hero-justified strong {
+        display: block;
+        font-family: var(--font-display, Syne, sans-serif);
+        font-size: 1.4rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin: 0 0 0.5rem;
+      }
+      .v-c .hero-justified .why {
+        margin: 0 0 0.95rem;
+        font-size: 0.95rem;
+        line-height: 1.4;
+        color: rgba(247, 243, 234, 0.88);
+        max-width: 36ch;
+      }
+      .v-c .hero-justified .cta {
+        display: inline-block;
+        font-size: 0.9rem;
+        font-weight: 700;
+        padding: 0.45rem 0.95rem;
+        border-radius: 999px;
+        background: var(--accent, #c45c26);
+        color: var(--on-accent, #fff8f0);
+      }
+      .v-c .others-label {
+        margin: 0.15rem 0 0.5rem;
+        font-size: 0.9rem;
+        color: var(--ink-soft);
+      }
+      .v-c .coach-propose-card {
+        padding: 0.9rem 1rem;
+      }
+      .v-c .coach-propose-card strong {
+        font-size: 1.05rem;
+        margin: 0;
+      }
+      .v-c .hist-note {
+        background: rgba(26, 58, 50, 0.06);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE jetable CONSO-90 — Justifications sur propose · pas de données réelles
+    </div>
+    <main class="proto-shell">
+      <p class="proto-tools" id="sceneTools" aria-label="Scénario démo">
+        <button type="button" data-scene="with-why" aria-pressed="true">Avec historique</button>
+        <button type="button" data-scene="empty">Pas assez d’historique</button>
+      </p>
+      <div id="root"></div>
+      <pre class="proto-state" id="stateOut"></pre>
+    </main>
+    <div class="proto-switch" role="toolbar" aria-label="Variantes prototype">
+      <button type="button" id="prev" aria-label="Variante précédente">←</button>
+      <span id="label">A</span>
+      <button type="button" id="next" aria-label="Variante suivante">→</button>
+    </div>
+    <script>
+      const VARIANTS = [
+        { key: 'A', name: 'Ligne sous la carte' },
+        { key: 'B', name: 'Rail + pastille' },
+        { key: 'C', name: 'Héros justifié' },
+      ];
+
+      const ACTIONS = [
+        {
+          id: 'walk_10',
+          label: 'Marche 10 min',
+          why: 'Le 12 mars, Marche 10 min t’a aidé.',
+        },
+        { id: 'water', label: 'Boire de l’eau', why: null },
+        { id: 'breath_3', label: '3 respirations', why: null },
+      ];
+
+      let scene = 'with-why';
+
+      function getVariant() {
+        const v = new URLSearchParams(location.search).get('variant') || 'C';
+        return VARIANTS.some((x) => x.key === v) ? v : 'C';
+      }
+
+      function setVariant(key) {
+        const url = new URL(location.href);
+        url.searchParams.set('variant', key);
+        history.replaceState(null, '', url);
+        render();
+      }
+
+      function cycle(delta) {
+        const keys = VARIANTS.map((v) => v.key);
+        const i = keys.indexOf(getVariant());
+        setVariant(keys[(i + delta + keys.length) % keys.length]);
+      }
+
+      function histNote() {
+        if (scene !== 'empty') return '';
+        return `<div class="hist-note" role="status">Pas assez d’historique proche — voici le catalogue pour t’aider quand même.</div>`;
+      }
+
+      function lede() {
+        return scene === 'empty'
+          ? 'Choisis une aide (catalogue).'
+          : 'Choisis une aide (proposition IA).';
+      }
+
+      function variantA() {
+        const cards = ACTIONS.map((a) => {
+          const whyLine =
+            scene === 'with-why' && a.why
+              ? `<span class="why">${a.why}</span>`
+              : '';
+          return `<button type="button" class="coach-propose-card">
+            <strong>${a.label}</strong>
+            <span>${a.id}</span>
+            ${whyLine}
+          </button>`;
+        }).join('');
+        return `<section class="v-a" aria-labelledby="t">
+          <h1 class="sheet-title" id="t">Que faire maintenant ?</h1>
+          <p class="sheet-lede">${lede()}</p>
+          ${histNote()}
+          <div class="coach-propose-cards">${cards}</div>
+          <div class="coach-onboard-actions">
+            <button type="button" class="btn">Situation proche…</button>
+            <button type="button" class="btn">Fermer</button>
+          </div>
+        </section>`;
+      }
+
+      function variantB() {
+        const cards = ACTIONS.map((a) => {
+          const has = scene === 'with-why' && a.why;
+          const chip = has ? `<span class="why-chip">${a.why}</span>` : '';
+          return `<button type="button" class="coach-propose-card${has ? ' has-why' : ''}">
+            ${chip}
+            <strong>${a.label}</strong>
+            <span>${a.id}</span>
+          </button>`;
+        }).join('');
+        return `<section class="v-b" aria-labelledby="t">
+          <h1 class="sheet-title" id="t">Que faire maintenant ?</h1>
+          <p class="sheet-lede">${lede()}</p>
+          ${histNote()}
+          <div class="coach-propose-cards">${cards}</div>
+          <div class="coach-onboard-actions">
+            <button type="button" class="btn">Situation proche…</button>
+            <button type="button" class="btn">Fermer</button>
+          </div>
+        </section>`;
+      }
+
+      function variantC() {
+        const justified =
+          scene === 'with-why' ? ACTIONS.find((a) => a.why) : null;
+        const others = ACTIONS.filter((a) => !justified || a.id !== justified.id);
+        const hero = justified
+          ? `<button type="button" class="hero-justified">
+              <strong>${justified.label}</strong>
+              <p class="why">${justified.why}</p>
+              <span class="cta">Essayer</span>
+            </button>`
+          : '';
+        const cards = others
+          .map(
+            (a) => `<button type="button" class="coach-propose-card">
+            <strong>${a.label}</strong>
+            <span>${a.id}</span>
+          </button>`,
+          )
+          .join('');
+        return `<section class="v-c" aria-labelledby="t">
+          <h1 class="sheet-title" id="t">Que faire maintenant ?</h1>
+          <p class="sheet-lede">${lede()}</p>
+          ${histNote()}
+          ${hero}
+          <p class="others-label">${justified ? 'Autres aides' : 'Aides du catalogue'}</p>
+          <div class="coach-propose-cards">${cards}</div>
+          <div class="coach-onboard-actions">
+            <button type="button" class="btn">Situation proche…</button>
+            <button type="button" class="btn">Fermer</button>
+          </div>
+        </section>`;
+      }
+
+      function render() {
+        const key = getVariant();
+        const meta = VARIANTS.find((v) => v.key === key);
+        document.getElementById('label').textContent = `${key} (${meta.name})`;
+        const root = document.getElementById('root');
+        root.innerHTML =
+          key === 'A' ? variantA() : key === 'B' ? variantB() : variantC();
+        document.getElementById('stateOut').textContent = JSON.stringify(
+          {
+            variant: key,
+            scene,
+            actions: ACTIONS.map((a) => ({
+              id: a.id,
+              hasWhy: scene === 'with-why' && !!a.why,
+            })),
+          },
+          null,
+          2,
+        );
+        document.querySelectorAll('[data-scene]').forEach((btn) => {
+          btn.setAttribute(
+            'aria-pressed',
+            btn.getAttribute('data-scene') === scene ? 'true' : 'false',
+          );
+        });
+      }
+
+      document.getElementById('prev').addEventListener('click', () => cycle(-1));
+      document.getElementById('next').addEventListener('click', () => cycle(1));
+      document.getElementById('sceneTools').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-scene]');
+        if (!btn) return;
+        scene = btn.getAttribute('data-scene');
+        render();
+      });
+      document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (
+          t &&
+          (t.tagName === 'INPUT' ||
+            t.tagName === 'TEXTAREA' ||
+            t.isContentEditable)
+        ) {
+          return;
+        }
+        if (e.key === 'ArrowLeft') cycle(-1);
+        if (e.key === 'ArrowRight') cycle(1);
+      });
+
+      render();
+    </script>
+  </body>
+</html>

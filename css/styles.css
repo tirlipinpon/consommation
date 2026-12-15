@@ -2001,6 +2001,79 @@ a {
   font-size: 0.8rem;
   color: var(--ink-soft, rgba(26, 58, 50, 0.62));
 }
+.coach-propose-card-why {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+/* CONSO-90 variante C — héros justifié */
+.coach-hist-note {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(26, 58, 50, 0.06);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.coach-propose-hero {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 1.1rem;
+  padding: 1.2rem 1.15rem 1.25rem;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ink, #1a3a32);
+  color: var(--on-ink, #f7f3ea);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(26, 58, 50, 0.18);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.coach-propose-hero:hover {
+  transform: translateY(-1px);
+}
+.coach-propose-hero:focus-visible {
+  outline: 2px solid var(--accent, #c45c26);
+  outline-offset: 3px;
+}
+.coach-propose-hero strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.5rem;
+}
+.coach-propose-hero-why {
+  margin: 0 0 0.95rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: rgba(247, 243, 234, 0.88);
+  max-width: 36ch;
+}
+.coach-propose-hero-cta {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: var(--accent, #c45c26);
+  color: var(--on-accent, #fff8f0);
+}
+.coach-propose-others-label {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-propose-hero {
+    transition: none;
+  }
+}
 
 /* CONSO-31 variante B — quota : rejeu + catalogue */
 .coach-quota-note {

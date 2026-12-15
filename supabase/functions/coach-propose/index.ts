@@ -2,6 +2,12 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
 import {
+  justificationsToSnake,
+  selectJustificationFacts,
+  situationsPromptBlock,
+  type SituationLike,
+} from "./justifications.ts";
+import {
   ENVIE_PROPOSE_FEATURE,
   assertToolsAllowed,
   fallbackEnvieFeature,
@@ -39,7 +45,10 @@ type Summary = {
   idsListePerso: string[];
   timezone: string;
   localDate: string;
+  excludeSourceId?: string;
 };
+
+type SimilarStatus = "ok" | "empty" | "opt_in_off" | "skipped";
 
 function asStringArray(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
@@ -88,6 +97,8 @@ function parseSummary(raw: unknown): { ok: true; value: Summary } | { ok: false;
   if (b.conso_7j_confirmes != null || b.conso7jConfirmes != null) {
     value.conso7jConfirmes = Number(b.conso_7j_confirmes ?? b.conso7jConfirmes);
   }
+  const exclude = String(b.exclude_source_id ?? b.excludeSourceId ?? "").trim();
+  if (exclude) value.excludeSourceId = exclude;
   return { ok: true, value };
 }
 
@@ -240,6 +251,7 @@ type GenerationResult =
 async function runEnvieGeneration(
   summary: Summary,
   feature: ResolvedFeature,
+  situations: SituationLike[],
 ): Promise<GenerationResult> {
   const allowed = summary.idsCatalogueAutorises.filter((id) =>
     (CATALOGUE_IDS as readonly string[]).includes(id),
@@ -250,12 +262,14 @@ async function runEnvieGeneration(
     throw new Error(toolsGate.error);
   }
 
-  const userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
+  let userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
     allowedIds: allowed,
     substance: summary.substance,
     mode: summary.mode,
     texteEnvieValide: summary.texteEnvieValide,
   });
+  const sitBlock = situationsPromptBlock(situations);
+  if (sitBlock) userPrompt = `${userPrompt}\n${sitBlock}`;
 
   const chat = await runOpenAiChatCompletion({
     apiKey: Deno.env.get("OPENAI_API_KEY") || "",
@@ -300,6 +314,76 @@ async function runEnvieGeneration(
     model: feature.model,
     promptVersion: feature.prompt.version,
     durationMs: chat.durationMs,
+  };
+}
+
+async function prefetchSituations(opts: {
+  supabaseUrl: string;
+  anonKey: string;
+  authHeader: string;
+  substance: string;
+  queryText: string;
+  excludeSourceId?: string;
+}): Promise<{ status: SimilarStatus; situations: SituationLike[] }> {
+  try {
+    const res = await fetch(`${opts.supabaseUrl}/functions/v1/coach-memory-index`, {
+      method: "POST",
+      headers: {
+        Authorization: opts.authHeader,
+        apikey: opts.anonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        action: "find_similar",
+        substance: opts.substance,
+        queryText: opts.queryText,
+        limit: 5,
+        ...(opts.excludeSourceId
+          ? { excludeSourceId: opts.excludeSourceId }
+          : {}),
+      }),
+    });
+    if (res.status === 403) {
+      return { status: "opt_in_off", situations: [] };
+    }
+    if (!res.ok) {
+      return { status: "skipped", situations: [] };
+    }
+    const body = await res.json();
+    const matches = Array.isArray(body?.matches) ? body.matches : [];
+    if (!matches.length) {
+      return { status: "empty", situations: [] };
+    }
+    const situations: SituationLike[] = matches.map(
+      (m: Record<string, unknown>) => ({
+        actionId: m.actionId != null ? String(m.actionId) : null,
+        verdict: m.verdict != null ? String(m.verdict) : null,
+        essaiLocalDate: m.essaiLocalDate != null
+          ? String(m.essaiLocalDate)
+          : null,
+        envieLocalDate: m.envieLocalDate != null
+          ? String(m.envieLocalDate)
+          : null,
+        score: typeof m.score === "number" ? m.score : Number(m.score) || 0,
+        text: m.text != null ? String(m.text) : "",
+      }),
+    );
+    return { status: "ok", situations };
+  } catch (err) {
+    console.error("find_similar prefetch", err);
+    return { status: "skipped", situations: [] };
+  }
+}
+
+function proposePayload(
+  ids: string[],
+  justifications: ReturnType<typeof selectJustificationFacts>,
+  similarStatus: SimilarStatus,
+) {
+  return {
+    ids,
+    justifications: justificationsToSnake(justifications),
+    similar_status: similarStatus,
   };
 }
 
@@ -355,7 +439,42 @@ Deno.serve(async (req) => {
     .eq("idem_key", idempotencyKey)
     .maybeSingle();
   if (idemRow?.response_ids) {
-    return json(200, { ids: idemRow.response_ids });
+    const stored = idemRow.response_ids;
+    if (Array.isArray(stored)) {
+      return json(200, proposePayload(stored.map(String), [], "skipped"));
+    }
+    if (stored && typeof stored === "object") {
+      const obj = stored as Record<string, unknown>;
+      const ids = Array.isArray(obj.ids) ? obj.ids.map(String) : [];
+      const similarStatus = (
+        ["ok", "empty", "opt_in_off", "skipped"].includes(
+          String(obj.similar_status),
+        )
+          ? String(obj.similar_status)
+          : "skipped"
+      ) as SimilarStatus;
+      const justifications = selectJustificationFacts(
+        ids,
+        (Array.isArray(obj.justifications) ? obj.justifications : []).map(
+          (raw) => {
+            const j = raw as Record<string, unknown>;
+            return {
+              actionId: String(j.action_id ?? j.actionId ?? ""),
+              verdict: j.retour != null ? String(j.retour) : null,
+              essaiLocalDate: j.essai_local_date != null
+                ? String(j.essai_local_date)
+                : null,
+              envieLocalDate: j.envie_local_date != null
+                ? String(j.envie_local_date)
+                : null,
+              score: 1,
+            };
+          },
+        ),
+      );
+      return json(200, proposePayload(ids, justifications, similarStatus));
+    }
+    return json(200, proposePayload([], [], "skipped"));
   }
 
   const feature = await loadEnvieFeature(admin);
@@ -389,9 +508,18 @@ Deno.serve(async (req) => {
     );
     return json(429, { error: "quota_exhausted", ids: [] });
   }
+  const similar = await prefetchSituations({
+    supabaseUrl,
+    anonKey,
+    authHeader,
+    substance: summary.substance,
+    queryText: summary.texteEnvieValide,
+    excludeSourceId: summary.excludeSourceId,
+  });
+
   let gen: GenerationResult;
   try {
-    gen = await runEnvieGeneration(summary, feature);
+    gen = await runEnvieGeneration(summary, feature, similar.situations);
   } catch (err) {
     console.error("generation", err);
     await recordCallLog(
@@ -436,6 +564,8 @@ Deno.serve(async (req) => {
     persoIds: summary.idsListePerso,
     max: 3,
   });
+  const justifications = selectJustificationFacts(ids, similar.situations);
+  const payload = proposePayload(ids, justifications, similar.status);
 
   await recordCallLog(
     admin,
@@ -456,7 +586,7 @@ Deno.serve(async (req) => {
   const { error: idemErr } = await admin.from("coach_ai_idempotency").insert({
     user_id: userId,
     idem_key: idempotencyKey,
-    response_ids: ids,
+    response_ids: payload,
   });
   if (idemErr) {
     console.error("idempotency insert", idemErr);
@@ -472,5 +602,5 @@ Deno.serve(async (req) => {
     quota.legacy,
   );
 
-  return json(200, { ids });
+  return json(200, payload);
 });
