@@ -82,11 +82,11 @@ _Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
 
 **Sync**:
 Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Inclut l’**Essai** et le lien porté par le **Retour d’essai** / **Rappel fin d’essai**. Le local reste utilisable hors ligne.
+_Avoid_: Backup seul, « toujours online »
 
 **Pack mémoire factuelle**:
 Vue serveur, pour un **Compte** connecté, des faits déjà syncés sur une période de **Jours locaux** : conso agrégée et série journalière de la **Substance coachée**, état de chaque jour (`zero_confirme` / `conso` / `sans_saisie`), et cadre **Objectif (réduction)** ou **Compteur d’arrêt** du **Profil coach**. Ce n’est pas un résumé inventé par le client, ni le **Plan**, ni les **Essais** / **Rappels** (pack étendu ultérieur).
 _Avoid_: Dump IndexedDB, résumé client libre, mémoire sémantique / embeddings
-_Avoid_: Backup seul, « toujours online »
 
 **Substance coachée**:
 La seule **Piste** pour laquelle le **Profil coach** est actif (cigarette **ou** verre). L’autre piste reste **Carnet** seul.

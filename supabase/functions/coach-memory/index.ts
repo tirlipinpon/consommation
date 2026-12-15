@@ -42,8 +42,11 @@ Deno.serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!anonKey) {
+    console.error("SUPABASE_ANON_KEY missing");
+    return json(500, { error: "server_misconfigured" });
+  }
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
   });
@@ -52,6 +55,7 @@ Deno.serve(async (req) => {
   if (userErr || !userData?.user) {
     return json(401, { error: "unauthorized" });
   }
+  const userId = userData.user.id;
 
   let bodyJson: unknown;
   try {
@@ -68,6 +72,7 @@ Deno.serve(async (req) => {
     .select(
       "substance, mode, timezone, debut_abstinence, objectif_plafond_semaine, pending_objectif_plafond",
     )
+    .eq("user_id", userId)
     .maybeSingle();
   if (profileErr) {
     console.error("coach_profiles", profileErr);
@@ -97,17 +102,23 @@ Deno.serve(async (req) => {
 
   const { gte, lt } = roughTsBounds(period.value.from, period.value.to);
   const substance = profile.substance;
+  const rangeRequest = {
+    from: period.value.from,
+    to: period.value.to,
+  };
 
   const [eventsRes, zerosRes] = await Promise.all([
     userClient
       .from("events")
       .select("ts, type")
+      .eq("user_id", userId)
       .eq("type", substance)
       .gte("ts", gte)
       .lt("ts", lt),
     userClient
       .from("coach_zero_days")
       .select("substance, local_date")
+      .eq("user_id", userId)
       .eq("substance", substance)
       .gte("local_date", period.value.from)
       .lte("local_date", period.value.to),
@@ -135,7 +146,7 @@ Deno.serve(async (req) => {
     profile,
     events,
     zeroDays,
-    request: parsed.value,
+    request: rangeRequest,
   });
   if (!result.ok) return json(400, { error: result.error });
 
