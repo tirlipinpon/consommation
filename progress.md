@@ -2,8 +2,8 @@
 
 ## Statut
 
-En cours
-Dernière mise à jour — 2026-12-15 16:51
+Terminé
+Dernière mise à jour — 2026-12-15 17:25
 
 ## Étapes prévues
 
@@ -12,26 +12,25 @@ Dernière mise à jour — 2026-12-15 16:51
 - [x] Tranches Jira : CONSO-148 → CONSO-149 → CONSO-150
 - [x] Prototype UI des propositions + why (variantes A/B/C)
 - [x] STOP validation variante — **C** (héros justifié)
-- [ ] /impeccable sur la variante C
-- [ ] implement-spec + PR → develop
-- [ ] Revue
-- [ ] Merge develop
-- [ ] Vérif browser
-- [ ] Proposer le prochain ticket
+- [x] /impeccable sur la variante C
+- [x] implement-spec + PR #93 → develop
+- [x] Revue + follow-ups PR #94
+- [x] Merge develop
+- [x] Vérif browser (proto C + index ; seams tests verts ; Edge déployée)
+- [x] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 6/11 — /impeccable sur variante C
+Terminé
 
 ## Dernier résultat utile
 
-Variante **C** choisie : action justifiée en héros, autres aides en liste compacte.
+Propose affiche un héros justifié (variante C) à partir des Situations similaires. `similarStatus` persisté ; note historique si empty / opt-in off / skipped. develop = origin/develop. Jira CONSO-90 / 148–150 Terminé(e).
 
 ## Prochaine action
 
-Polish impeccable sur le proto C, puis implement-spec.
+Proposer CONSO-91 — attendre `/ship-ticket`.
 
 ## Blocages
 
 Aucun
-
