@@ -173,7 +173,7 @@ function buildSimilarSituations(input: {
   }>;
   sourcesByKey: Record<
     string,
-    { text?: string; envieLocalDate?: string | null }
+    { text?: string; envieLocalDate?: string | null; openedAt?: number | null }
   >;
   essaisByEnvieId: Record<
     string,
@@ -202,9 +202,20 @@ function buildSimilarSituations(input: {
       score: r.score,
       text: String(src.text || ""),
       envieLocalDate: src.envieLocalDate || null,
+      envieOpenedAt: src.openedAt ?? null,
       essaiLocalDate: best?.localDate || null,
       actionId: best?.actionId || null,
       verdict: best?.verdict || null,
+      essais: (r.sourceType === "envie" ? essaisByEnvie[r.sourceId] || [] : [])
+        .filter((e) => e && e.verdict)
+        .slice()
+        .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))
+        .map((e) => ({
+          actionId: e.actionId || null,
+          verdict: e.verdict || null,
+          localDate: e.localDate || null,
+          updatedAt: Number(e.updatedAt) || 0,
+        })),
     };
   });
 }
@@ -695,13 +706,13 @@ Deno.serve(async (req) => {
 
     const sourcesByKey: Record<
       string,
-      { text?: string; envieLocalDate?: string | null }
+      { text?: string; envieLocalDate?: string | null; openedAt?: number | null }
     > = {};
 
     if (envieIds.length) {
       const { data: envies } = await admin
         .from("coach_envies")
-        .select("id, texte_valide")
+        .select("id, texte_valide, opened_at")
         .eq("user_id", userId)
         .in("id", envieIds);
       for (const row of envies || []) {
@@ -709,6 +720,12 @@ Deno.serve(async (req) => {
         sourcesByKey[`envie:${row.id}`] = {
           text: normalizeIndexText(row.texte_valide),
           envieLocalDate: null,
+          openedAt: (() => {
+            const raw = row.opened_at;
+            if (raw == null || raw === "") return null;
+            const ms = typeof raw === "number" ? raw : Date.parse(String(raw));
+            return Number.isFinite(ms) ? ms : null;
+          })(),
         };
       }
     }

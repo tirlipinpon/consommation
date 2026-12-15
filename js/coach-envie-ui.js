@@ -548,6 +548,65 @@ export function createEnvieSheetController(opts = {}) {
   }
 
   /**
+   * Frise de l’heure (variante B, CONSO-91). L’heure du souvenir est le repère ;
+   * seule une aide claire en tête a le bouton accent.
+   * @param {string[]} ids
+   * @param {import('./coach-propose-justifications.js').JustificationFacts[]} justifications
+   * @param {(id: string) => string} resolveLabel
+   * @param {(id: string) => void} onPick
+   */
+  function appendProposeFrise(ids, justifications, resolveLabel, onPick) {
+    if (!ids.length) return null;
+    const byId = new Map();
+    for (const j of justifications || []) {
+      if (j && j.actionId) byId.set(j.actionId, j);
+    }
+    const list = document.createElement('ol');
+    list.className = 'coach-propose-frise';
+    ids.forEach((id, index) => {
+      const fact = byId.get(id) || null;
+      const retour = fact?.retour || null;
+      const lead = index === 0 && retour === 'aide';
+      const quiet = retour === 'pas_aujourdhui' || retour === 'un_peu';
+      const li = document.createElement('li');
+      li.className = lead ? 'coach-propose-frise-lead' : 'coach-propose-frise-rest';
+      if (fact && Number.isInteger(fact.envieHour)) {
+        const hour = document.createElement('p');
+        hour.className = 'coach-propose-frise-hour';
+        hour.textContent = `${fact.envieHour} h`;
+        li.appendChild(hour);
+      }
+      const name = document.createElement('p');
+      name.className = 'coach-propose-frise-name';
+      name.textContent = resolveLabel(id);
+      li.appendChild(name);
+      const phrase = fact ? formatJustificationPhrase(fact, resolveLabel) : null;
+      if (phrase) {
+        const why = document.createElement('p');
+        why.className = 'coach-propose-frise-why';
+        why.textContent = phrase;
+        li.appendChild(why);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (lead) {
+        btn.className = 'coach-propose-frise-start';
+        btn.textContent = 'Commencer à cette heure';
+      } else if (index === 0 && !quiet) {
+        btn.className = 'coach-propose-frise-start';
+        btn.textContent = 'Essayer';
+      } else {
+        btn.className = 'coach-propose-frise-alt';
+        btn.textContent = 'Choisir quand même';
+      }
+      btn.addEventListener('click', () => onPick(id));
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    return list;
+  }
+
+  /**
    * Variante C — héros justifié + autres aides compactes (CONSO-90).
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string[]} ids
@@ -566,14 +625,6 @@ export function createEnvieSheetController(opts = {}) {
   ) {
     if (!host) return;
 
-    const whyById = new Map();
-    for (const j of justifications || []) {
-      const phrase = formatJustificationPhrase(j, resolveLabel);
-      if (phrase) whyById.set(j.actionId, phrase);
-    }
-
-    // Message honnête dès qu’Edge a tenté la similarité sans voisin utile
-    // (empty / opt-in off / panne → skipped).
     if (
       fromEdge &&
       (similarStatus === 'empty' ||
@@ -588,47 +639,10 @@ export function createEnvieSheetController(opts = {}) {
       host.appendChild(note);
     }
 
-    const justifiedId = ids.find((id) => whyById.has(id)) || null;
-    const others = ids.filter((id) => id !== justifiedId);
-
-    if (justifiedId) {
-      const hero = document.createElement('button');
-      hero.type = 'button';
-      hero.className = 'coach-propose-hero';
-      const strong = document.createElement('strong');
-      strong.textContent = resolveLabel(justifiedId);
-      const why = document.createElement('p');
-      why.className = 'coach-propose-hero-why';
-      why.textContent = whyById.get(justifiedId) || '';
-      const cta = document.createElement('span');
-      cta.className = 'coach-propose-hero-cta';
-      cta.textContent = 'Essayer';
-      hero.append(strong, why, cta);
-      hero.addEventListener('click', () => showEssai(envie, justifiedId));
-      host.appendChild(hero);
-    }
-
-    if (others.length) {
-      const othersLabel = document.createElement('p');
-      othersLabel.className = 'coach-propose-others-label';
-      othersLabel.textContent = justifiedId ? 'Autres aides' : 'Aides du catalogue';
-      host.appendChild(othersLabel);
-      const cards = document.createElement('div');
-      cards.className = 'coach-propose-cards';
-      for (const id of others) {
-        cards.appendChild(
-          makeProposeCard(envie, id, whyById.get(id) || null, resolveLabel),
-        );
-      }
-      host.appendChild(cards);
-    } else if (!justifiedId) {
-      const cards = document.createElement('div');
-      cards.className = 'coach-propose-cards';
-      for (const id of ids) {
-        cards.appendChild(makeProposeCard(envie, id, null, resolveLabel));
-      }
-      host.appendChild(cards);
-    }
+    const frise = appendProposeFrise(ids, justifications, resolveLabel, (id) =>
+      showEssai(envie, id),
+    );
+    if (frise) host.appendChild(frise);
 
     const actions = document.createElement('div');
     actions.className = 'coach-onboard-actions';
@@ -735,16 +749,11 @@ export function createEnvieSheetController(opts = {}) {
         : 'Aucune proposition enregistrée aujourd’hui — utilise le catalogue.';
     const rowR = document.createElement('div');
     rowR.className = 'coach-quota-row';
-    for (const id of replayIds) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'coach-quota-btn coach-quota-btn-primary';
-      const why = whyById.get(id);
-      b.textContent = why
-        ? `${resolveLabel(id)} — ${why}`
-        : resolveLabel(id);
-      b.addEventListener('click', () => showEssai(envie, id));
-      rowR.appendChild(b);
+    if (replayIds.length) {
+      const frise = appendProposeFrise(replayIds, justifications, resolveLabel, (id) =>
+        showEssai(envie, id),
+      );
+      if (frise) rowR.appendChild(frise);
     }
     replay.append(hReplay, pReplay, rowR);
 

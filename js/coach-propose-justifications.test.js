@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   formatJustificationPhrase,
+  orderProposeFromSituations,
   parseProposeJustificationsPayload,
   selectJustificationFacts,
 } from './coach-propose-justifications.js';
@@ -93,6 +94,19 @@ test('formatJustificationPhrase : date + libellé + retour ; inconnu → null', 
   assert.equal(
     formatJustificationPhrase(
       {
+        actionId: 'walk_10',
+        essaiLocalDate: '2026-03-12',
+        envieLocalDate: null,
+        retour: 'aide',
+        envieHour: 21,
+      },
+      resolve,
+    ),
+    'Le 12 mars à 21 h, Marche 10 min t’a aidé.',
+  );
+  assert.equal(
+    formatJustificationPhrase(
+      {
         actionId: 'tea',
         essaiLocalDate: null,
         envieLocalDate: '2026-01-05',
@@ -145,4 +159,133 @@ test('parseProposeJustificationsPayload : similarStatus + faits', () => {
   );
   assert.equal(parseProposeJustificationsPayload({}).similarStatus, 'skipped');
   assert.deepEqual(parseProposeJustificationsPayload(null).justifications, []);
+});
+
+const ALLOWED = ['walk_10', 'tea', 'water', 'breath_3'];
+
+test('orderProposeFromSituations : aide du même soir en tête, phrase à l’heure', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 20,
+    allowedIds: ALLOWED,
+    modelIds: ['tea', 'water', 'walk_10'],
+    situations: [
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.91,
+        essaiLocalDate: '2026-03-12',
+        envieHour: 21,
+      },
+      {
+        actionId: 'tea',
+        verdict: 'pas_aujourdhui',
+        score: 0.8,
+        essaiLocalDate: '2026-03-02',
+        envieHour: 20,
+      },
+      {
+        actionId: 'water',
+        verdicts: ['aide', 'un_peu'],
+        score: 0.88,
+        essaiLocalDate: '2026-03-10',
+        envieHour: 18,
+      },
+    ],
+  });
+  assert.deepEqual(out.ids, ['walk_10', 'tea', 'water']);
+  assert.equal(out.justifications[0].retour, 'aide');
+  assert.equal(out.justifications[0].envieHour, 21);
+  assert.equal(out.justifications.find((j) => j.actionId === 'water')?.retour, 'un_peu');
+  assert.equal(out.justifications.find((j) => j.actionId === 'tea')?.retour, 'pas_aujourdhui');
+});
+
+test('orderProposeFromSituations : autre créneau ne passe pas devant', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 8,
+    allowedIds: ALLOWED,
+    modelIds: ['walk_10', 'tea', 'breath_3'],
+    situations: [
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.91,
+        essaiLocalDate: '2026-03-12',
+        envieHour: 21,
+      },
+    ],
+  });
+  assert.equal(out.ids[0], 'tea');
+  assert.notEqual(out.ids[0], 'walk_10');
+});
+
+test('orderProposeFromSituations : aide puis un peu, pas de tête « aide »', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 19,
+    allowedIds: ALLOWED,
+    modelIds: ['water', 'breath_3'],
+    situations: [
+      {
+        actionId: 'water',
+        verdicts: ['aide', 'un_peu'],
+        score: 0.88,
+        essaiLocalDate: '2026-03-10',
+        envieHour: 18,
+      },
+    ],
+  });
+  assert.equal(out.ids[0], 'breath_3');
+  assert.equal(out.justifications.find((j) => j.actionId === 'water')?.retour, 'un_peu');
+});
+
+test('orderProposeFromSituations : heure inconnue ne justifie pas la tête', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 20,
+    allowedIds: ALLOWED,
+    modelIds: ['breath_3', 'walk_10'],
+    situations: [
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.99,
+        essaiLocalDate: '2026-03-12',
+      },
+    ],
+  });
+  assert.deepEqual(out.ids, ['breath_3', 'walk_10']);
+});
+
+test('orderProposeFromSituations : ajoute l’aide omise si elle est autorisée', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 20,
+    allowedIds: ALLOWED,
+    modelIds: ['tea', 'breath_3'],
+    situations: [
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.9,
+        essaiLocalDate: '2026-03-12',
+        envieHour: 21,
+      },
+    ],
+  });
+  assert.equal(out.ids[0], 'walk_10');
+});
+
+test('orderProposeFromSituations : identifiant hors liste autorisée ignoré', () => {
+  const out = orderProposeFromSituations({
+    nowHour: 20,
+    allowedIds: ['tea'],
+    modelIds: ['tea'],
+    situations: [
+      {
+        actionId: 'walk_10',
+        verdict: 'aide',
+        score: 0.9,
+        essaiLocalDate: '2026-03-12',
+        envieHour: 21,
+      },
+    ],
+  });
+  assert.deepEqual(out.ids, ['tea']);
 });

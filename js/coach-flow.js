@@ -37,7 +37,7 @@ import {
  * @property {PropositionSource} [source]
  * @property {string} [localDate]
  * @property {string} [substance]
- * @property {Array<{ actionId: string, essaiLocalDate?: string|null, envieLocalDate?: string|null, retour?: string|null }>} [justifications]
+ * @property {Array<{ actionId: string, essaiLocalDate?: string|null, envieLocalDate?: string|null, envieHour?: number|null, retour?: string|null }>} [justifications]
  * @property {'ok'|'empty'|'opt_in_off'|'skipped'} [similarStatus]
  * @property {number} updatedAt
  */
@@ -200,12 +200,18 @@ export async function saveProposition(store, input, now = Date.now()) {
   if (input.localDate) row.localDate = String(input.localDate);
   if (input.substance) row.substance = String(input.substance);
   if (Array.isArray(input.justifications) && input.justifications.length) {
-    row.justifications = input.justifications.map((j) => ({
-      actionId: String(j.actionId),
-      essaiLocalDate: j.essaiLocalDate || null,
-      envieLocalDate: j.envieLocalDate || null,
-      retour: j.retour || null,
-    }));
+    row.justifications = input.justifications.map((j) => {
+      const hour = Number(j.envieHour);
+      return {
+        actionId: String(j.actionId),
+        essaiLocalDate: j.essaiLocalDate || null,
+        envieLocalDate: j.envieLocalDate || null,
+        retour: j.retour || null,
+        ...(Number.isInteger(hour) && hour >= 0 && hour <= 23
+          ? { envieHour: hour }
+          : {}),
+      };
+    });
   }
   if (input.similarStatus) row.similarStatus = input.similarStatus;
   return store.put(row);
