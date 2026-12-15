@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyMemoryIndexDecision,
+  buildSimilarSituations,
   decideMemoryIndexAction,
   normalizeIndexText,
+  pickBestLinkedEssai,
   presentEmbeddingsOptIn,
   rankSimilarMemories,
 } from './coach-memory-index.js';
@@ -176,12 +178,168 @@ test('rankSimilarMemories : même compte + substance ; exclut les autres', () =>
     queryVector: [1, 0],
     rows,
     limit: 5,
+    sourceTypes: ['envie', 'checkin'],
+    minScore: 0,
   });
   assert.deepEqual(
     ranked.map((r) => r.sourceId),
     ['a', 'd'],
   );
   assert.ok(ranked[0].score >= ranked[1].score);
+});
+
+test('rankSimilarMemories : minScore strict → liste vide', () => {
+  const ranked = rankSimilarMemories({
+    userId: 'u1',
+    substance: 'cigarette',
+    queryVector: [1, 0],
+    rows: [
+      {
+        userId: 'u1',
+        substance: 'cigarette',
+        sourceType: 'envie',
+        sourceId: 'near',
+        vector: [0.5, 0.5],
+      },
+    ],
+    minScore: 0.95,
+  });
+  assert.deepEqual(ranked, []);
+});
+
+test('rankSimilarMemories : défaut sourceTypes=envie ; minScore 0.55 ; exclude ; plafond 5', () => {
+  const rows = [];
+  for (let i = 0; i < 8; i++) {
+    rows.push({
+      userId: 'u1',
+      substance: 'cigarette',
+      sourceType: 'envie',
+      sourceId: `e${i}`,
+      vector: [1, 0],
+    });
+  }
+  rows.push({
+    userId: 'u1',
+    substance: 'cigarette',
+    sourceType: 'checkin',
+    sourceId: 'c1',
+    vector: [1, 0],
+  });
+  rows.push({
+    userId: 'u1',
+    substance: 'cigarette',
+    sourceType: 'envie',
+    sourceId: 'weak',
+    vector: [0.2, 0.98],
+  });
+  const ranked = rankSimilarMemories({
+    userId: 'u1',
+    substance: 'cigarette',
+    queryVector: [1, 0],
+    rows,
+    limit: 10,
+    excludeSourceId: 'e0',
+  });
+  assert.equal(ranked.length, 5);
+  assert.ok(!ranked.some((r) => r.sourceId === 'e0'));
+  assert.ok(!ranked.some((r) => r.sourceId === 'c1'));
+  assert.ok(!ranked.some((r) => r.sourceId === 'weak'));
+});
+
+test('pickBestLinkedEssai : aide ancien bat pas_aujourdhui récent ; sinon plus récent', () => {
+  const best = pickBestLinkedEssai([
+    {
+      essaiId: 'new-bad',
+      actionId: 'marche',
+      localDate: '2026-12-14',
+      updatedAt: 200,
+      verdict: 'pas_aujourdhui',
+    },
+    {
+      essaiId: 'old-good',
+      actionId: 'eau',
+      localDate: '2026-11-01',
+      updatedAt: 100,
+      verdict: 'aide',
+    },
+  ]);
+  assert.equal(best?.essaiId, 'old-good');
+  assert.equal(best?.actionId, 'eau');
+  assert.equal(best?.verdict, 'aide');
+
+  const newest = pickBestLinkedEssai([
+    {
+      essaiId: 'a',
+      actionId: 'x',
+      localDate: '2026-01-01',
+      updatedAt: 1,
+      verdict: 'un_peu',
+    },
+    {
+      essaiId: 'b',
+      actionId: 'y',
+      localDate: '2026-02-01',
+      updatedAt: 9,
+      verdict: 'un_peu',
+    },
+  ]);
+  assert.equal(newest?.essaiId, 'b');
+
+  assert.equal(pickBestLinkedEssai([]), null);
+});
+
+test('buildSimilarSituations : joint texte, dates, action, retour inconnu', () => {
+  const out = buildSimilarSituations({
+    ranked: [
+      { sourceType: 'envie', sourceId: 'e1', substance: 'cigarette', score: 0.9 },
+      { sourceType: 'envie', sourceId: 'e2', substance: 'cigarette', score: 0.8 },
+    ],
+    sourcesByKey: {
+      'envie:e1': {
+        text: 'stress bureau',
+        envieLocalDate: '2026-11-02',
+      },
+      'envie:e2': {
+        text: 'apéro',
+        envieLocalDate: '2026-12-01',
+      },
+    },
+    essaisByEnvieId: {
+      e1: [
+        {
+          essaiId: 'es1',
+          actionId: 'marche',
+          localDate: '2026-11-02',
+          updatedAt: 50,
+          verdict: 'aide',
+        },
+      ],
+      e2: [],
+    },
+  });
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0], {
+    sourceType: 'envie',
+    sourceId: 'e1',
+    substance: 'cigarette',
+    score: 0.9,
+    text: 'stress bureau',
+    envieLocalDate: '2026-11-02',
+    essaiLocalDate: '2026-11-02',
+    actionId: 'marche',
+    verdict: 'aide',
+  });
+  assert.deepEqual(out[1], {
+    sourceType: 'envie',
+    sourceId: 'e2',
+    substance: 'cigarette',
+    score: 0.8,
+    text: 'apéro',
+    envieLocalDate: '2026-12-01',
+    essaiLocalDate: null,
+    actionId: null,
+    verdict: null,
+  });
 });
 
 test('presentEmbeddingsOptIn : lit le booléen serveur, pas inventé', () => {

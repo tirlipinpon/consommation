@@ -1,6 +1,6 @@
 /**
- * CONSO-88 — Mémoire sémantique : opt-in, indexation, find_similar smoke.
- * Embedding côté serveur ; le client ne fait qu’appeler (kick / admin).
+ * CONSO-88/89 — Mémoire sémantique : opt-in, indexation, find_similar enrichi.
+ * Embedding côté serveur ; le client ne fait qu’appeler (kick / admin / similarité).
  */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -76,6 +76,152 @@ function cosine(a: number[], b: number[]) {
   }
   if (!na || !nb) return 0;
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+const DEFAULT_MIN_SCORE = 0.55;
+const MAX_SIMILAR = 5;
+const VERDICT_RANK: Record<string, number> = {
+  aide: 3,
+  un_peu: 2,
+  pas_aujourdhui: 1,
+};
+
+function rankSimilarMemories(input: {
+  userId: string;
+  substance: string;
+  queryVector: number[];
+  rows: Array<{
+    userId: string;
+    substance: string;
+    sourceType: string;
+    sourceId: string;
+    vector: number[];
+  }>;
+  limit?: number;
+  minScore?: number;
+  excludeSourceId?: string | null;
+  sourceTypes?: string[];
+}) {
+  const limit = Math.min(
+    MAX_SIMILAR,
+    Math.max(1, Number(input.limit) || MAX_SIMILAR),
+  );
+  const minScore =
+    input.minScore === undefined || input.minScore === null
+      ? DEFAULT_MIN_SCORE
+      : Number(input.minScore);
+  const userId = String(input.userId);
+  const substance = String(input.substance);
+  const query = input.queryVector || [];
+  const exclude = input.excludeSourceId ? String(input.excludeSourceId) : "";
+  const allowedTypes =
+    Array.isArray(input.sourceTypes) && input.sourceTypes.length
+      ? new Set(input.sourceTypes.map(String))
+      : new Set(["envie"]);
+  return (input.rows || [])
+    .filter(
+      (r) =>
+        String(r.userId) === userId &&
+        String(r.substance) === substance &&
+        allowedTypes.has(String(r.sourceType)) &&
+        (!exclude || String(r.sourceId) !== exclude),
+    )
+    .map((r) => ({
+      sourceType: r.sourceType,
+      sourceId: r.sourceId,
+      substance: r.substance,
+      score: cosine(query, r.vector || []),
+    }))
+    .filter((r) => r.score >= minScore)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+function pickBestLinkedEssai(
+  essais: Array<{
+    essaiId: string;
+    actionId?: string | null;
+    localDate?: string | null;
+    updatedAt?: number;
+    verdict?: string | null;
+  }>,
+) {
+  const list = Array.isArray(essais) ? essais : [];
+  if (!list.length) return null;
+  let best: (typeof list)[number] | null = null;
+  let bestRank = -1;
+  let bestUpdated = -Infinity;
+  for (const e of list) {
+    const verdict = e && e.verdict != null ? String(e.verdict) : "";
+    const rank = VERDICT_RANK[verdict] || 0;
+    const updated = Number(e?.updatedAt) || 0;
+    if (rank > bestRank || (rank === bestRank && updated >= bestUpdated)) {
+      best = e;
+      bestRank = rank;
+      bestUpdated = updated;
+    }
+  }
+  return best;
+}
+
+function buildSimilarSituations(input: {
+  ranked: Array<{
+    sourceType: string;
+    sourceId: string;
+    substance: string;
+    score: number;
+  }>;
+  sourcesByKey: Record<
+    string,
+    { text?: string; envieLocalDate?: string | null }
+  >;
+  essaisByEnvieId: Record<
+    string,
+    Array<{
+      essaiId: string;
+      actionId?: string | null;
+      localDate?: string | null;
+      updatedAt?: number;
+      verdict?: string | null;
+    }>
+  >;
+}) {
+  const sources = input.sourcesByKey || {};
+  const essaisByEnvie = input.essaisByEnvieId || {};
+  return (input.ranked || []).map((r) => {
+    const key = `${r.sourceType}:${r.sourceId}`;
+    const src = sources[key] || {};
+    const best =
+      r.sourceType === "envie"
+        ? pickBestLinkedEssai(essaisByEnvie[r.sourceId] || [])
+        : null;
+    return {
+      sourceType: r.sourceType,
+      sourceId: r.sourceId,
+      substance: r.substance,
+      score: r.score,
+      text: String(src.text || ""),
+      envieLocalDate: src.envieLocalDate || null,
+      essaiLocalDate: best?.localDate || null,
+      actionId: best?.actionId || null,
+      verdict: best?.verdict || null,
+    };
+  });
+}
+
+function parseEmbedding(raw: unknown): number[] {
+  if (Array.isArray(raw)) return raw.map((n) => Number(n) || 0);
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map((n) => Number(n) || 0);
+    } catch {
+      /* vector literal [1,2,3] */
+    }
+    const inner = raw.replace(/^\[|\]$/g, "");
+    return inner ? inner.split(",").map((x) => Number(x.trim()) || 0) : [];
+  }
+  return [];
 }
 
 async function runOpenAiEmbedding(input: {
@@ -485,7 +631,17 @@ Deno.serve(async (req) => {
     const substance =
       body.substance === "verre" ? "verre" : "cigarette";
     const queryText = normalizeIndexText(body.queryText);
-    const limit = Math.min(10, Math.max(1, Number(body.limit) || 5));
+    const limit = Math.min(MAX_SIMILAR, Math.max(1, Number(body.limit) || 5));
+    const minScore =
+      body.minScore === undefined || body.minScore === null
+        ? DEFAULT_MIN_SCORE
+        : Number(body.minScore);
+    const excludeSourceId = body.excludeSourceId
+      ? String(body.excludeSourceId)
+      : null;
+    const sourceTypes = Array.isArray(body.sourceTypes)
+      ? body.sourceTypes.map(String)
+      : ["envie"];
     if (!queryText) return json(400, { error: "query_required" });
     const optIn = await readOptIn(admin, userId);
     if (!optIn) return json(403, { error: "opt_in_off" });
@@ -495,6 +651,13 @@ Deno.serve(async (req) => {
       model: feature.model,
       text: queryText,
       timeoutMs: feature.timeoutMs,
+    });
+    await logEmbedding(admin, {
+      userId,
+      model: embedded.model || feature.model,
+      status: embedded.ok ? "ok" : embedded.error,
+      tokensIn: embedded.ok ? embedded.tokensIn : null,
+      durationMs: embedded.durationMs,
     });
     if (!embedded.ok) {
       return json(502, { error: embedded.error });
@@ -506,34 +669,111 @@ Deno.serve(async (req) => {
       .eq("substance", substance);
     if (error) return json(500, { error: "db_error" });
 
-    const ranked = (rows || [])
-      .map((r) => {
-        let vec: number[] = [];
-        if (typeof r.embedding === "string") {
-          try {
-            vec = JSON.parse(
-              String(r.embedding).replace(/^\[/, "[").replace(/\]$/, "]"),
-            );
-          } catch {
-            const inner = String(r.embedding).replace(/^\[|\]$/g, "");
-            vec = inner
-              ? inner.split(",").map((x) => Number(x.trim()) || 0)
-              : [];
-          }
-        } else if (Array.isArray(r.embedding)) {
-          vec = r.embedding.map((n: number) => Number(n) || 0);
-        }
-        return {
-          sourceType: r.source_type,
-          sourceId: r.source_id,
-          substance: r.substance,
-          score: cosine(embedded.embedding, vec),
-        };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit);
+    const ranked = rankSimilarMemories({
+      userId,
+      substance,
+      queryVector: embedded.embedding,
+      rows: (rows || []).map((r) => ({
+        userId,
+        substance: String(r.substance),
+        sourceType: String(r.source_type),
+        sourceId: String(r.source_id),
+        vector: parseEmbedding(r.embedding),
+      })),
+      limit,
+      minScore,
+      excludeSourceId,
+      sourceTypes,
+    });
 
-    return json(200, { matches: ranked });
+    const envieIds = ranked
+      .filter((r) => r.sourceType === "envie")
+      .map((r) => r.sourceId);
+    const checkinIds = ranked
+      .filter((r) => r.sourceType === "checkin")
+      .map((r) => r.sourceId);
+
+    const sourcesByKey: Record<
+      string,
+      { text?: string; envieLocalDate?: string | null }
+    > = {};
+
+    if (envieIds.length) {
+      const { data: envies } = await admin
+        .from("coach_envies")
+        .select("id, texte_valide")
+        .eq("user_id", userId)
+        .in("id", envieIds);
+      for (const row of envies || []) {
+        // Pas de Jour local stocké sur coach_envies → null (pas de date UTC inventée).
+        sourcesByKey[`envie:${row.id}`] = {
+          text: normalizeIndexText(row.texte_valide),
+          envieLocalDate: null,
+        };
+      }
+    }
+    if (checkinIds.length) {
+      const { data: checkins } = await admin
+        .from("coach_checkins")
+        .select("id, note, local_date")
+        .eq("user_id", userId)
+        .in("id", checkinIds);
+      for (const row of checkins || []) {
+        sourcesByKey[`checkin:${row.id}`] = {
+          text: normalizeIndexText(row.note),
+          envieLocalDate: row.local_date ? String(row.local_date) : null,
+        };
+      }
+    }
+
+    const essaisByEnvieId: Record<
+      string,
+      Array<{
+        essaiId: string;
+        actionId?: string | null;
+        localDate?: string | null;
+        updatedAt?: number;
+        verdict?: string | null;
+      }>
+    > = {};
+
+    if (envieIds.length) {
+      const { data: essais } = await admin
+        .from("coach_essais")
+        .select("id, envie_id, action_id, local_date, updated_at")
+        .eq("user_id", userId)
+        .in("envie_id", envieIds);
+      const essaiIds = (essais || []).map((e) => String(e.id));
+      const verdictByEssai = new Map<string, string>();
+      if (essaiIds.length) {
+        const { data: retours } = await admin
+          .from("coach_retours")
+          .select("essai_id, verdict, updated_at")
+          .eq("user_id", userId)
+          .in("essai_id", essaiIds);
+        for (const r of retours || []) {
+          if (r.essai_id) verdictByEssai.set(String(r.essai_id), String(r.verdict));
+        }
+      }
+      for (const e of essais || []) {
+        const envieId = String(e.envie_id);
+        if (!essaisByEnvieId[envieId]) essaisByEnvieId[envieId] = [];
+        essaisByEnvieId[envieId].push({
+          essaiId: String(e.id),
+          actionId: e.action_id ? String(e.action_id) : null,
+          localDate: e.local_date ? String(e.local_date) : null,
+          updatedAt: Number(e.updated_at) || 0,
+          verdict: verdictByEssai.get(String(e.id)) || null,
+        });
+      }
+    }
+
+    const matches = buildSimilarSituations({
+      ranked,
+      sourcesByKey,
+      essaisByEnvieId,
+    });
+    return json(200, { matches });
   }
 
   return json(400, { error: "unknown_action" });

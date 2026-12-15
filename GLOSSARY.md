@@ -92,6 +92,10 @@ _Avoid_: Dump IndexedDB, résumé client libre, confondre avec la **Mémoire sé
 Index serveur, par **Compte**, des textes éligibles (**Envie** validée, **note de check-in** non vide) pour retrouver des situations proches. Distinct du **Pack mémoire factuelle**. Aucune écriture sans **Opt-in embeddings**.
 _Avoid_: Pack factuel, dump carnet, résumé inventé, similarité sans index
 
+**Situation similaire**:
+Voisin retrouvé dans la **Mémoire sémantique** pour une requête (même **Compte** et **Substance coachée**) : texte source, score, dates d’**Envie** / d’**Essai** si connus, `actionId` éventuellement lié, et **Retour d’essai** retenu ou inconnu. Au plus cinq par recherche. Ce n’est pas une **Proposition IA**.
+_Avoid_: Match embedding brut, voisin technique sans faits, why inventé
+
 **Opt-in embeddings**:
 Consentement par **Compte** (défaut OFF) qui autorise l’indexation pour la **Mémoire sémantique**. Sans opt-in, aucun appel embedding ; l’écran utilisateur d’activation est hors de ce terme (ticket dédié).
 _Avoid_: Opt-in push, permission micro, accord implicite
