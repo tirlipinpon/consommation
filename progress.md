@@ -3,7 +3,7 @@
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 10:20
+Dernière mise à jour — 2026-12-15 10:35
 
 ## Étapes prévues
 
@@ -13,23 +13,23 @@ Dernière mise à jour — 2026-12-15 10:20
 - [x] Prototype sauté — pas d’écran à juger
 - [x] STOP variante sauté avec le prototype
 - [x] /impeccable sauté avec le prototype
-- [ ] implement-spec (CONSO-132)
-- [ ] Revue
-- [ ] Merge vers develop
-- [ ] Vérif browser
+- [x] implement-spec (CONSO-132)
+- [x] Revue (essai non inventé au verdict ; rappel de fin retient l’essai)
+- [ ] Merge vers develop (PR #68, CI)
+- [ ] Vérif browser sur develop
 - [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 7/11 — Enregistrer l’essai dès le choix et y rattacher le retour (CONSO-132).
+Étape 9/11 — Attendre la CI smoke de la PR #68, puis merger vers develop.
 
 ## Dernier résultat utile
 
-Grill clos (cinq oui). Spec : https://github.com/tirlipinpon/consommation/issues/67. Glossaire et ADR 0017 : l’essai est une fiche, l’inconnu est l’absence de retour. Sync laissée à CONSO-86. Pas de prototype.
+Sur la branche, 29 tests verts. Navigateur local : choisir « Boire un grand verre d’eau » enregistre l’essai (cigarette, jour, proposition, aucun retour) ; « Ça m’a aidé » attache un seul retour au même essai. Pas de sync (CONSO-86).
 
 ## Prochaine action
 
-Tests rouges puis code sur `feature/conso-85-lien-essai`.
+CI verte → merge develop → rejouer le parcours sur develop.
 
 ## Blocages
 
