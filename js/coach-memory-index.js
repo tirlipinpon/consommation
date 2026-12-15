@@ -93,6 +93,15 @@ function cosine(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
+const DEFAULT_MIN_SCORE = 0.55;
+const MAX_SIMILAR = 5;
+
+const VERDICT_RANK = {
+  aide: 3,
+  un_peu: 2,
+  pas_aujourdhui: 1,
+};
+
 /**
  * @param {{
  *   userId: string,
@@ -106,17 +115,36 @@ function cosine(a, b) {
  *     vector: number[],
  *   }>,
  *   limit?: number,
+ *   minScore?: number,
+ *   excludeSourceId?: string | null,
+ *   sourceTypes?: string[],
  * }} input
  */
 export function rankSimilarMemories(input) {
-  const limit = Math.max(1, Number(input.limit) || 5);
+  const limit = Math.min(
+    MAX_SIMILAR,
+    Math.max(1, Number(input.limit) || MAX_SIMILAR),
+  );
+  const minScore =
+    input.minScore === undefined || input.minScore === null
+      ? DEFAULT_MIN_SCORE
+      : Number(input.minScore);
   const userId = String(input.userId);
   const substance = String(input.substance);
   const query = input.queryVector || [];
+  const exclude = input.excludeSourceId
+    ? String(input.excludeSourceId)
+    : '';
+  const allowedTypes = Array.isArray(input.sourceTypes) && input.sourceTypes.length
+    ? new Set(input.sourceTypes.map(String))
+    : new Set(['envie']);
   return (input.rows || [])
     .filter(
       (r) =>
-        String(r.userId) === userId && String(r.substance) === substance,
+        String(r.userId) === userId &&
+        String(r.substance) === substance &&
+        allowedTypes.has(String(r.sourceType)) &&
+        (!exclude || String(r.sourceId) !== exclude),
     )
     .map((r) => ({
       sourceType: r.sourceType,
@@ -124,8 +152,76 @@ export function rankSimilarMemories(input) {
       substance: r.substance,
       score: cosine(query, r.vector || []),
     }))
+    .filter((r) => r.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
+}
+
+/**
+ * @typedef {{
+ *   essaiId: string,
+ *   actionId?: string | null,
+ *   localDate?: string | null,
+ *   updatedAt?: number,
+ *   verdict?: string | null,
+ * }} LinkedEssai
+ */
+
+/**
+ * @param {LinkedEssai[]} essais
+ * @returns {LinkedEssai | null}
+ */
+export function pickBestLinkedEssai(essais) {
+  const list = Array.isArray(essais) ? essais : [];
+  if (!list.length) return null;
+  let best = null;
+  let bestRank = -1;
+  let bestUpdated = -Infinity;
+  for (const e of list) {
+    const verdict = e && e.verdict != null ? String(e.verdict) : '';
+    const rank = VERDICT_RANK[verdict] || 0;
+    const updated = Number(e?.updatedAt) || 0;
+    if (
+      rank > bestRank ||
+      (rank === bestRank && updated >= bestUpdated)
+    ) {
+      best = e;
+      bestRank = rank;
+      bestUpdated = updated;
+    }
+  }
+  return best;
+}
+
+/**
+ * @param {{
+ *   ranked: Array<{ sourceType: string, sourceId: string, substance: string, score: number }>,
+ *   sourcesByKey: Record<string, { text?: string, envieLocalDate?: string | null }>,
+ *   essaisByEnvieId: Record<string, LinkedEssai[]>,
+ * }} input
+ */
+export function buildSimilarSituations(input) {
+  const sources = input.sourcesByKey || {};
+  const essaisByEnvie = input.essaisByEnvieId || {};
+  return (input.ranked || []).map((r) => {
+    const key = `${r.sourceType}:${r.sourceId}`;
+    const src = sources[key] || {};
+    const best =
+      r.sourceType === 'envie'
+        ? pickBestLinkedEssai(essaisByEnvie[r.sourceId] || [])
+        : null;
+    return {
+      sourceType: r.sourceType,
+      sourceId: r.sourceId,
+      substance: r.substance,
+      score: r.score,
+      text: String(src.text || ''),
+      envieLocalDate: src.envieLocalDate || null,
+      essaiLocalDate: best?.localDate || null,
+      actionId: best?.actionId || null,
+      verdict: best?.verdict || null,
+    };
+  });
 }
 
 /**
