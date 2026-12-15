@@ -1,29 +1,29 @@
-﻿# Progress — Catalogue modèles vivants (Tokens)
+﻿# Progress — Catalogue vivant + Envies sur modèle défaut
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 15:15
+Dernière mise à jour — 2026-12-15 15:20
 
 ## Étapes prévues
 
-- [x] Remplacer candidats retirés / bientôt coupés par modèles vivants
-- [x] Filtrer la liste Tokens (plus de deepseek-reasoner / chat / gpt-4o*)
-- [ ] Migration + tests + deploy
-- [ ] Vérifier liste live admin-ai-rates
+- [x] Catalogue Tokens vivants (PR #85 en cours)
+- [ ] Migrer envie_propose → gpt-6-luna + runner Chat gpt-6
+- [ ] Tokens : définir / afficher le modèle défaut Envies
+- [ ] Deploy + vérif live (après maintenance Supabase)
 
 ## Étape actuelle
 
-Étape 3/4 — tests, db push, deploy Edge
+Étape 2/4 — migration Envies + action set_default
 
 ## Dernier résultat utile
 
-Candidats : `deepseek-flash`, `deepseek-v4-pro`, `gpt-6-luna`. Exclus 4o / DeepSeek retirés. Runner `model_pricing` → `gpt-6-luna`.
+Candidats vivants déjà dans la branche. Envies encore sur gpt-4o-mini en config.
 
 ## Prochaine action
 
-Tests verts → push migration + deploy + list live.
+Adapter runOpenAiChatCompletion (gpt-6), SQL envie_propose, UI + Edge set_default.
 
 ## Blocages
 
-Aucun
+Deploy bloqué si Supabase encore en 503.

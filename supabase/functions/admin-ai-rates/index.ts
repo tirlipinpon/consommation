@@ -1,9 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
+  getDefaultProductModel,
   listCandidateModels,
   listModelRates,
   refreshModelRate,
+  setDefaultProductModel,
 } from "../coach-propose/model-rates.ts";
 
 /** Même allowlist que js/compte-admin.js */
@@ -55,11 +57,22 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceKey);
   const action = String(body.action || "list");
 
+  async function ratesPayload() {
+    const listed = await listModelRates(admin);
+    const candidates = await listCandidateModels(admin);
+    const def = await getDefaultProductModel(admin);
+    return {
+      rates: listed.ok ? listed.rates : [],
+      candidates,
+      defaultProductModel: def.ok ? def.model : null,
+    };
+  }
+
   if (action === "list") {
     const listed = await listModelRates(admin);
     if (!listed.ok) return json(500, { error: listed.error });
-    const candidates = await listCandidateModels(admin);
-    return json(200, { rates: listed.rates, candidates });
+    const payload = await ratesPayload();
+    return json(200, payload);
   }
 
   if (action === "refresh") {
@@ -71,14 +84,12 @@ Deno.serve(async (req) => {
       model,
       apiKey: Deno.env.get("OPENAI_API_KEY") || "",
     });
-    const listed = await listModelRates(admin);
-    const candidates = await listCandidateModels(admin);
+    const payload = await ratesPayload();
     if (!result.ok) {
       return json(502, {
         error: result.error,
         detail: result.detail || undefined,
-        rates: listed.ok ? listed.rates : [],
-        candidates,
+        ...payload,
       });
     }
     return json(200, {
@@ -87,9 +98,19 @@ Deno.serve(async (req) => {
       inPerMillionUsd: result.inPerMillionUsd,
       outPerMillionUsd: result.outPerMillionUsd,
       rateDate: result.rateDate,
-      rates: listed.ok ? listed.rates : [],
-      candidates,
+      ...payload,
     });
+  }
+
+  if (action === "set_default") {
+    const model = String(body.model || "").trim();
+    if (!model) return json(400, { error: "model_required" });
+    const result = await setDefaultProductModel(admin, model);
+    const payload = await ratesPayload();
+    if (!result.ok) {
+      return json(400, { error: result.error, ...payload });
+    }
+    return json(200, { ok: true, defaultProductModel: result.model, ...payload });
   }
 
   return json(400, { error: "unknown_action" });

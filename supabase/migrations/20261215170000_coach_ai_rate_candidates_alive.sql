@@ -1,10 +1,10 @@
--- Catalogue Tokens vivant : runner model_pricing → gpt-6-luna ;
+-- Catalogue Tokens vivant : model_pricing + Envies → gpt-6-luna ;
 -- purge tarifs des modèles retirés / bientôt coupés du sélecteur.
 
 update public.coach_ai_feature_config
 set model = 'gpt-6-luna',
     updated_at = now()
-where feature_key = 'model_pricing';
+where feature_key in ('model_pricing', 'envie_propose');
 
 delete from public.coach_ai_model_rates
 where model in (

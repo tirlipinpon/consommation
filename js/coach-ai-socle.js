@@ -33,6 +33,20 @@ export const ACTIVE_RATE_CANDIDATE_MODELS = [
   'gpt-6-luna',
 ];
 
+/** Modèle produit par défaut (Envies) — OpenAI vivant, runner Chat Completions. */
+export const DEFAULT_PRODUCT_MODEL = 'gpt-6-luna';
+
+/**
+ * Modèle utilisable comme défaut Envies (runner OpenAI actuel).
+ * @param {string} model
+ */
+export function isOpenAiProductModel(model) {
+  const m = String(model || '').trim();
+  if (!m || !ACTIVE_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  if (EXCLUDED_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  return /^gpt-/i.test(m);
+}
+
 /** Exclus du sélecteur Tokens même s’ils restent en base / features. */
 export const EXCLUDED_RATE_CANDIDATE_MODELS = [
   'deepseek-chat',
@@ -321,6 +335,21 @@ export async function runOpenAiChatCompletion(input) {
   const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const maxOut = Math.max(1, Number(input.maxOutputTokens) || 256);
+  const body = {
+    model,
+    response_format: { type: 'json_object' },
+    messages: Array.isArray(input.messages) ? input.messages : [],
+  };
+  if (/^gpt-6/i.test(model)) {
+    // gpt-6* : max_completion_tokens + effort none (JSON envie rapide).
+    body.max_completion_tokens = maxOut;
+    body.reasoning_effort = 'none';
+  } else {
+    body.temperature =
+      input.temperature == null ? 0.2 : Number(input.temperature);
+    body.max_tokens = maxOut;
+  }
 
   let resp;
   try {
@@ -331,13 +360,7 @@ export async function runOpenAiChatCompletion(input) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        temperature: input.temperature == null ? 0.2 : Number(input.temperature),
-        max_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
-        response_format: { type: 'json_object' },
-        messages: Array.isArray(input.messages) ? input.messages : [],
-      }),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     clearTimeout(timer);
