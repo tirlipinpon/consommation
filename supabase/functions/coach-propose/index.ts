@@ -8,6 +8,7 @@ import {
   parseModelIdsJson,
   renderUserTemplate,
   resolveFeatureConfig,
+  runOpenAiChatCompletion,
   shapeCallLogRow,
   type ResolvedFeature,
 } from "./socle.ts";
@@ -239,9 +240,6 @@ async function runEnvieGeneration(
   summary: Summary,
   feature: ResolvedFeature,
 ): Promise<GenerationResult> {
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("OPENAI_API_KEY missing");
-
   const allowed = summary.idsCatalogueAutorises.filter((id) =>
     (CATALOGUE_IDS as readonly string[]).includes(id),
   );
@@ -258,86 +256,49 @@ async function runEnvieGeneration(
     texteEnvieValide: summary.texteEnvieValide,
   });
 
-  const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), feature.timeoutMs);
+  const chat = await runOpenAiChatCompletion({
+    apiKey: Deno.env.get("OPENAI_API_KEY") || "",
+    model: feature.model,
+    maxOutputTokens: feature.maxOutputTokens,
+    timeoutMs: feature.timeoutMs,
+    messages: [
+      { role: "system", content: feature.prompt.systemText },
+      { role: "user", content: userPrompt },
+    ],
+  });
 
-  let resp: Response;
-  try {
-    resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: feature.model,
-        temperature: 0.2,
-        max_tokens: feature.maxOutputTokens,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: feature.prompt.systemText },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
-  } catch (err) {
-    clearTimeout(timer);
-    const durationMs = Date.now() - started;
-    const aborted = err instanceof DOMException && err.name === "AbortError";
+  if (!chat.ok) {
     return {
       ok: false,
-      error: aborted ? "timeout" : "provider_error",
+      error: chat.error === "timeout" ? "timeout" : "provider_error",
       tokensIn: null,
       tokensOut: null,
       model: feature.model,
       promptVersion: feature.prompt.version,
-      durationMs,
-    };
-  }
-  clearTimeout(timer);
-  const durationMs = Date.now() - started;
-
-  if (!resp.ok) {
-    const text = await resp.text();
-    console.error("openai", resp.status, text.slice(0, 200));
-    return {
-      ok: false,
-      error: "provider_error",
-      tokensIn: null,
-      tokensOut: null,
-      model: feature.model,
-      promptVersion: feature.prompt.version,
-      durationMs,
+      durationMs: chat.durationMs,
     };
   }
 
-  const data = await resp.json();
-  const usage = data?.usage || {};
-  const tokensIn = usage.prompt_tokens != null ? Number(usage.prompt_tokens) : null;
-  const tokensOut = usage.completion_tokens != null ? Number(usage.completion_tokens) : null;
-  const content = data?.choices?.[0]?.message?.content || "{}";
-  const parsed = parseModelIdsJson(content);
+  const parsed = parseModelIdsJson(chat.content || "{}");
   if (!parsed.ok) {
     return {
       ok: false,
       error: "invalid_json",
-      tokensIn,
-      tokensOut,
+      tokensIn: chat.tokensIn,
+      tokensOut: chat.tokensOut,
       model: feature.model,
       promptVersion: feature.prompt.version,
-      durationMs,
+      durationMs: chat.durationMs,
     };
   }
   return {
     ok: true,
     ids: parsed.ids,
-    tokensIn,
-    tokensOut,
+    tokensIn: chat.tokensIn,
+    tokensOut: chat.tokensOut,
     model: feature.model,
     promptVersion: feature.prompt.version,
-    durationMs,
+    durationMs: chat.durationMs,
   };
 }
 

@@ -2,7 +2,7 @@
 
 Authenticated coach IA proposals (IDs only). See ADR 0002, ADR 0014, CONSO-120.
 
-Passes through the **Socle IA** (`envie_propose` + versioned prompt + `coach_ai_call_log`). HTTP contract for the PWA is unchanged.
+Passes through the **Socle IA** (`envie_propose` + versioned prompt + `coach_ai_call_log`) via the shared **Runner OpenAI** (`runOpenAiChatCompletion`). HTTP contract for the PWA is unchanged. `model_pricing` is seeded for CONSO-130 (rate refresh) and does not consume envie/bilan/chat quotas.
 
 ## Secrets (Supabase Dashboard → Edge Functions → Secrets)
 

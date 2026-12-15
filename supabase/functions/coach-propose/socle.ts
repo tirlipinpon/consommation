@@ -2,6 +2,11 @@
 
 export const ENVIE_PROPOSE_FEATURE = "envie_propose";
 
+export const MODEL_PRICING_FEATURE = "model_pricing";
+
+export const OPENAI_CHAT_COMPLETIONS_URL =
+  "https://api.openai.com/v1/chat/completions";
+
 export const ENVIE_USER_TEMPLATE_V1 = [
   "Tu aides quelqu'un qui a une envie de consommer.",
   'Réponds UNIQUEMENT avec un JSON: {"ids":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:',
@@ -88,6 +93,158 @@ export function parseModelIdsJson(
     return { ok: false, error: "invalid_json" };
   }
   return { ok: true, ids: parsed.ids.map(String).filter(Boolean) };
+}
+
+export function parseModelPricingJson(
+  content: string,
+):
+  | { ok: true; inPerMillionUsd: number; outPerMillionUsd: number }
+  | { ok: false; error: string } {
+  let parsed: {
+    in_per_million_usd?: unknown;
+    out_per_million_usd?: unknown;
+  };
+  try {
+    parsed = JSON.parse(content || "{}");
+  } catch {
+    return { ok: false, error: "invalid_json" };
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return { ok: false, error: "invalid_json" };
+  }
+  const inn = Number(parsed.in_per_million_usd);
+  const out = Number(parsed.out_per_million_usd);
+  if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
+    return { ok: false, error: "invalid_json" };
+  }
+  return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
+}
+
+export type OpenAiChatResult =
+  | {
+    ok: true;
+    content: string;
+    tokensIn: number | null;
+    tokensOut: number | null;
+    model: string;
+    durationMs: number;
+  }
+  | {
+    ok: false;
+    error: "missing_api_key" | "timeout" | "provider_error";
+    tokensIn: null;
+    tokensOut: null;
+    model: string;
+    durationMs: number;
+  };
+
+/** Runner OpenAI partagé — même contrat que js/coach-ai-socle.js. */
+export async function runOpenAiChatCompletion(input: {
+  apiKey: string;
+  model: string;
+  messages: Array<{ role: string; content: string }>;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  temperature?: number;
+  fetchImpl?: typeof fetch;
+}): Promise<OpenAiChatResult> {
+  const model = String(input.model || "");
+  const apiKey = String(input.apiKey || "").trim();
+  const started = Date.now();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: "missing_api_key",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs: 0,
+    };
+  }
+
+  const fetchFn = input.fetchImpl || fetch;
+  const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let resp: Response;
+  try {
+    resp = await fetchFn(OPENAI_CHAT_COMPLETIONS_URL, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: input.temperature == null ? 0.2 : Number(input.temperature),
+        max_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
+        response_format: { type: "json_object" },
+        messages: Array.isArray(input.messages) ? input.messages : [],
+      }),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted = err instanceof DOMException && err.name === "AbortError";
+    return {
+      ok: false,
+      error: aborted ? "timeout" : "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
+  if (!resp.ok) {
+    try {
+      await resp.text();
+    } catch {
+      /* ignore */
+    }
+    return {
+      ok: false,
+      error: "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+
+  let data: {
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  try {
+    data = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      error: "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  const usage = data?.usage || {};
+  const tokensIn = usage.prompt_tokens != null ? Number(usage.prompt_tokens) : null;
+  const tokensOut =
+    usage.completion_tokens != null ? Number(usage.completion_tokens) : null;
+  const content = data?.choices?.[0]?.message?.content || "";
+  return {
+    ok: true,
+    content: String(content),
+    tokensIn: Number.isFinite(tokensIn as number) ? tokensIn : null,
+    tokensOut: Number.isFinite(tokensOut as number) ? tokensOut : null,
+    model,
+    durationMs,
+  };
 }
 
 export function estimateChatCostUsd(p: {

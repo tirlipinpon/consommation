@@ -5,7 +5,13 @@
 
 export const ENVIE_PROPOSE_FEATURE = 'envie_propose';
 
-/** Tarifs indicatifs USD / 1M tokens (estimation journal ; pas une facture). */
+/** Fonctionnalité IA : demande de tarif public (USD / 1M tokens) — hors quotas produit. */
+export const MODEL_PRICING_FEATURE = 'model_pricing';
+
+export const OPENAI_CHAT_COMPLETIONS_URL =
+  'https://api.openai.com/v1/chat/completions';
+
+/** Tarifs indicatifs USD / 1M tokens (estimation journal ; pas une facture). Bootstrap seulement. */
 const CHAT_RATES_PER_M = {
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   default: { in: 0.15, out: 0.6 },
@@ -112,6 +118,146 @@ export function parseModelIdsJson(content) {
 }
 
 /**
+ * Réponse attendue de model_pricing : deux prix USD / 1M tokens.
+ * @param {string} content
+ * @returns {{ ok: true, inPerMillionUsd: number, outPerMillionUsd: number } | { ok: false, error: string }}
+ */
+export function parseModelPricingJson(content) {
+  let parsed;
+  try {
+    parsed = JSON.parse(content || '{}');
+  } catch {
+    return { ok: false, error: 'invalid_json' };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'invalid_json' };
+  }
+  const inn = Number(parsed.in_per_million_usd);
+  const out = Number(parsed.out_per_million_usd);
+  if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
+    return { ok: false, error: 'invalid_json' };
+  }
+  return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
+}
+
+/**
+ * Runner OpenAI partagé (génération chat JSON). `fetchImpl` injectable pour tests.
+ * @param {{
+ *   apiKey: string,
+ *   model: string,
+ *   messages: Array<{ role: string, content: string }>,
+ *   maxOutputTokens: number,
+ *   timeoutMs: number,
+ *   temperature?: number,
+ *   fetchImpl?: typeof fetch,
+ * }} input
+ * @returns {Promise<
+ *   | { ok: true, content: string, tokensIn: number|null, tokensOut: number|null, model: string, durationMs: number }
+ *   | { ok: false, error: 'missing_api_key'|'timeout'|'provider_error', tokensIn: null, tokensOut: null, model: string, durationMs: number }
+ * >}
+ */
+export async function runOpenAiChatCompletion(input) {
+  const model = String(input.model || '');
+  const apiKey = String(input.apiKey || '').trim();
+  const started = Date.now();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'missing_api_key',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs: 0,
+    };
+  }
+
+  const fetchFn = input.fetchImpl || globalThis.fetch;
+  const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let resp;
+  try {
+    resp = await fetchFn(OPENAI_CHAT_COMPLETIONS_URL, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: input.temperature == null ? 0.2 : Number(input.temperature),
+        max_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
+        response_format: { type: 'json_object' },
+        messages: Array.isArray(input.messages) ? input.messages : [],
+      }),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted =
+      (err && (err.name === 'AbortError' || err.code === 20)) ||
+      (typeof DOMException !== 'undefined' &&
+        err instanceof DOMException &&
+        err.name === 'AbortError');
+    return {
+      ok: false,
+      error: aborted ? 'timeout' : 'provider_error',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
+  if (!resp || !resp.ok) {
+    try {
+      if (resp && typeof resp.text === 'function') await resp.text();
+    } catch {
+      /* ignore */
+    }
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+
+  let data = {};
+  try {
+    data = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  const usage = data?.usage || {};
+  const tokensIn = usage.prompt_tokens != null ? Number(usage.prompt_tokens) : null;
+  const tokensOut =
+    usage.completion_tokens != null ? Number(usage.completion_tokens) : null;
+  const content = data?.choices?.[0]?.message?.content || '';
+  return {
+    ok: true,
+    content: String(content),
+    tokensIn: Number.isFinite(tokensIn) ? tokensIn : null,
+    tokensOut: Number.isFinite(tokensOut) ? tokensOut : null,
+    model,
+    durationMs,
+  };
+}
+
+/**
  * Whitelist stricte des colonnes du Journal d’appels IA (aucune note / texteEnvie).
  * @param {Record<string, unknown>} input
  */
@@ -196,6 +342,15 @@ export const ENVIE_PROPOSE_PROMPT_V1 = {
   version: '2026-12-11.v1',
   system_text: 'Tu renvoies uniquement des IDs catalogue JSON.',
   user_template: ENVIE_USER_TEMPLATE_V1,
+};
+
+/** Seed model_pricing — deux nombres USD / 1M tokens (CONSO-137 ; refresh = CONSO-130). */
+export const MODEL_PRICING_PROMPT_V1 = {
+  version: '2026-12-15.v1',
+  system_text:
+    'Tu renvoies uniquement un JSON: {"in_per_million_usd":number,"out_per_million_usd":number} — prix public courant USD pour 1 million de tokens entrée et sortie. Pas de texte libre.',
+  user_template:
+    'Quel est le tarif public actuel du modèle {{model}} en USD pour 1 million de tokens en entrée (in_per_million_usd) et en sortie (out_per_million_usd) ?',
 };
 
 /** Hook doc pour CONSO-88 : changer le modèle embeddings ⇒ réindexer. */

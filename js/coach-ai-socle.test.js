@@ -3,13 +3,16 @@ import test from 'node:test';
 import { filterProposeIds } from './coach-catalogue.js';
 import {
   ENVIE_PROPOSE_FEATURE,
+  MODEL_PRICING_FEATURE,
   ENVIE_USER_TEMPLATE_V1,
   assertToolsAllowed,
   buildEnvieUserPrompt,
   estimateChatCostUsd,
   parseModelIdsJson,
+  parseModelPricingJson,
   renderUserTemplate,
   resolveFeatureConfig,
+  runOpenAiChatCompletion,
   shapeCallLogRow,
   shapeEmbeddingCallLog,
 } from './coach-ai-socle.js';
@@ -224,4 +227,151 @@ test('golden: note/instruction n’élargit pas tools_allowlist de la config', (
   assert.doesNotMatch(prompt, /tools_allowlist/);
   // Le texte peut mentionner des outils ; la config active reste vide.
   assert.equal(resolved.value.toolsAllowlist.includes('find_similar'), false);
+});
+
+test('runOpenAiChatCompletion: succès → content + tokens ; pas de PII forcée', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          usage: { prompt_tokens: 12, completion_tokens: 4 },
+          choices: [{ message: { content: '{"ids":["walk_10"]}' } }],
+        };
+      },
+      async text() {
+        return '';
+      },
+    };
+  };
+  const result = await runOpenAiChatCompletion({
+    apiKey: 'sk-test',
+    model: 'gpt-4o-mini',
+    messages: [
+      { role: 'system', content: 'IDs only' },
+      { role: 'user', content: 'hello' },
+    ],
+    maxOutputTokens: 64,
+    timeoutMs: 5000,
+    fetchImpl,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.content, '{"ids":["walk_10"]}');
+  assert.equal(result.tokensIn, 12);
+  assert.equal(result.tokensOut, 4);
+  assert.equal(result.model, 'gpt-4o-mini');
+  assert.ok(result.durationMs >= 0);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /chat\/completions/);
+  assert.equal(calls[0].body.model, 'gpt-4o-mini');
+  assert.equal(calls[0].body.response_format.type, 'json_object');
+});
+
+test('runOpenAiChatCompletion: clé absente → missing_api_key sans fetch', async () => {
+  let fetched = false;
+  const result = await runOpenAiChatCompletion({
+    apiKey: '',
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 16,
+    timeoutMs: 1000,
+    fetchImpl: async () => {
+      fetched = true;
+      throw new Error('should not fetch');
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'missing_api_key');
+  assert.equal(fetched, false);
+});
+
+test('runOpenAiChatCompletion: HTTP non-OK → provider_error', async () => {
+  const result = await runOpenAiChatCompletion({
+    apiKey: 'sk-test',
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 16,
+    timeoutMs: 1000,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 500,
+      async text() {
+        return 'boom';
+      },
+      async json() {
+        return {};
+      },
+    }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'provider_error');
+});
+
+test('runOpenAiChatCompletion: abort → timeout', async () => {
+  const result = await runOpenAiChatCompletion({
+    apiKey: 'sk-test',
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 16,
+    timeoutMs: 5,
+    fetchImpl: async (_url, init) => {
+      const err = new Error('aborted');
+      err.name = 'AbortError';
+      // Respect abort if already fired
+      if (init.signal?.aborted) throw err;
+      await new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(err));
+      });
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'timeout');
+});
+
+test('parseModelPricingJson: deux nombres OK ; invalide → erreur', () => {
+  assert.deepEqual(
+    parseModelPricingJson('{"in_per_million_usd":0.15,"out_per_million_usd":0.6}'),
+    { ok: true, inPerMillionUsd: 0.15, outPerMillionUsd: 0.6 },
+  );
+  assert.equal(parseModelPricingJson('{}').ok, false);
+  assert.equal(parseModelPricingJson('not-json').ok, false);
+  assert.equal(
+    parseModelPricingJson('{"in_per_million_usd":-1,"out_per_million_usd":0.6}').ok,
+    false,
+  );
+});
+
+test('resolveFeatureConfig: model_pricing seedable comme Fonctionnalité IA', () => {
+  const features = [
+    {
+      feature_key: MODEL_PRICING_FEATURE,
+      kind: 'generation',
+      model: 'gpt-4o-mini',
+      max_output_tokens: 64,
+      timeout_ms: 15000,
+      tools_allowlist: [],
+      active_prompt_version: '2026-12-15.v1',
+      active: true,
+      quota_max: null,
+    },
+  ];
+  const prompts = [
+    {
+      feature_key: MODEL_PRICING_FEATURE,
+      version: '2026-12-15.v1',
+      system_text: 'JSON only',
+      user_template: 'Model: {{model}}',
+    },
+  ];
+  const resolved = resolveFeatureConfig({
+    features,
+    prompts,
+    featureKey: MODEL_PRICING_FEATURE,
+  });
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.value.featureKey, MODEL_PRICING_FEATURE);
+  assert.equal(resolved.value.prompt.version, '2026-12-15.v1');
 });
