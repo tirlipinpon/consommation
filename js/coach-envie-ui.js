@@ -65,6 +65,34 @@ function catalogueLabel(id) {
 }
 
 /**
+ * Catalogue d’abord, sinon libellé d’un Plan local (liste perso / action renommée).
+ * @param {Map<string, string>} [planLabels]
+ */
+function makeActionLabelResolver(planLabels) {
+  return (id) => {
+    const fromPlan = planLabels?.get(String(id));
+    if (fromPlan) return fromPlan;
+    return catalogueLabel(id);
+  };
+}
+
+async function loadPlanLabelMap() {
+  /** @type {Map<string, string>} */
+  const map = new Map();
+  try {
+    const plans = await createIdbPlanStore().list();
+    for (const p of plans || []) {
+      const id = String(p?.actionId || '');
+      const lib = String(p?.libelle || '').trim();
+      if (id && lib && !map.has(id)) map.set(id, lib);
+    }
+  } catch {
+    /* IndexedDB indisponible : catalogue seul */
+  }
+  return map;
+}
+
+/**
  * @param {{
  *   toast?: (msg: string) => void,
  *   getProposeContext?: () => Promise<{
@@ -431,6 +459,8 @@ export function createEnvieSheetController(opts = {}) {
     const userId = sessionData.session?.user?.id || undefined;
     const quotaKey = { userId, substance: ctx.substance, localDate };
     const quotaKnown = isQuotaExhaustedKnown(quotaKey);
+    const planLabels = await loadPlanLabelMap();
+    const resolveLabel = makeActionLabelResolver(planLabels);
 
     const resolved = await resolveDisplayProposeIds({
       hasAuth,
@@ -448,21 +478,26 @@ export function createEnvieSheetController(opts = {}) {
     let replayIds = [];
     /** @type {import('./coach-propose-justifications.js').JustificationFacts[]} */
     let justifications = [];
+    /** @type {import('./coach-flow.js').CoachProposition['similarStatus']} */
+    let similarStatus = resolved.similarStatus || 'skipped';
 
     if (resolved.source === 'edge' && resolved.ids.length) {
       proposedIds = resolved.ids;
       propSource = 'edge';
       justifications = resolved.justifications || [];
+      similarStatus = resolved.similarStatus || 'skipped';
     } else if (resolved.source === 'quota_replay') {
       propSource = 'quota_replay';
       replayIds = [...resolved.ids];
       proposedIds = [...CATALOGUE_IDS];
       justifications = resolved.justifications || [];
+      similarStatus = lastEdge?.similarStatus || 'skipped';
       markQuotaExhausted(quotaKey);
     } else {
       proposedIds = [...CATALOGUE_IDS];
       propSource = 'catalogue';
       justifications = [];
+      similarStatus = 'skipped';
     }
 
     const idsToPersist =
@@ -478,6 +513,7 @@ export function createEnvieSheetController(opts = {}) {
       localDate,
       substance: ctx.substance,
       justifications,
+      similarStatus,
     });
     activePropositionId = prop.id;
     activeEnvieId = envie.id;
@@ -486,7 +522,7 @@ export function createEnvieSheetController(opts = {}) {
 
     if (resolved.source === 'quota_replay') {
       lede.textContent = '';
-      renderQuotaReplayPanels(envie, replayIds, justifications);
+      renderQuotaReplayPanels(envie, replayIds, justifications, resolveLabel, similarStatus);
       toast('Quota IA du jour atteint — rejeu + catalogue');
       return;
     }
@@ -501,7 +537,14 @@ export function createEnvieSheetController(opts = {}) {
       lede.textContent = 'Catalogue local — choisis une action.';
     }
 
-    renderProposeLayout(envie, proposedIds, justifications, resolved.similarStatus);
+    renderProposeLayout(
+      envie,
+      proposedIds,
+      justifications,
+      similarStatus,
+      resolveLabel,
+      propSource === 'edge',
+    );
   }
 
   /**
@@ -510,19 +553,32 @@ export function createEnvieSheetController(opts = {}) {
    * @param {string[]} ids
    * @param {import('./coach-propose-justifications.js').JustificationFacts[]} justifications
    * @param {string} [similarStatus]
+   * @param {(id: string) => string} [resolveLabel]
+   * @param {boolean} [fromEdge]
    */
-  function renderProposeLayout(envie, ids, justifications, similarStatus) {
+  function renderProposeLayout(
+    envie,
+    ids,
+    justifications,
+    similarStatus,
+    resolveLabel = catalogueLabel,
+    fromEdge = false,
+  ) {
     if (!host) return;
 
     const whyById = new Map();
     for (const j of justifications || []) {
-      const phrase = formatJustificationPhrase(j, catalogueLabel);
+      const phrase = formatJustificationPhrase(j, resolveLabel);
       if (phrase) whyById.set(j.actionId, phrase);
     }
 
+    // Message honnête dès qu’Edge a tenté la similarité sans voisin utile
+    // (empty / opt-in off / panne → skipped).
     if (
-      similarStatus === 'empty' ||
-      similarStatus === 'opt_in_off'
+      fromEdge &&
+      (similarStatus === 'empty' ||
+        similarStatus === 'opt_in_off' ||
+        similarStatus === 'skipped')
     ) {
       const note = document.createElement('div');
       note.className = 'coach-hist-note';
@@ -540,7 +596,7 @@ export function createEnvieSheetController(opts = {}) {
       hero.type = 'button';
       hero.className = 'coach-propose-hero';
       const strong = document.createElement('strong');
-      strong.textContent = catalogueLabel(justifiedId);
+      strong.textContent = resolveLabel(justifiedId);
       const why = document.createElement('p');
       why.className = 'coach-propose-hero-why';
       why.textContent = whyById.get(justifiedId) || '';
@@ -560,14 +616,16 @@ export function createEnvieSheetController(opts = {}) {
       const cards = document.createElement('div');
       cards.className = 'coach-propose-cards';
       for (const id of others) {
-        cards.appendChild(makeProposeCard(envie, id, whyById.get(id) || null));
+        cards.appendChild(
+          makeProposeCard(envie, id, whyById.get(id) || null, resolveLabel),
+        );
       }
       host.appendChild(cards);
     } else if (!justifiedId) {
       const cards = document.createElement('div');
       cards.className = 'coach-propose-cards';
       for (const id of ids) {
-        cards.appendChild(makeProposeCard(envie, id, null));
+        cards.appendChild(makeProposeCard(envie, id, null, resolveLabel));
       }
       host.appendChild(cards);
     }
@@ -598,13 +656,14 @@ export function createEnvieSheetController(opts = {}) {
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string} id
    * @param {string | null} [why]
+   * @param {(id: string) => string} [resolveLabel]
    */
-  function makeProposeCard(envie, id, why = null) {
+  function makeProposeCard(envie, id, why = null, resolveLabel = catalogueLabel) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'coach-propose-card';
     const strong = document.createElement('strong');
-    strong.textContent = catalogueLabel(id);
+    strong.textContent = resolveLabel(id);
     const meta = document.createElement('span');
     meta.textContent = id;
     btn.append(strong, meta);
@@ -625,8 +684,16 @@ export function createEnvieSheetController(opts = {}) {
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string[]} replayIds
    * @param {import('./coach-propose-justifications.js').JustificationFacts[]} [justifications]
+   * @param {(id: string) => string} [resolveLabel]
+   * @param {string} [similarStatus]
    */
-  function renderQuotaReplayPanels(envie, replayIds, justifications = []) {
+  function renderQuotaReplayPanels(
+    envie,
+    replayIds,
+    justifications = [],
+    resolveLabel = catalogueLabel,
+    similarStatus = 'skipped',
+  ) {
     if (!host) return;
 
     const note = document.createElement('div');
@@ -639,8 +706,21 @@ export function createEnvieSheetController(opts = {}) {
 
     const whyById = new Map();
     for (const j of justifications || []) {
-      const phrase = formatJustificationPhrase(j, catalogueLabel);
+      const phrase = formatJustificationPhrase(j, resolveLabel);
       if (phrase) whyById.set(j.actionId, phrase);
+    }
+
+    const showHist =
+      similarStatus === 'empty' ||
+      similarStatus === 'opt_in_off' ||
+      (similarStatus === 'skipped' && whyById.size === 0);
+    if (showHist) {
+      const hist = document.createElement('div');
+      hist.className = 'coach-hist-note';
+      hist.setAttribute('role', 'status');
+      hist.textContent =
+        'Pas assez d’historique proche — voici des aides pour continuer.';
+      host.appendChild(hist);
     }
 
     const replay = document.createElement('section');
@@ -661,8 +741,8 @@ export function createEnvieSheetController(opts = {}) {
       b.className = 'coach-quota-btn coach-quota-btn-primary';
       const why = whyById.get(id);
       b.textContent = why
-        ? `${catalogueLabel(id)} — ${why}`
-        : catalogueLabel(id);
+        ? `${resolveLabel(id)} — ${why}`
+        : resolveLabel(id);
       b.addEventListener('click', () => showEssai(envie, id));
       rowR.appendChild(b);
     }

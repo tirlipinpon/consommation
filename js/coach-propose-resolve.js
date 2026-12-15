@@ -175,9 +175,9 @@ export async function resolveDisplayProposeIds(opts) {
 
 /**
  * Dernière Proposition IA edge du Jour local (ou heuristique ≤3 IDs).
- * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], justifications?: unknown[], updatedAt?: number }>} propositions
+ * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], justifications?: unknown[], similarStatus?: string, updatedAt?: number }>} propositions
  * @param {{ localDate: string, substance?: string }} opts
- * @returns {{ ids: string[], justifications: import('./coach-propose-justifications.js').JustificationFacts[], proposition: object }|null}
+ * @returns {{ ids: string[], justifications: import('./coach-propose-justifications.js').JustificationFacts[], similarStatus: 'ok'|'empty'|'opt_in_off'|'skipped', proposition: object }|null}
  */
 export function findLatestEdgeProposition(propositions, opts) {
   if (!Array.isArray(propositions) || !propositions.length) return null;
@@ -200,7 +200,12 @@ export function findLatestEdgeProposition(propositions, opts) {
   const ids = [...(hit.catalogueIds || []), ...(hit.persoIds || [])];
   const parsed = parseProposeJustificationsPayload({
     justifications: hit.justifications || [],
-    similar_status: 'ok',
+    similar_status: hit.similarStatus || 'skipped',
   });
-  return { ids, justifications: parsed.justifications, proposition: hit };
+  return {
+    ids,
+    justifications: parsed.justifications,
+    similarStatus: parsed.similarStatus,
+    proposition: hit,
+  };
 }
