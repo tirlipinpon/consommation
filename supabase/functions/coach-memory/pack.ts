@@ -148,7 +148,7 @@ export function resolveMemoryPeriod(
 }
 
 export function buildMemoryPack(input: {
-  profile: CoachProfileProps | null | undefined;
+  profile: CoachProfileRow | null | undefined;
   events: { type?: string; ts: number }[];
   zeroDays: { substance?: string; localDate: string }[];
   request: { period?: 7 | 30 | 90; from?: string; to?: string } | unknown;

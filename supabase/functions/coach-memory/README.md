@@ -2,7 +2,7 @@
 
 **Pack mémoire factuelle** pour un **Compte** JWT (ADR 0019 / CONSO-87). Pas d’OpenAI.
 
-Lit `coach_profiles`, `events`, `coach_zero_days` via le client utilisateur (RLS). Le `user_id` du body est ignoré.
+Lit `coach_profiles`, `events`, `coach_zero_days` via le client utilisateur (RLS + filtre `user_id` JWT). Le `user_id` du body est ignoré. Exige `SUPABASE_ANON_KEY` (pas de repli service-role).
 
 ## Contract
 
