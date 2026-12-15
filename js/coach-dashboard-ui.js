@@ -265,6 +265,7 @@ export async function bindCoachDashboardUi({ mount, toast }) {
             void envieSheet.resumeRetourFromFinEssai({
               actionId: row.actionId,
               envieId: row.envieId,
+              essaiId: row.essaiId,
               finRappelId: row.id,
             });
           },

@@ -257,6 +257,7 @@ export function clearPlanPending() {
   writePendingDeletes(P_PLAN, []);
 }
 
+/** Retire l’envie seulement. L’essai et le retour restent (ADR 0017). */
 export async function deleteEnvieTracking(store, id) {
   await store.remove(id);
   queuePendingDelete(P_ENVIE, id);
