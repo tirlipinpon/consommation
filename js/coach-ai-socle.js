@@ -11,11 +11,25 @@ export const MODEL_PRICING_FEATURE = 'model_pricing';
 export const OPENAI_CHAT_COMPLETIONS_URL =
   'https://api.openai.com/v1/chat/completions';
 
+/** Responses API — lookup tarif avec web_search (model_pricing). */
+export const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
+
+/** Domaines pricing officiels pour la vérif web (model_pricing). */
+export const MODEL_PRICING_SEARCH_DOMAINS = [
+  'openai.com',
+  'platform.openai.com',
+  'deepseek.com',
+  'api-docs.deepseek.com',
+];
+
 /** Tarifs indicatifs USD / 1M tokens (estimation journal ; pas une facture). Bootstrap seulement. */
 const CHAT_RATES_PER_M = {
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   default: { in: 0.15, out: 0.6 },
 };
+
+/** Au-dessous : réponse model_pricing refusée (anti-invention type 0.0001). */
+export const MODEL_PRICE_ABSURD_MIN_USD = 0.001;
 
 /** Au-delà : réponse model_pricing refusée (ADR 0022). */
 export const MODEL_PRICE_ABSURD_MAX_USD = 1000;
@@ -121,7 +135,8 @@ export function parseModelIdsJson(content) {
 }
 
 /**
- * Réponse attendue de model_pricing : deux prix USD / 1M tokens.
+ * Réponse attendue de model_pricing : verified + deux prix USD / 1M tokens.
+ * Si non vérifié → refuse (ne jamais inventer).
  * @param {string} content
  * @returns {{ ok: true, inPerMillionUsd: number, outPerMillionUsd: number } | { ok: false, error: string }}
  */
@@ -135,12 +150,23 @@ export function parseModelPricingJson(content) {
   if (!parsed || typeof parsed !== 'object') {
     return { ok: false, error: 'invalid_json' };
   }
+  if (parsed.verified === false) {
+    return { ok: false, error: 'unverified' };
+  }
+  if (parsed.verified !== true) {
+    return { ok: false, error: 'unverified' };
+  }
   const inn = Number(parsed.in_per_million_usd);
   const out = Number(parsed.out_per_million_usd);
   if (!Number.isFinite(inn) || !Number.isFinite(out) || inn < 0 || out < 0) {
     return { ok: false, error: 'invalid_json' };
   }
-  if (inn > MODEL_PRICE_ABSURD_MAX_USD || out > MODEL_PRICE_ABSURD_MAX_USD) {
+  if (
+    inn < MODEL_PRICE_ABSURD_MIN_USD ||
+    out < MODEL_PRICE_ABSURD_MIN_USD ||
+    inn > MODEL_PRICE_ABSURD_MAX_USD ||
+    out > MODEL_PRICE_ABSURD_MAX_USD
+  ) {
     return { ok: false, error: 'absurd_price' };
   }
   return { ok: true, inPerMillionUsd: inn, outPerMillionUsd: out };
@@ -329,6 +355,201 @@ export async function runOpenAiChatCompletion(input) {
 }
 
 /**
+ * Extrait le texte JSON d’une réponse Responses API.
+ * @param {Record<string, unknown>} data
+ */
+export function extractResponsesOutputText(data) {
+  if (!data || typeof data !== 'object') return '';
+  if (typeof data.output_text === 'string' && data.output_text.trim()) {
+    return data.output_text;
+  }
+  const parts = [];
+  const output = Array.isArray(data.output) ? data.output : [];
+  for (const item of output) {
+    if (!item || item.type !== 'message' || !Array.isArray(item.content)) continue;
+    for (const part of item.content) {
+      if (part && part.type === 'output_text' && part.text) {
+        parts.push(String(part.text));
+      }
+    }
+  }
+  return parts.join('');
+}
+
+/**
+ * Assemble system+user en une entrée Responses (web_search + JSON dans le prompt).
+ * @param {Array<{ role: string, content: string }>} messages
+ */
+export function buildPricingLookupInput(messages) {
+  const rows = Array.isArray(messages) ? messages : [];
+  const system = rows
+    .filter((m) => m && m.role === 'system')
+    .map((m) => String(m.content || ''))
+    .join('\n')
+    .trim();
+  const user = rows
+    .filter((m) => m && m.role === 'user')
+    .map((m) => String(m.content || ''))
+    .join('\n')
+    .trim();
+  return [system, user].filter(Boolean).join('\n\n');
+}
+
+/**
+ * Si la réponse contient du texte autour du JSON, isole le premier objet.
+ * @param {string} content
+ */
+export function extractJsonObjectText(content) {
+  const raw = String(content || '').trim();
+  if (!raw) return raw;
+  if (raw.startsWith('{')) return raw;
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start >= 0 && end > start) return raw.slice(start, end + 1);
+  return raw;
+}
+
+/**
+ * Runner model_pricing : Responses API + web_search (vérif publique, pas d’invention).
+ * Même contrat de résultat que runOpenAiChatCompletion (+ detail optionnel en erreur).
+ * @param {{
+ *   apiKey: string,
+ *   model: string,
+ *   messages: Array<{ role: string, content: string }>,
+ *   maxOutputTokens: number,
+ *   timeoutMs: number,
+ *   fetchImpl?: typeof fetch,
+ * }} input
+ */
+export async function runOpenAiPricingLookup(input) {
+  const model = String(input.model || '');
+  const apiKey = String(input.apiKey || '').trim();
+  const started = Date.now();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'missing_api_key',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs: 0,
+    };
+  }
+
+  const fetchFn = input.fetchImpl || globalThis.fetch;
+  const timeoutMs = Math.max(1, Number(input.timeoutMs) || 60000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const lookupInput = buildPricingLookupInput(input.messages);
+
+  let resp;
+  try {
+    resp = await fetchFn(OPENAI_RESPONSES_URL, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_output_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
+        tools: [
+          {
+            type: 'web_search',
+            filters: { allowed_domains: [...MODEL_PRICING_SEARCH_DOMAINS] },
+          },
+        ],
+        tool_choice: 'auto',
+        input: lookupInput,
+      }),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted =
+      (err && (err.name === 'AbortError' || err.code === 20)) ||
+      (typeof DOMException !== 'undefined' &&
+        err instanceof DOMException &&
+        err.name === 'AbortError');
+    return {
+      ok: false,
+      error: aborted ? 'timeout' : 'provider_error',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
+  if (!resp || !resp.ok) {
+    let detail = '';
+    try {
+      if (resp && typeof resp.text === 'function') {
+        const raw = await resp.text();
+        detail = String(raw || '').slice(0, 400);
+        try {
+          const errJson = JSON.parse(raw);
+          detail = String(errJson?.error?.message || errJson?.message || detail);
+        } catch {
+          /* keep raw slice */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return {
+      ok: false,
+      error: 'provider_error',
+      detail: detail || undefined,
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+
+  let data = {};
+  try {
+    data = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      tokensOut: null,
+      model,
+      durationMs,
+    };
+  }
+  const usage = data?.usage || {};
+  const tokensIn =
+    usage.input_tokens != null
+      ? Number(usage.input_tokens)
+      : usage.prompt_tokens != null
+        ? Number(usage.prompt_tokens)
+        : null;
+  const tokensOut =
+    usage.output_tokens != null
+      ? Number(usage.output_tokens)
+      : usage.completion_tokens != null
+        ? Number(usage.completion_tokens)
+        : null;
+  const content = extractJsonObjectText(extractResponsesOutputText(data));
+  return {
+    ok: true,
+    content: String(content),
+    tokensIn: Number.isFinite(tokensIn) ? tokensIn : null,
+    tokensOut: Number.isFinite(tokensOut) ? tokensOut : null,
+    model,
+    durationMs,
+  };
+}
+
+/**
  * Whitelist stricte des colonnes du Journal d’appels IA (aucune note / texteEnvie).
  * @param {Record<string, unknown>} input
  */
@@ -423,13 +644,34 @@ export const ENVIE_PROPOSE_PROMPT_V1 = {
   user_template: ENVIE_USER_TEMPLATE_V1,
 };
 
-/** Seed model_pricing — deux nombres USD / 1M tokens (CONSO-137 ; refresh = CONSO-130). */
+/** Seed model_pricing v1 — historique (forçait deux nombres → risque d’invention). */
 export const MODEL_PRICING_PROMPT_V1 = {
   version: '2026-12-15.v1',
   system_text:
     'Tu renvoies uniquement un JSON: {"in_per_million_usd":number,"out_per_million_usd":number} — prix public courant USD pour 1 million de tokens entrée et sortie. Pas de texte libre.',
   user_template:
     'Quel est le tarif public actuel du modèle {{model}} en USD pour 1 million de tokens en entrée (in_per_million_usd) et en sortie (out_per_million_usd) ?',
+};
+
+/**
+ * model_pricing v2 — vérif web / connaissance officielle ; jamais inventer.
+ * verified:false si le prix public n’est pas confirmé.
+ */
+export const MODEL_PRICING_PROMPT_V2 = {
+  version: '2026-12-15.v2',
+  system_text: [
+    'Tu vérifies le tarif public officiel USD pour 1 million de tokens (entrée et sortie).',
+    'Utilise la recherche web sur les pages pricing du fournisseur quand c’est possible.',
+    'Si tu confirmes le prix : {"verified":true,"in_per_million_usd":number,"out_per_million_usd":number}.',
+    'Si tu ne peux pas confirmer (source absente, doute, modèle inconnu) : {"verified":false}.',
+    'Interdit : inventer, estimer, extrapoler ou inventer des chiffres.',
+    'JSON uniquement, pas de texte libre.',
+  ].join(' '),
+  user_template: [
+    'Vérifie le tarif public actuel du modèle {{model}} en USD / 1M tokens.',
+    'Réponds avec verified:true et in_per_million_usd / out_per_million_usd seulement si confirmé,',
+    'sinon {"verified":false}.',
+  ].join(' '),
 };
 
 /** Hook doc pour CONSO-88 : changer le modèle embeddings ⇒ réindexer. */

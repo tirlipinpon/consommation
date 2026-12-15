@@ -16,10 +16,13 @@ import {
   resolveChatRates,
   resolveFeatureConfig,
   runOpenAiChatCompletion,
+  runOpenAiPricingLookup,
+  extractResponsesOutputText,
   shapeCallLogRow,
   shapeEmbeddingCallLog,
   sortModelRateRows,
   utcRateDate,
+  OPENAI_RESPONSES_URL,
 } from './coach-ai-socle.js';
 
 test('buildEnvieUserPrompt: inclut substance et ids autorisés, pas d’outil inventé', () => {
@@ -336,27 +339,125 @@ test('runOpenAiChatCompletion: abort → timeout', async () => {
   assert.equal(result.error, 'timeout');
 });
 
-test('parseModelPricingJson: deux nombres OK ; invalide → erreur', () => {
+test('parseModelPricingJson: verified + deux nombres OK ; refuse invention', () => {
   assert.deepEqual(
-    parseModelPricingJson('{"in_per_million_usd":0.15,"out_per_million_usd":0.6}'),
+    parseModelPricingJson(
+      '{"verified":true,"in_per_million_usd":0.15,"out_per_million_usd":0.6}',
+    ),
     { ok: true, inPerMillionUsd: 0.15, outPerMillionUsd: 0.6 },
   );
-  assert.equal(parseModelPricingJson('{}').ok, false);
+  assert.equal(parseModelPricingJson('{}').error, 'unverified');
+  assert.equal(
+    parseModelPricingJson('{"verified":false}').error,
+    'unverified',
+  );
+  assert.equal(
+    parseModelPricingJson(
+      '{"in_per_million_usd":0.15,"out_per_million_usd":0.6}',
+    ).error,
+    'unverified',
+  );
   assert.equal(parseModelPricingJson('not-json').ok, false);
   assert.equal(
-    parseModelPricingJson('{"in_per_million_usd":-1,"out_per_million_usd":0.6}').ok,
+    parseModelPricingJson(
+      '{"verified":true,"in_per_million_usd":-1,"out_per_million_usd":0.6}',
+    ).ok,
     false,
   );
   assert.equal(
-    parseModelPricingJson('{"in_per_million_usd":1001,"out_per_million_usd":0.6}')
-      .ok,
-    false,
-  );
-  assert.equal(
-    parseModelPricingJson('{"in_per_million_usd":1001,"out_per_million_usd":0.6}')
-      .error,
+    parseModelPricingJson(
+      '{"verified":true,"in_per_million_usd":1001,"out_per_million_usd":0.6}',
+    ).error,
     'absurd_price',
   );
+  assert.equal(
+    parseModelPricingJson(
+      '{"verified":true,"in_per_million_usd":0.0001,"out_per_million_usd":0.0001}',
+    ).error,
+    'absurd_price',
+  );
+});
+
+test('extractResponsesOutputText: output_text ou message', () => {
+  assert.equal(
+    extractResponsesOutputText({ output_text: '{"verified":false}' }),
+    '{"verified":false}',
+  );
+  assert.equal(
+    extractResponsesOutputText({
+      output: [
+        {
+          type: 'message',
+          content: [{ type: 'output_text', text: '{"verified":true}' }],
+        },
+      ],
+    }),
+    '{"verified":true}',
+  );
+});
+
+test('runOpenAiPricingLookup: Responses + web_search', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return {
+      ok: true,
+      async json() {
+        return {
+          output_text:
+            'Voici {"verified":true,"in_per_million_usd":0.15,"out_per_million_usd":0.6}',
+          usage: { input_tokens: 20, output_tokens: 30 },
+        };
+      },
+      async text() {
+        return '';
+      },
+    };
+  };
+  const result = await runOpenAiPricingLookup({
+    apiKey: 'sk-test',
+    model: 'gpt-4o',
+    messages: [
+      { role: 'system', content: 'verify' },
+      { role: 'user', content: 'prix gpt-4o-mini' },
+    ],
+    maxOutputTokens: 64,
+    timeoutMs: 5000,
+    fetchImpl,
+  });
+  assert.equal(result.ok, true);
+  assert.match(result.content, /^\{"verified":true/);
+  assert.equal(result.tokensIn, 20);
+  assert.equal(result.tokensOut, 30);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, OPENAI_RESPONSES_URL);
+  assert.equal(calls[0].body.tools[0].type, 'web_search');
+  assert.equal(calls[0].body.temperature, 0);
+  assert.equal(calls[0].body.input.includes('verify'), true);
+  assert.equal(calls[0].body.text, undefined);
+});
+
+test('runOpenAiPricingLookup: HTTP error → detail provider', async () => {
+  const result = await runOpenAiPricingLookup({
+    apiKey: 'sk-test',
+    model: 'gpt-4o',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 16,
+    timeoutMs: 1000,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      async text() {
+        return '{"error":{"message":"web_search not supported"}}';
+      },
+      async json() {
+        return {};
+      },
+    }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'provider_error');
+  assert.match(String(result.detail || ''), /web_search/);
 });
 
 test('resolveChatRates: stocké sinon bootstrap', () => {

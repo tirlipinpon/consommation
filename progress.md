@@ -1,34 +1,32 @@
-﻿# Progress — /ship-ticket CONSO-130 (tarif modèle)
+﻿# Progress — Fix refresh tarif model_pricing (anti-invention)
 
 ## Statut
 
-En cours
-Dernière mise à jour — 2026-12-15 14:22
+Terminé
+Dernière mise à jour — 2026-12-15 15:00
 
 ## Étapes prévues
 
-- [x] Trancher décisions tarif modèle (grill + ADR 0022 + glossaire Tarif modèle)
-- [x] Spec + résumé parcours (GitHub #79)
-- [x] Tranches Jira : CONSO-139 Data → CONSO-140 Edge → CONSO-141 FE
-- [x] Prototype Tokens A + tri colonnes (validé)
-- [x] /impeccable sur variante A
-- [x] implement-spec + TDD (branche feature/conso-130-tarif-modele)
-- [ ] Revue + PR develop + CI
-- [ ] Merge develop
-- [ ] Vérif browser / admin Tokens
-- [ ] Proposer le prochain ticket
+- [x] Empêcher l’IA d’inventer un tarif (prompt + parse refus si non vérifié)
+- [x] Miroir Edge + migration prompt v2 + Responses/web_search
+- [x] Tests unitaires (26 pass)
+- [x] Déployer admin-ai-rates / coach-propose et vérifier un refresh live
 
 ## Étape actuelle
 
-Étape 8–9/11 — PR / merge develop.
+Terminé.
 
 ## Dernier résultat utile
 
-Variante A + tri ; table `coach_ai_model_rates` poussée ; Edges `admin-ai-rates` + `coach-propose` déployées ; UI Tokens branchée ; tests Socle verts.
+Refresh live OK :
+- `gpt-4o-mini` → **0,15 / 0,60** USD/1M
+- `deepseek-reasoner` → **0,14 / 2,19** USD/1M (plus inventé)
+
+Branche locale : `feature/model-pricing-no-invent` (pas encore commit/PR).
 
 ## Prochaine action
 
-Push + PR `--base develop` → CI smoke → merge → vérif Tokens.
+Commit + PR vers develop si demandé.
 
 ## Blocages
 
