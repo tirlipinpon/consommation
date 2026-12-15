@@ -1,4 +1,4 @@
-/** Miroir de js/coach-memory-pack.js (ADR 0019 / CONSO-87). */
+/** Miroir de js/coach-memory-pack.js (ADR 0019 / 0020, CONSO-87 / 135). */
 
 const PRESETS = new Set([7, 30, 90]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,6 +19,58 @@ export type MemoryCadre = {
   debutAbstinence?: number;
 };
 
+export type MemoryPlan = {
+  id: string;
+  actionId: string;
+  libelle: string;
+  rappelAt?: number;
+  dureeJours?: number;
+  envieId?: string;
+  propositionId?: string;
+  updatedAt: number;
+};
+
+export type MemoryRappel = {
+  id: string;
+  label: string;
+  kind: string;
+  minuteOfDay: number;
+  lastAckLocalDate?: string;
+  updatedAt: number;
+};
+
+export type MemoryEssaiFin = {
+  id: string;
+  actionId: string;
+  essaiId?: string;
+  envieId?: string;
+  endsAt: number;
+  pushRequested?: boolean;
+  updatedAt: number;
+};
+
+export type MemoryEssai = {
+  id: string;
+  envieId: string;
+  actionId: string;
+  propositionId?: string;
+  substance?: string;
+  localDate?: string;
+  updatedAt: number;
+};
+
+export type MemoryRetour = {
+  id: string;
+  verdict?: string;
+  essaiId?: string;
+  actionId?: string;
+  envieId?: string;
+  propositionId?: string;
+  substance?: string;
+  localDate?: string;
+  updatedAt: number;
+};
+
 export type MemoryPack = {
   substance: "cigarette" | "verre";
   timezone: string;
@@ -27,6 +79,11 @@ export type MemoryPack = {
   total: number;
   days: MemoryDay[];
   cadre: MemoryCadre;
+  plan: MemoryPlan | null;
+  rappels: MemoryRappel[];
+  essaiFinRappels: MemoryEssaiFin[];
+  essais: MemoryEssai[];
+  retours: MemoryRetour[];
 };
 
 export type CoachProfileRow = {
@@ -92,6 +149,139 @@ function countCoachConsoOnLocalDay(
   return n;
 }
 
+function substanceMatches(
+  rowSubstance: string | null | undefined,
+  profileSubstance: "cigarette" | "verre",
+): boolean {
+  if (rowSubstance == null || rowSubstance === "") return true;
+  const s = rowSubstance === "verre" ? "verre" : "cigarette";
+  return s === profileSubstance;
+}
+
+function inLocalWindow(
+  localDate: string | null | undefined,
+  from: string,
+  to: string,
+): boolean {
+  if (!localDate || !DATE_RE.test(localDate)) return false;
+  return localDate >= from && localDate <= to;
+}
+
+// deno-lint-ignore no-explicit-any
+function snapshotActivePlan(plans: any[]): MemoryPlan | null {
+  if (!Array.isArray(plans) || !plans.length) return null;
+  const best = [...plans].sort(
+    (a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0),
+  )[0];
+  if (!best?.id) return null;
+  const out: MemoryPlan = {
+    id: String(best.id),
+    actionId: String(best.actionId),
+    libelle: String(best.libelle ?? ""),
+    updatedAt: Number(best.updatedAt),
+  };
+  if (best.rappelAt != null) out.rappelAt = Number(best.rappelAt);
+  if (best.dureeJours != null) out.dureeJours = Number(best.dureeJours);
+  if (best.envieId) out.envieId = String(best.envieId);
+  if (best.propositionId) out.propositionId = String(best.propositionId);
+  return out;
+}
+
+// deno-lint-ignore no-explicit-any
+function snapshotRappels(rappels: any[]): MemoryRappel[] {
+  if (!Array.isArray(rappels)) return [];
+  const out: MemoryRappel[] = [];
+  for (const r of rappels) {
+    if (!r || r.enabled !== true) continue;
+    const snap: MemoryRappel = {
+      id: String(r.id),
+      label: String(r.label ?? ""),
+      kind: String(r.kind ?? ""),
+      minuteOfDay: Number(r.minuteOfDay),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.lastAckLocalDate) snap.lastAckLocalDate = String(r.lastAckLocalDate);
+    out.push(snap);
+  }
+  return out;
+}
+
+// deno-lint-ignore no-explicit-any
+function snapshotEssaiFin(rows: any[]): MemoryEssaiFin[] {
+  if (!Array.isArray(rows)) return [];
+  const out: MemoryEssaiFin[] = [];
+  for (const r of rows) {
+    if (!r || (r.status || "active") !== "active") continue;
+    const snap: MemoryEssaiFin = {
+      id: String(r.id),
+      actionId: String(r.actionId),
+      endsAt: Number(r.endsAt),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.essaiId) snap.essaiId = String(r.essaiId);
+    if (r.envieId) snap.envieId = String(r.envieId);
+    if (r.pushRequested) snap.pushRequested = true;
+    out.push(snap);
+  }
+  return out;
+}
+
+function snapshotEssais(
+  // deno-lint-ignore no-explicit-any
+  essais: any[],
+  substance: "cigarette" | "verre",
+  from: string,
+  to: string,
+): MemoryEssai[] {
+  if (!Array.isArray(essais)) return [];
+  const out: MemoryEssai[] = [];
+  for (const e of essais) {
+    if (!e?.id) continue;
+    if (!inLocalWindow(e.localDate, from, to)) continue;
+    if (!substanceMatches(e.substance, substance)) continue;
+    const snap: MemoryEssai = {
+      id: String(e.id),
+      envieId: String(e.envieId),
+      actionId: String(e.actionId),
+      updatedAt: Number(e.updatedAt),
+    };
+    if (e.propositionId) snap.propositionId = String(e.propositionId);
+    if (e.substance) snap.substance = String(e.substance);
+    if (e.localDate) snap.localDate = String(e.localDate);
+    out.push(snap);
+  }
+  return out;
+}
+
+function snapshotRetours(
+  // deno-lint-ignore no-explicit-any
+  retours: any[],
+  substance: "cigarette" | "verre",
+  from: string,
+  to: string,
+): MemoryRetour[] {
+  if (!Array.isArray(retours)) return [];
+  const out: MemoryRetour[] = [];
+  for (const r of retours) {
+    if (!r?.id) continue;
+    if (!inLocalWindow(r.localDate, from, to)) continue;
+    if (!substanceMatches(r.substance, substance)) continue;
+    const snap: MemoryRetour = {
+      id: String(r.id),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.verdict) snap.verdict = String(r.verdict);
+    if (r.essaiId) snap.essaiId = String(r.essaiId);
+    if (r.actionId) snap.actionId = String(r.actionId);
+    if (r.envieId) snap.envieId = String(r.envieId);
+    if (r.propositionId) snap.propositionId = String(r.propositionId);
+    if (r.substance) snap.substance = String(r.substance);
+    if (r.localDate) snap.localDate = String(r.localDate);
+    out.push(snap);
+  }
+  return out;
+}
+
 export function parseMemoryRequest(
   raw: unknown,
 ):
@@ -153,6 +343,16 @@ export function buildMemoryPack(input: {
   zeroDays: { substance?: string; localDate: string }[];
   request: { period?: 7 | 30 | 90; from?: string; to?: string } | unknown;
   now?: number;
+  // deno-lint-ignore no-explicit-any
+  plans?: any[];
+  // deno-lint-ignore no-explicit-any
+  rappels?: any[];
+  // deno-lint-ignore no-explicit-any
+  essaiFinRappels?: any[];
+  // deno-lint-ignore no-explicit-any
+  essais?: any[];
+  // deno-lint-ignore no-explicit-any
+  retours?: any[];
 }): { ok: true; pack: MemoryPack } | { ok: false; error: string } {
   const profile = input.profile;
   if (!profile) return { ok: false, error: "profile_required" };
@@ -233,6 +433,11 @@ export function buildMemoryPack(input: {
       total,
       days,
       cadre,
+      plan: snapshotActivePlan(input.plans || []),
+      rappels: snapshotRappels(input.rappels || []),
+      essaiFinRappels: snapshotEssaiFin(input.essaiFinRappels || []),
+      essais: snapshotEssais(input.essais || [], substance, from, to),
+      retours: snapshotRetours(input.retours || [], substance, from, to),
     },
   };
 }

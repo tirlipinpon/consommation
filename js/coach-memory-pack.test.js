@@ -10,9 +10,8 @@ const TZ = 'Europe/Paris';
 
 /** @param {string} localDate @param {number} [hour] */
 function tsOn(localDate, hour = 12) {
-  return new Date(
-    `${localDate}T${String(hour).padStart(2, '0')}:00:00+01:00`,
-  ).getTime();
+  const hh = String(hour).padStart(2, '0');
+  return new Date(localDate + 'T' + hh + ':00:00+01:00').getTime();
 }
 
 const baseProfile = {
@@ -110,6 +109,11 @@ test('buildMemoryPack : total + états jour (ADR 0005)', () => {
   assert.equal(pack.cadre.objectifPlafondSemaine, 63);
   assert.equal(pack.cadre.pendingObjectifPlafond, 56);
   assert.equal(pack.cadre.debutAbstinence, undefined);
+  assert.equal(pack.plan, null);
+  assert.deepEqual(pack.rappels, []);
+  assert.deepEqual(pack.essaiFinRappels, []);
+  assert.deepEqual(pack.essais, []);
+  assert.deepEqual(pack.retours, []);
 });
 
 test('buildMemoryPack : mode arrêt expose debutAbstinence, pas de faux plafond', () => {
@@ -150,4 +154,194 @@ test('parseMemoryRequest : période invalide → 400 shape', () => {
   assert.equal(parsed.ok, false);
   if (parsed.ok) return;
   assert.equal(parsed.error, 'period_invalid');
+});
+
+test('buildMemoryPack : plan actif = max updatedAt ; pas l’historique', () => {
+  const result = buildMemoryPack({
+    profile: baseProfile,
+    events: [],
+    zeroDays: [],
+    request: { period: 7 },
+    now: tsOn('2026-03-15'),
+    plans: [
+      {
+        id: 'old',
+        actionId: 'a1',
+        libelle: 'Marche',
+        updatedAt: 100,
+        envieId: 'e1',
+      },
+      {
+        id: 'new',
+        actionId: 'a2',
+        libelle: 'Eau',
+        rappelAt: 1_700_000_000_000,
+        dureeJours: 3,
+        updatedAt: 200,
+        envieId: 'e2',
+        propositionId: 'p2',
+      },
+    ],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.pack.plan?.id, 'new');
+  assert.equal(result.pack.plan?.libelle, 'Eau');
+  assert.equal(result.pack.plan?.actionId, 'a2');
+  assert.equal(result.pack.plan?.rappelAt, 1_700_000_000_000);
+  assert.equal(result.pack.plan?.dureeJours, 3);
+});
+
+test('buildMemoryPack : rappels — enabled seulement', () => {
+  const result = buildMemoryPack({
+    profile: baseProfile,
+    events: [],
+    zeroDays: [],
+    request: { period: 7 },
+    now: tsOn('2026-03-15'),
+    rappels: [
+      {
+        id: 'r1',
+        label: 'Check-in',
+        kind: 'checkin',
+        minuteOfDay: 540,
+        enabled: true,
+        lastAckLocalDate: '2026-03-14',
+        updatedAt: 1,
+      },
+      {
+        id: 'r2',
+        label: 'Off',
+        kind: 'habitude',
+        minuteOfDay: 600,
+        enabled: false,
+        updatedAt: 2,
+      },
+    ],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.pack.rappels.length, 1);
+  assert.equal(result.pack.rappels[0].id, 'r1');
+  assert.equal(result.pack.rappels[0].kind, 'checkin');
+  assert.equal(result.pack.rappels[0].minuteOfDay, 540);
+  assert.equal(result.pack.rappels[0].lastAckLocalDate, '2026-03-14');
+  assert.equal('enabled' in result.pack.rappels[0], false);
+});
+
+test('buildMemoryPack : essaiFin — actifs tous, hors filtre période', () => {
+  const result = buildMemoryPack({
+    profile: baseProfile,
+    events: [],
+    zeroDays: [],
+    request: { from: '2026-03-09', to: '2026-03-15' },
+    now: tsOn('2026-03-15'),
+    essaiFinRappels: [
+      {
+        id: 'f1',
+        actionId: 'a1',
+        essaiId: 'es1',
+        endsAt: tsOn('2026-01-01'),
+        status: 'active',
+        pushRequested: true,
+        updatedAt: 1,
+      },
+      {
+        id: 'f2',
+        actionId: 'a2',
+        endsAt: tsOn('2026-03-14'),
+        status: 'cancelled',
+        updatedAt: 2,
+      },
+      {
+        id: 'f3',
+        actionId: 'a3',
+        endsAt: tsOn('2026-03-14'),
+        status: 'consumed',
+        updatedAt: 3,
+      },
+    ],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.pack.essaiFinRappels.length, 1);
+  assert.equal(result.pack.essaiFinRappels[0].id, 'f1');
+  assert.equal(result.pack.essaiFinRappels[0].essaiId, 'es1');
+  assert.equal(result.pack.essaiFinRappels[0].pushRequested, true);
+  assert.equal('status' in result.pack.essaiFinRappels[0], false);
+});
+
+test('buildMemoryPack : essais / retours — fenêtre + substance ; pas de texte', () => {
+  const result = buildMemoryPack({
+    profile: baseProfile,
+    events: [],
+    zeroDays: [],
+    request: { from: '2026-03-09', to: '2026-03-15' },
+    now: tsOn('2026-03-15'),
+    essais: [
+      {
+        id: 'es-in',
+        envieId: 'e1',
+        actionId: 'a1',
+        substance: 'cigarette',
+        localDate: '2026-03-12',
+        updatedAt: 1,
+      },
+      {
+        id: 'es-out',
+        envieId: 'e2',
+        actionId: 'a2',
+        substance: 'cigarette',
+        localDate: '2026-02-01',
+        updatedAt: 2,
+      },
+      {
+        id: 'es-verre',
+        envieId: 'e3',
+        actionId: 'a3',
+        substance: 'verre',
+        localDate: '2026-03-12',
+        updatedAt: 3,
+      },
+    ],
+    retours: [
+      {
+        id: 'ret-ok',
+        verdict: 'aide',
+        essaiId: 'es-in',
+        actionId: 'a1',
+        substance: 'cigarette',
+        localDate: '2026-03-12',
+        texte: 'SECRET prose',
+        updatedAt: 10,
+      },
+      {
+        id: 'ret-orphan',
+        verdict: 'un_peu',
+        localDate: '2026-03-10',
+        texte: 'also secret',
+        updatedAt: 11,
+      },
+      {
+        id: 'ret-out',
+        verdict: 'pas_aujourdhui',
+        localDate: '2026-01-01',
+        updatedAt: 12,
+      },
+    ],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(
+    result.pack.essais.map((e) => e.id),
+    ['es-in'],
+  );
+  assert.deepEqual(
+    result.pack.retours.map((r) => r.id).sort(),
+    ['ret-ok', 'ret-orphan'],
+  );
+  const ret = result.pack.retours.find((r) => r.id === 'ret-ok');
+  assert.equal(ret?.verdict, 'aide');
+  assert.equal(ret?.essaiId, 'es-in');
+  assert.equal('texte' in /** @type {object} */ (ret), false);
 });
