@@ -11,8 +11,16 @@ export const MODEL_PRICING_FEATURE = 'model_pricing';
 export const OPENAI_CHAT_COMPLETIONS_URL =
   'https://api.openai.com/v1/chat/completions';
 
+/** Embeddings API — runner mémoire sémantique (CONSO-88). */
+export const OPENAI_EMBEDDINGS_URL = 'https://api.openai.com/v1/embeddings';
+
 /** Responses API — lookup tarif avec web_search (model_pricing). */
 export const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
+
+export const MEMOIRE_EMBEDDING_FEATURE = 'memoire_embedding';
+
+/** Dimensions défaut text-embedding-3-small. */
+export const MEMOIRE_EMBEDDING_DIMENSIONS = 1536;
 
 /** Domaines pricing officiels pour la vérif web (model_pricing). */
 export const MODEL_PRICING_SEARCH_DOMAINS = [
@@ -188,8 +196,7 @@ export function assertToolsAllowed(requested, allowlist) {
 }
 
 /**
- * Runner embeddings distinct de la génération (CONSO-88 branchera l’appel provider).
- * Ne fait pas d’appel réseau : prépare le journal `kind: embedding`.
+ * Journal `kind: embedding` (sans prompt_version ni PII).
  * @param {{ userId: string, featureKey: string, model: string, status?: string, durationMs?: number|null, tokensIn?: number|null }} input
  */
 export function shapeEmbeddingCallLog(input) {
@@ -202,8 +209,144 @@ export function shapeEmbeddingCallLog(input) {
     tokensIn: input.tokensIn ?? null,
     tokensOut: null,
     durationMs: input.durationMs ?? null,
-    status: input.status || 'not_implemented',
+    status: input.status || 'unknown',
   });
+}
+
+/**
+ * Runner embeddings OpenAI (Mémoire sémantique). Pas de texte renvoyé hors vecteur.
+ * @param {{
+ *   apiKey: string,
+ *   model: string,
+ *   input: string,
+ *   dimensions?: number,
+ *   timeoutMs?: number,
+ *   fetchImpl?: typeof fetch,
+ * }} input
+ * @returns {Promise<
+ *   | { ok: true, embedding: number[], tokensIn: number|null, model: string, durationMs: number }
+ *   | { ok: false, error: 'missing_api_key'|'timeout'|'provider_error'|'empty_input', tokensIn: null, model: string, durationMs: number }
+ * >}
+ */
+export async function runOpenAiEmbedding(input) {
+  const model = String(input.model || '');
+  const apiKey = String(input.apiKey || '').trim();
+  const text = String(input.input || '');
+  const started = Date.now();
+  if (!text.trim()) {
+    return {
+      ok: false,
+      error: 'empty_input',
+      tokensIn: null,
+      model,
+      durationMs: 0,
+    };
+  }
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'missing_api_key',
+      tokensIn: null,
+      model,
+      durationMs: 0,
+    };
+  }
+
+  const fetchFn = input.fetchImpl || globalThis.fetch;
+  const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
+  const dimensions =
+    Number(input.dimensions) > 0
+      ? Number(input.dimensions)
+      : MEMOIRE_EMBEDDING_DIMENSIONS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let resp;
+  try {
+    resp = await fetchFn(OPENAI_EMBEDDINGS_URL, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        input: text,
+        encoding_format: 'float',
+        dimensions,
+      }),
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    const durationMs = Date.now() - started;
+    const aborted =
+      (err && (err.name === 'AbortError' || err.code === 20)) ||
+      (typeof DOMException !== 'undefined' &&
+        err instanceof DOMException &&
+        err.name === 'AbortError');
+    return {
+      ok: false,
+      error: aborted ? 'timeout' : 'provider_error',
+      tokensIn: null,
+      model,
+      durationMs,
+    };
+  }
+  clearTimeout(timer);
+  const durationMs = Date.now() - started;
+
+  if (!resp || !resp.ok) {
+    try {
+      if (resp && typeof resp.text === 'function') await resp.text();
+    } catch {
+      /* ignore */
+    }
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      model,
+      durationMs,
+    };
+  }
+
+  let data = {};
+  try {
+    data = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      model,
+      durationMs,
+    };
+  }
+  const embedding = data?.data?.[0]?.embedding;
+  if (!Array.isArray(embedding) || !embedding.length) {
+    return {
+      ok: false,
+      error: 'provider_error',
+      tokensIn: null,
+      model,
+      durationMs,
+    };
+  }
+  const usage = data?.usage || {};
+  const tokensIn =
+    usage.prompt_tokens != null
+      ? Number(usage.prompt_tokens)
+      : usage.total_tokens != null
+        ? Number(usage.total_tokens)
+        : null;
+  return {
+    ok: true,
+    embedding: embedding.map((n) => Number(n) || 0),
+    tokensIn: Number.isFinite(tokensIn) ? tokensIn : null,
+    model,
+    durationMs,
+  };
 }
 
 /**
@@ -779,6 +922,6 @@ export const MODEL_PRICING_PROMPT_V2 = {
   ].join(' '),
 };
 
-/** Hook doc pour CONSO-88 : changer le modèle embeddings ⇒ réindexer. */
+/** Hook doc : changer le modèle embeddings ⇒ réindexer (ADR 0023). */
 export const EMBEDDING_REINDEX_HOOK =
   'On embedding model change: rebuild all vectors for the Compte (pgvector) before serving find_similar; log each batch as kind=embedding.';

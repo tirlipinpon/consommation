@@ -17,6 +17,8 @@ import { bindThemeToggle } from './theme.js';
 import { presentQuotaLine } from './coach-ai-quota.js';
 import { requestAdminQuotas } from './admin-ai-quota.js';
 import { mountAdminModelRates } from './admin-model-rates-ui.js';
+import { presentEmbeddingsOptIn } from './coach-memory-index.js';
+import { requestMemoryIndex } from './admin-memory-optin.js';
 
 const toastEl = document.getElementById('toast');
 const refusEl = document.getElementById('admin-refus');
@@ -106,6 +108,9 @@ function showTab(id) {
   if (id === 'tokens') {
     loadQuotaTable().catch(() => {});
     modelRatesUi?.load().catch(() => {});
+  }
+  if (id === 'optin') {
+    loadOptInPanel().catch(() => {});
   }
 }
 
@@ -206,6 +211,84 @@ async function loadQuotaTable() {
     setQuotaStatus('Hors ligne — les plafonds ne sont pas affichés.');
   }
 }
+
+const optInStatus = document.getElementById('admin-optin-status');
+const optInToggle = /** @type {HTMLInputElement | null} */ (
+  document.getElementById('admin-optin-toggle')
+);
+
+function setOptInStatus(msg) {
+  if (optInStatus) optInStatus.textContent = msg;
+}
+
+async function loadOptInPanel() {
+  if (!optInToggle) return;
+  setOptInStatus('Lecture du flag…');
+  optInToggle.disabled = true;
+  try {
+    const { status, body } = await requestMemoryIndex('get_opt_in');
+    if (status === 200) {
+      const presented = presentEmbeddingsOptIn({
+        embeddingsOptIn: Boolean(body?.embeddingsOptIn),
+      });
+      optInToggle.checked = presented.embeddingsOptIn;
+      setOptInStatus(
+        presented.embeddingsOptIn
+          ? 'Opt-in ON pour ce Compte (données serveur).'
+          : 'Opt-in OFF — aucun embedding.',
+      );
+      return;
+    }
+    setOptInStatus(
+      status === 401
+        ? 'Session requise.'
+        : 'Impossible de lire l’opt-in.',
+    );
+  } catch {
+    setOptInStatus('Hors ligne — opt-in non affiché.');
+  } finally {
+    optInToggle.disabled = false;
+  }
+}
+
+optInToggle?.addEventListener('change', () => {
+  if (!optInToggle) return;
+  const next = optInToggle.checked;
+  const previous = !next;
+  optInToggle.disabled = true;
+  setOptInStatus(next ? 'Activation + rattrapage…' : 'Désactivation…');
+  requestMemoryIndex('set_opt_in', { embeddingsOptIn: next })
+    .then(({ status, body }) => {
+      if (status === 200 && typeof body?.embeddingsOptIn === 'boolean') {
+        const presented = presentEmbeddingsOptIn({
+          embeddingsOptIn: body.embeddingsOptIn,
+        });
+        optInToggle.checked = presented.embeddingsOptIn;
+        setOptInStatus(
+          presented.embeddingsOptIn
+            ? 'Opt-in ON — historique rattrapé si possible.'
+            : 'Opt-in OFF — plus de nouvel embedding.',
+        );
+        toast(presented.embeddingsOptIn ? 'Opt-in activé' : 'Opt-in désactivé');
+        return;
+      }
+      optInToggle.checked = previous;
+      setOptInStatus(
+        status === 403
+          ? 'Compte non admin — flag inchangé.'
+          : 'Le flag n’a pas été enregistré.',
+      );
+      toast('Enregistrement impossible');
+    })
+    .catch(() => {
+      optInToggle.checked = previous;
+      setOptInStatus('Hors ligne — flag inchangé.');
+      toast('Hors ligne');
+    })
+    .finally(() => {
+      optInToggle.disabled = false;
+    });
+});
 
 /**
  * @param {string} email

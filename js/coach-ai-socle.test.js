@@ -16,6 +16,7 @@ import {
   resolveChatRates,
   resolveFeatureConfig,
   runOpenAiChatCompletion,
+  runOpenAiEmbedding,
   runOpenAiPricingLookup,
   extractResponsesOutputText,
   buildRateCandidateModels,
@@ -26,6 +27,7 @@ import {
   shapeEmbeddingCallLog,
   sortModelRateRows,
   utcRateDate,
+  OPENAI_EMBEDDINGS_URL,
   OPENAI_RESPONSES_URL,
 } from './coach-ai-socle.js';
 
@@ -200,6 +202,50 @@ test('shapeEmbeddingCallLog: kind embedding, sans prompt_version ni PII', () => 
   assert.equal(row.kind, 'embedding');
   assert.equal(row.prompt_version, null);
   assert.doesNotMatch(JSON.stringify(row), /SECRET/);
+});
+
+test('runOpenAiEmbedding: succès → vecteur + tokens ; empty / no key sans fetch', async () => {
+  const empty = await runOpenAiEmbedding({
+    apiKey: 'sk',
+    model: 'text-embedding-3-small',
+    input: '  ',
+  });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.error, 'empty_input');
+
+  const noKey = await runOpenAiEmbedding({
+    apiKey: '',
+    model: 'text-embedding-3-small',
+    input: 'soirée',
+  });
+  assert.equal(noKey.ok, false);
+  assert.equal(noKey.error, 'missing_api_key');
+
+  let url = '';
+  const result = await runOpenAiEmbedding({
+    apiKey: 'sk-test',
+    model: 'text-embedding-3-small',
+    input: 'soirée stress',
+    fetchImpl: async (u, init) => {
+      url = String(u);
+      const body = JSON.parse(String(init.body));
+      assert.equal(body.input, 'soirée stress');
+      assert.equal(body.dimensions, 1536);
+      return {
+        ok: true,
+        async json() {
+          return {
+            data: [{ embedding: [0.2, 0.1, 0.0] }],
+            usage: { prompt_tokens: 4 },
+          };
+        },
+      };
+    },
+  });
+  assert.equal(url, OPENAI_EMBEDDINGS_URL);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.embedding, [0.2, 0.1, 0]);
+  assert.equal(result.tokensIn, 4);
 });
 
 test('golden: note/instruction n’élargit pas tools_allowlist de la config', () => {
