@@ -12,6 +12,7 @@ import {
   shapeCallLogRow,
   type ResolvedFeature,
 } from "./socle.ts";
+import { ratesForCostEstimate } from "./model-rates.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -358,6 +359,12 @@ Deno.serve(async (req) => {
   }
 
   const feature = await loadEnvieFeature(admin);
+  const costRates = await ratesForCostEstimate({
+    admin,
+    userId,
+    model: feature.model,
+    apiKey: Deno.env.get("OPENAI_API_KEY") || "",
+  });
   const quota = await readEnvieQuota(
     admin,
     userId,
@@ -377,6 +384,7 @@ Deno.serve(async (req) => {
         tokensOut: 0,
         status: "quota_exhausted",
         durationMs: null,
+        rates: { in: costRates.in, out: costRates.out },
       }),
     );
     return json(429, { error: "quota_exhausted", ids: [] });
@@ -396,6 +404,7 @@ Deno.serve(async (req) => {
         promptVersion: feature.prompt.version,
         status: "provider_error",
         durationMs: null,
+        rates: { in: costRates.in, out: costRates.out },
       }),
     );
     return json(502, { error: "provider_error" });
@@ -414,6 +423,7 @@ Deno.serve(async (req) => {
         tokensOut: gen.tokensOut,
         durationMs: gen.durationMs,
         status: gen.error,
+        rates: { in: costRates.in, out: costRates.out },
       }),
     );
     // Client contract: technical failures → 502 provider_error (repli catalogue).
@@ -439,6 +449,7 @@ Deno.serve(async (req) => {
       tokensOut: gen.tokensOut,
       durationMs: gen.durationMs,
       status: "success",
+      rates: { in: costRates.in, out: costRates.out },
     }),
   );
 
