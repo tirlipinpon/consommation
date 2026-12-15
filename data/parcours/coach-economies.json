@@ -1,0 +1,31 @@
+{
+  "smokes": [],
+  "coach_profile": [
+    {
+      "substance": "cigarette",
+      "mode": "reduction",
+      "consoHabituelleJour": 10,
+      "prixUnitaire": 0.5,
+      "pourquoi": "Pour tester les économies 7/7",
+      "timezone": "Europe/Paris",
+      "objectifPlafondSemaine": 63
+    }
+  ],
+  "coach_checkins": [],
+  "coach_zero_days": [
+    { "dayOffset": -6, "substance": "cigarette" },
+    { "dayOffset": -5, "substance": "cigarette" },
+    { "dayOffset": -4, "substance": "cigarette" },
+    { "dayOffset": -3, "substance": "cigarette" },
+    { "dayOffset": -2, "substance": "cigarette" },
+    { "dayOffset": -1, "substance": "cigarette" },
+    { "dayOffset": 0, "substance": "cigarette" }
+  ],
+  "coach_envies": [],
+  "coach_propositions": [],
+  "coach_plans": [],
+  "coach_retours": [],
+  "coach_essais": [],
+  "coach_rappels": [],
+  "coach_essai_fin_rappels": []
+}

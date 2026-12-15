@@ -8,7 +8,12 @@ import {
   syncCollection,
   writePendingDeletes,
 } from './coach-collection.js';
-import { COACH_CHECKIN_STORE, COACH_ZERO_STORE, openConsommationDb } from './db.js';
+import {
+  COACH_CHECKIN_STORE,
+  COACH_ZERO_STORE,
+  createParcoursAwareIdbCollectionStore,
+  createSyncSafeIdbCollectionStore,
+} from './db.js';
 import { getProfile } from './coach-profile.js';
 import { formatLocalDate, getEffectiveProfile } from './coach-settings.js';
 
@@ -312,49 +317,20 @@ export function createMemoryZeroStore() {
   return createMemoryCollectionStore();
 }
 
-function createIdbCollectionStore(storeName) {
-  return {
-    async list() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(storeName, 'readonly').objectStore(storeName).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async put(row) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(storeName, 'readwrite').objectStore(storeName).put(row);
-        req.onsuccess = () => resolve(row);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async remove(id) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(storeName, 'readwrite').objectStore(storeName).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async clear() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(storeName, 'readwrite').objectStore(storeName).clear();
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    },
-  };
-}
-
 export function createIdbCheckinStore() {
-  return createIdbCollectionStore(COACH_CHECKIN_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_CHECKIN_STORE);
 }
 
 export function createIdbZeroStore() {
-  return createIdbCollectionStore(COACH_ZERO_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_ZERO_STORE);
+}
+
+export function createIdbCheckinStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_CHECKIN_STORE);
+}
+
+export function createIdbZeroStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_ZERO_STORE);
 }
 
 export async function syncCheckins(opts) {

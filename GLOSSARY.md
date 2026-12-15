@@ -80,6 +80,10 @@ _Avoid_: Onglet dans index, second produit, second login
 Événements locaux marqués `origin: demo`, hors **Sync**, destinés aux tests opérateur. Invisibles dans le **Carnet** ; ajout / retrait et preuve (compteur) seulement via les **Outils admin**.
 _Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
 
+**Parcours (happy path)**:
+Jeu de données de test opérateur (`origin: parcours` + `parcoursId`) listé dans l’onglet **Parcours** des **Outils admin**. Visible dans l’accueil seulement pendant la session active ; hors **Sync** ; ne remplace pas le carnet réel (caché le temps du parcours). Le bouton de chargement n’apparaît qu’après vérification des étapes.
+_Avoid_: Données démo, seed produit, inventer des stats UI
+
 **Sync**:
 Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Inclut l’**Essai** et le lien porté par le **Retour d’essai** / **Rappel fin d’essai**. Le local reste utilisable hors ligne.
 _Avoid_: Backup seul, « toujours online »

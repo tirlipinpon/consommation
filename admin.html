@@ -73,6 +73,17 @@
             type="button"
             class="admin-tab"
             role="tab"
+            id="tab-parcours"
+            data-admin-tab="parcours"
+            aria-selected="false"
+            aria-controls="panel-parcours"
+          >
+            Parcours
+          </button>
+          <button
+            type="button"
+            class="admin-tab"
+            role="tab"
             id="tab-push"
             data-admin-tab="push"
             aria-selected="false"
@@ -127,6 +138,29 @@
               Retirer la démo
             </button>
           </div>
+        </section>
+
+        <section
+          class="section admin-panel"
+          id="panel-parcours"
+          role="tabpanel"
+          aria-labelledby="tab-parcours"
+          hidden
+        >
+          <h2>Happy paths</h2>
+          <p class="muted">
+            Jeux de données <code>origin: parcours</code> · visibles dans
+            l’accueil une fois chargés · hors sync · le carnet réel reste en
+            base, caché le temps du parcours.
+          </p>
+          <p class="muted" id="admin-parcours-status" role="status"></p>
+          <div class="actions-row">
+            <button class="btn" id="admin-parcours-unload" type="button" disabled>
+              Retirer le parcours
+            </button>
+            <a class="btn" href="./index.html">Ouvrir l’accueil</a>
+          </div>
+          <div id="admin-parcours-list" class="admin-parcours-list"></div>
         </section>
 
         <section

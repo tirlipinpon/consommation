@@ -1,8 +1,12 @@
-import { getAllSmokes, addEvent, updateEventRemoteId } from './db.js';
+import {
+  getAllSmokesForSync,
+  addEvent,
+  updateEventRemoteId,
+} from './db.js';
 import { supabase } from './supabase-client.js';
 import {
   clearPendingProfileDeletes,
-  createIdbProfileStore,
+  createIdbProfileStoreForSync,
   getProfile,
   readPendingProfileDeletes,
   syncProfile,
@@ -11,8 +15,8 @@ import { createSupabaseProfileRemote } from './coach-profile-remote.js';
 import {
   clearCheckinPendingDeletes,
   clearZeroPendingDeletes,
-  createIdbCheckinStore,
-  createIdbZeroStore,
+  createIdbCheckinStoreForSync,
+  createIdbZeroStoreForSync,
   reconcileZeroDaysWithEvents,
   syncCheckins,
   syncZeroDays,
@@ -26,9 +30,9 @@ import {
   clearEnviePending,
   clearPlanPending,
   clearPropPending,
-  createIdbEnvieStore,
-  createIdbPlanStore,
-  createIdbPropStore,
+  createIdbEnvieStoreForSync,
+  createIdbPlanStoreForSync,
+  createIdbPropStoreForSync,
   syncEnvies,
   syncPlans,
   syncPropositions,
@@ -41,10 +45,10 @@ import {
   clearEssaiPending,
   clearRappelPending,
   clearRetourPending,
-  createIdbEssaiFinStore,
-  createIdbEssaiStore,
-  createIdbRappelStore,
-  createIdbRetourStore,
+  createIdbEssaiFinStoreForSync,
+  createIdbEssaiStoreForSync,
+  createIdbRappelStoreForSync,
+  createIdbRetourStoreForSync,
   syncEssaiFinRappels,
   syncEssais,
   syncRappels,
@@ -103,7 +107,7 @@ export async function pushEvent(event) {
   if (!userId) return;
 
   if (event.remote_id) return;
-  if (event.origin === 'demo') return;
+  if (event.origin === 'demo' || event.origin === 'parcours') return;
 
   const { data, error } = await withTimeout(
     supabase
@@ -143,7 +147,7 @@ export function deleteRemoteEventBackground(event) {
 export async function deleteRemoteEvent(event) {
   const userId = await currentUserId();
   if (!userId) return;
-  if (event.origin === 'demo') return;
+  if (event.origin === 'demo' || event.origin === 'parcours') return;
 
   if (event.remote_id) {
     const { error } = await withTimeout(
@@ -173,10 +177,9 @@ export async function fullSync() {
   const userId = await currentUserId();
   if (!userId) return { pushed: 0, pulled: 0 };
 
-  const local = await getAllSmokes();
+  const local = await getAllSmokesForSync();
   let pushed = 0;
   for (const event of local) {
-    if (event.origin === 'demo') continue;
     try {
       await pushEvent(event);
       pushed += 1;
@@ -185,7 +188,7 @@ export async function fullSync() {
     }
   }
 
-  const freshLocal = await getAllSmokes();
+  const freshLocal = await getAllSmokesForSync();
   const localKeys = new Set(freshLocal.map((e) => `${e.ts}|${e.type}`));
 
   const { data: remote, error } = await supabase
@@ -207,7 +210,7 @@ export async function fullSync() {
   }
 
   try {
-    const profileStore = createIdbProfileStore();
+    const profileStore = createIdbProfileStoreForSync();
     const pending = readPendingProfileDeletes();
     const remote = createSupabaseProfileRemote(userId, withTimeout);
     const profileResult = await syncProfile({
@@ -224,7 +227,7 @@ export async function fullSync() {
   try {
     const checkinPending = takeCheckinPendingDeletes();
     const checkinResult = await syncCheckins({
-      store: createIdbCheckinStore(),
+      store: createIdbCheckinStoreForSync(),
       remote: createSupabaseCheckinRemote(userId, withTimeout),
       userId,
       deletedIds: checkinPending,
@@ -236,7 +239,7 @@ export async function fullSync() {
 
   try {
     const zeroPending = takeZeroPendingDeletes();
-    const zeroStore = createIdbZeroStore();
+    const zeroStore = createIdbZeroStoreForSync();
     const zeroResult = await syncZeroDays({
       store: zeroStore,
       remote: createSupabaseZeroRemote(userId, withTimeout),
@@ -245,12 +248,12 @@ export async function fullSync() {
     });
     if (zeroResult.deleted) clearZeroPendingDeletes();
     // ADR 0005 — après pull events + zeros, retirer les Jour zéro incompatibles
-    const profile = await getProfile(createIdbProfileStore());
+    const profile = await getProfile(createIdbProfileStoreForSync());
     if (profile) {
       const eff = getEffectiveProfile(profile) || profile;
       await reconcileZeroDaysWithEvents(
         zeroStore,
-        await getAllSmokes(),
+        await getAllSmokesForSync(),
         eff.substance,
         eff.timezone || 'UTC',
       );
@@ -277,7 +280,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'envies',
     syncEnvies,
-    createIdbEnvieStore(),
+    createIdbEnvieStoreForSync(),
     createSupabaseEnvieRemote,
     takeEnviePending,
     clearEnviePending,
@@ -295,7 +298,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'propositions',
     syncPropositions,
-    createIdbPropStore(),
+    createIdbPropStoreForSync(),
     createSupabasePropRemote,
     takePropPending,
     clearPropPending,
@@ -303,7 +306,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'plans',
     syncPlans,
-    createIdbPlanStore(),
+    createIdbPlanStoreForSync(),
     createSupabasePlanRemote,
     takePlanPending,
     clearPlanPending,
@@ -311,7 +314,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'essais',
     syncEssais,
-    createIdbEssaiStore(),
+    createIdbEssaiStoreForSync(),
     createSupabaseEssaiRemote,
     takeEssaiPending,
     clearEssaiPending,
@@ -319,7 +322,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'retours',
     syncRetours,
-    createIdbRetourStore(),
+    createIdbRetourStoreForSync(),
     createSupabaseRetourRemote,
     takeRetourPending,
     clearRetourPending,
@@ -327,7 +330,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'rappels',
     syncRappels,
-    createIdbRappelStore(),
+    createIdbRappelStoreForSync(),
     createSupabaseRappelRemote,
     takeRappelPending,
     clearRappelPending,
@@ -335,7 +338,7 @@ export async function fullSync() {
   await syncCoachCollection(
     'essai_fin_rappels',
     syncEssaiFinRappels,
-    createIdbEssaiFinStore(),
+    createIdbEssaiFinStoreForSync(),
     createSupabaseEssaiFinRemote,
     takeEssaiFinPending,
     clearEssaiFinPending,

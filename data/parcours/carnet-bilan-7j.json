@@ -1,0 +1,23 @@
+{
+  "smokes": [
+    { "dayOffset": -6, "hour": 10, "type": "cigarette" },
+    { "dayOffset": -5, "hour": 11, "type": "cigarette" },
+    { "dayOffset": -5, "hour": 18, "type": "verre" },
+    { "dayOffset": -4, "hour": 9, "type": "cigarette" },
+    { "dayOffset": -3, "hour": 12, "type": "cigarette" },
+    { "dayOffset": -3, "hour": 20, "type": "verre" },
+    { "dayOffset": -2, "hour": 8, "type": "cigarette" },
+    { "dayOffset": -1, "hour": 15, "type": "cigarette" },
+    { "dayOffset": 0, "hour": 10, "type": "cigarette" }
+  ],
+  "coach_profile": [],
+  "coach_checkins": [],
+  "coach_zero_days": [],
+  "coach_envies": [],
+  "coach_propositions": [],
+  "coach_plans": [],
+  "coach_retours": [],
+  "coach_essais": [],
+  "coach_rappels": [],
+  "coach_essai_fin_rappels": []
+}

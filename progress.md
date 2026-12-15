@@ -1,35 +1,29 @@
-﻿# Progress — /ship-ticket CONSO-99
+﻿# Progress — Spec + ship onglet Parcours
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 21:10
+Dernière mise à jour — 2026-12-15 22:00
 
 ## Étapes prévues
 
-- [x] Trancher quand poser « Chez toi / Dehors » (grill + ADR 0027)
-- [x] Spec publiée (GitHub #98)
-- [x] Tranches Jira : CONSO-153 bloque CONSO-154
-- [x] STOP validation variante — **B** (bandeau au-dessus des aides)
-- [x] /impeccable sur la variante B (pastille choisie en terre cuite)
-- [ ] implement-spec + TDD + PR develop
-- [ ] Revue
-- [ ] Merge develop
-- [ ] Vérif browser
-- [ ] Proposer le prochain ticket
+- [x] Publier le spec GitHub (ready-for-agent) — #100
+- [ ] Commit + push `feature/admin-parcours-tab`
+- [ ] PR vers `develop`, CI, merge
+- [ ] PR `develop` → `release` + doc
 
 ## Étape actuelle
 
-Étape 7/11 — Code de la variante B, tests verts, PR vers develop.
+Étape 2/4 — Commit et push de la branche feature
 
 ## Dernier résultat utile
 
-Variante B retenue. La question est un bandeau de pastilles au-dessus des aides. La pastille choisie est en terre cuite. La règle et l’écran sont dans la branche feature.
+Seam unique validé (Charger → Accueil parcours → Retirer → carnet réel). Spec : https://github.com/tirlipinpon/consommation/issues/100
 
 ## Prochaine action
 
-Ouvrir la PR vers develop, puis la CI smoke.
+Committer les fichiers du parcours admin, pousser, ouvrir la PR vers develop.
 
 ## Blocages
 
-Aucun.
+Aucun (API Jira toujours à rattraper hors de ce ship).
