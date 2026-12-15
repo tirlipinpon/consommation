@@ -12,4 +12,4 @@ Auth: Bearer JWT + email allowlist (`tonyski3d@gmail.com`).
 
 Secrets Edge :
 - `OPENAI_API_KEY` — requis pour le refresh (Responses + web_search / `model_pricing`)
-- `DEEPSEEK_API_KEY` — stocké pour un futur branchement multi-provider ; candidats Tokens vivants : `gpt-6-luna`, `deepseek-flash`, `deepseek-v4-pro` (retirés / bientôt coupés exclus du sélecteur)
+- `DEEPSEEK_API_KEY` — stocké pour un futur branchement multi-provider ; candidats Tokens : famille GPT-6 chat (`gpt-6-luna` … `gpt-6.3-astra`) + `deepseek-flash` / `deepseek-v4-pro` (retirés / bientôt coupés exclus)

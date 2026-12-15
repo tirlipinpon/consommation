@@ -1,29 +1,28 @@
-﻿# Progress — Catalogue vivant + Envies sur modèle défaut
+﻿# Progress — Catalogue Tokens famille GPT-6 complète
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 15:20
+Dernière mise à jour — 2026-12-15 15:25
 
 ## Étapes prévues
 
-- [x] Catalogue Tokens vivants (PR #85 en cours)
-- [ ] Migrer envie_propose → gpt-6-luna + runner Chat gpt-6
-- [ ] Tokens : définir / afficher le modèle défaut Envies
-- [ ] Deploy + vérif live (après maintenance Supabase)
+- [x] Ajouter GPT-6 récents (luna/sol/terra/astra) + DeepSeek
+- [x] Adapter reasoning_effort (none vs low)
+- [ ] Tests + deploy + PR
 
 ## Étape actuelle
 
-Étape 2/4 — migration Envies + action set_default
+Étape 3/3 — tests, deploy, PR
 
 ## Dernier résultat utile
 
-Candidats vivants déjà dans la branche. Envies encore sur gpt-4o-mini en config.
+Candidats élargis aux flagships GPT-6 chat + 2 DeepSeek. Hors image/realtime.
 
 ## Prochaine action
 
-Adapter runOpenAiChatCompletion (gpt-6), SQL envie_propose, UI + Edge set_default.
+Tests verts → deploy Edge → PR develop.
 
 ## Blocages
 
-Deploy bloqué si Supabase encore en 503.
+Aucun

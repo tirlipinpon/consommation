@@ -23,28 +23,49 @@ export const MODEL_PRICING_SEARCH_DOMAINS = [
 ];
 
 /**
- * Catalogue Tokens : modèles encore vendus (pas retirés / pas en coupure proche).
- * OpenAI : gpt-6-luna (remplace 4o / 4o-mini, coupe API 14 janv. 2027).
- * DeepSeek : deepseek-flash + deepseek-v4-pro (chat/reasoner retirés juil. 2026).
+ * Catalogue Tokens : modèles chat/texte récents encore vendus.
+ * OpenAI : famille GPT-6 (docs models, déc. 2026). Hors image / realtime / TTS.
+ * DeepSeek : flash + v4-pro (pricing officiel).
  */
 export const ACTIVE_RATE_CANDIDATE_MODELS = [
   'deepseek-flash',
   'deepseek-v4-pro',
   'gpt-6-luna',
+  'gpt-6-sol',
+  'gpt-6.1-sol',
+  'gpt-6.1-terra',
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
+  'gpt-6.3-astra',
 ];
 
 /** Modèle produit par défaut (Envies) — OpenAI vivant, runner Chat Completions. */
 export const DEFAULT_PRODUCT_MODEL = 'gpt-6-luna';
 
 /**
- * Modèle utilisable comme défaut Envies (runner OpenAI actuel).
+ * Modèle utilisable comme défaut Envies (runner OpenAI chat texte).
  * @param {string} model
  */
 export function isOpenAiProductModel(model) {
   const m = String(model || '').trim();
   if (!m || !ACTIVE_RATE_CANDIDATE_MODELS.includes(m)) return false;
   if (EXCLUDED_RATE_CANDIDATE_MODELS.includes(m)) return false;
-  return /^gpt-/i.test(m);
+  if (!/^gpt-6/i.test(m)) return false;
+  if (/image|realtime|live|transcribe|whisper|cyber|rosalind|healthcare/i.test(m)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Effort reasoning Chat Completions pour gpt-6*.
+ * Sol/Astra récents refusent `none` → `low`.
+ * @param {string} model
+ */
+export function openAiChatReasoningEffort(model) {
+  const m = String(model || '');
+  if (/luna|terra/i.test(m)) return 'none';
+  return 'low';
 }
 
 /** Exclus du sélecteur Tokens même s’ils restent en base / features. */
@@ -85,6 +106,12 @@ export function buildRateCandidateModels(input = {}) {
 /** Tarifs indicatifs USD / 1M tokens (estimation journal ; pas une facture). Bootstrap seulement. */
 const CHAT_RATES_PER_M = {
   'gpt-6-luna': { in: 0.1, out: 0.5 },
+  'gpt-6-sol': { in: 2, out: 10 },
+  'gpt-6.1-sol': { in: 2, out: 10 },
+  'gpt-6.1-terra': { in: 1, out: 5 },
+  'gpt-6.2-astra': { in: 8, out: 40 },
+  'gpt-6.2-sol': { in: 2, out: 10 },
+  'gpt-6.3-astra': { in: 8, out: 40 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   'deepseek-flash': { in: 0.15, out: 0.6 },
   'deepseek-v4-pro': { in: 0.66, out: 1.98 },
@@ -342,9 +369,9 @@ export async function runOpenAiChatCompletion(input) {
     messages: Array.isArray(input.messages) ? input.messages : [],
   };
   if (/^gpt-6/i.test(model)) {
-    // gpt-6* : max_completion_tokens + effort none (JSON envie rapide).
+    // gpt-6* : max_completion_tokens ; effort selon modèle (Sol/Astra ≠ none).
     body.max_completion_tokens = maxOut;
-    body.reasoning_effort = 'none';
+    body.reasoning_effort = openAiChatReasoningEffort(model);
   } else {
     body.temperature =
       input.temperature == null ? 0.2 : Number(input.temperature);
@@ -525,9 +552,9 @@ export async function runOpenAiPricingLookup(input) {
     tool_choice: 'auto',
     input: lookupInput,
   };
-  // gpt-6* : pas de temperature ; effort none pour un JSON tarif stable.
+  // gpt-6* : pas de temperature ; effort selon modèle.
   if (/^gpt-6/i.test(model)) {
-    body.reasoning = { effort: 'none' };
+    body.reasoning = { effort: openAiChatReasoningEffort(model) };
   } else {
     body.temperature = 0;
   }
