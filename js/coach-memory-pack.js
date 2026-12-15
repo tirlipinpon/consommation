@@ -1,5 +1,5 @@
 /**
- * Pack mémoire factuelle — builder pur (ADR 0019 / CONSO-87).
+ * Pack mémoire factuelle — builder pur (ADR 0019 / 0020, CONSO-87 / 135).
  * Seam testé ici ; l’Edge charge les lignes puis appelle la même logique (miroir Deno).
  */
 import { countCoachConsoOnLocalDay } from './coach-days.js';
@@ -13,6 +13,53 @@ const MAX_SPAN_DAYS = 90;
  * @typedef {'zero_confirme'|'conso'|'sans_saisie'} DayState
  * @typedef {{ localDate: string, count: number, state: DayState }} MemoryDay
  * @typedef {{
+ *   id: string,
+ *   actionId: string,
+ *   libelle: string,
+ *   rappelAt?: number,
+ *   dureeJours?: number,
+ *   envieId?: string,
+ *   propositionId?: string,
+ *   updatedAt: number,
+ * }} MemoryPlan
+ * @typedef {{
+ *   id: string,
+ *   label: string,
+ *   kind: string,
+ *   minuteOfDay: number,
+ *   lastAckLocalDate?: string,
+ *   updatedAt: number,
+ * }} MemoryRappel
+ * @typedef {{
+ *   id: string,
+ *   actionId: string,
+ *   essaiId?: string,
+ *   envieId?: string,
+ *   endsAt: number,
+ *   pushRequested?: boolean,
+ *   updatedAt: number,
+ * }} MemoryEssaiFin
+ * @typedef {{
+ *   id: string,
+ *   envieId: string,
+ *   actionId: string,
+ *   propositionId?: string,
+ *   substance?: string,
+ *   localDate?: string,
+ *   updatedAt: number,
+ * }} MemoryEssai
+ * @typedef {{
+ *   id: string,
+ *   verdict?: string,
+ *   essaiId?: string,
+ *   actionId?: string,
+ *   envieId?: string,
+ *   propositionId?: string,
+ *   substance?: string,
+ *   localDate?: string,
+ *   updatedAt: number,
+ * }} MemoryRetour
+ * @typedef {{
  *   substance: 'cigarette'|'verre',
  *   timezone: string,
  *   from: string,
@@ -25,6 +72,11 @@ const MAX_SPAN_DAYS = 90;
  *     pendingObjectifPlafond?: number,
  *     debutAbstinence?: number,
  *   },
+ *   plan: MemoryPlan | null,
+ *   rappels: MemoryRappel[],
+ *   essaiFinRappels: MemoryEssaiFin[],
+ *   essais: MemoryEssai[],
+ *   retours: MemoryRetour[],
  * }} MemoryPack
  */
 
@@ -114,12 +166,172 @@ export function resolveMemoryPeriod(request, timeZone, now = Date.now()) {
 }
 
 /**
+ * @param {string | null | undefined} rowSubstance
+ * @param {'cigarette'|'verre'} profileSubstance
+ */
+function substanceMatches(rowSubstance, profileSubstance) {
+  if (rowSubstance == null || rowSubstance === '') return true;
+  const s = rowSubstance === 'verre' ? 'verre' : 'cigarette';
+  return s === profileSubstance;
+}
+
+/**
+ * @param {string | null | undefined} localDate
+ * @param {string} from
+ * @param {string} to
+ */
+function inLocalWindow(localDate, from, to) {
+  if (!localDate || !DATE_RE.test(localDate)) return false;
+  return localDate >= from && localDate <= to;
+}
+
+/**
+ * @param {any[]} plans
+ * @returns {MemoryPlan | null}
+ */
+function snapshotActivePlan(plans) {
+  if (!Array.isArray(plans) || !plans.length) return null;
+  const best = [...plans].sort(
+    (a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0),
+  )[0];
+  if (!best?.id) return null;
+  /** @type {MemoryPlan} */
+  const out = {
+    id: String(best.id),
+    actionId: String(best.actionId),
+    libelle: String(best.libelle ?? ''),
+    updatedAt: Number(best.updatedAt),
+  };
+  if (best.rappelAt != null) out.rappelAt = Number(best.rappelAt);
+  if (best.dureeJours != null) out.dureeJours = Number(best.dureeJours);
+  if (best.envieId) out.envieId = String(best.envieId);
+  if (best.propositionId) out.propositionId = String(best.propositionId);
+  return out;
+}
+
+/**
+ * @param {any[]} rappels
+ * @returns {MemoryRappel[]}
+ */
+function snapshotRappels(rappels) {
+  if (!Array.isArray(rappels)) return [];
+  /** @type {MemoryRappel[]} */
+  const out = [];
+  for (const r of rappels) {
+    if (!r || r.enabled !== true) continue;
+    /** @type {MemoryRappel} */
+    const snap = {
+      id: String(r.id),
+      label: String(r.label ?? ''),
+      kind: String(r.kind ?? ''),
+      minuteOfDay: Number(r.minuteOfDay),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.lastAckLocalDate) snap.lastAckLocalDate = String(r.lastAckLocalDate);
+    out.push(snap);
+  }
+  return out;
+}
+
+/**
+ * @param {any[]} rows
+ * @returns {MemoryEssaiFin[]}
+ */
+function snapshotEssaiFin(rows) {
+  if (!Array.isArray(rows)) return [];
+  /** @type {MemoryEssaiFin[]} */
+  const out = [];
+  for (const r of rows) {
+    if (!r || (r.status || 'active') !== 'active') continue;
+    /** @type {MemoryEssaiFin} */
+    const snap = {
+      id: String(r.id),
+      actionId: String(r.actionId),
+      endsAt: Number(r.endsAt),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.essaiId) snap.essaiId = String(r.essaiId);
+    if (r.envieId) snap.envieId = String(r.envieId);
+    if (r.pushRequested) snap.pushRequested = true;
+    out.push(snap);
+  }
+  return out;
+}
+
+/**
+ * @param {any[]} essais
+ * @param {'cigarette'|'verre'} substance
+ * @param {string} from
+ * @param {string} to
+ * @returns {MemoryEssai[]}
+ */
+function snapshotEssais(essais, substance, from, to) {
+  if (!Array.isArray(essais)) return [];
+  /** @type {MemoryEssai[]} */
+  const out = [];
+  for (const e of essais) {
+    if (!e?.id) continue;
+    if (!inLocalWindow(e.localDate, from, to)) continue;
+    if (!substanceMatches(e.substance, substance)) continue;
+    /** @type {MemoryEssai} */
+    const snap = {
+      id: String(e.id),
+      envieId: String(e.envieId),
+      actionId: String(e.actionId),
+      updatedAt: Number(e.updatedAt),
+    };
+    if (e.propositionId) snap.propositionId = String(e.propositionId);
+    if (e.substance) snap.substance = String(e.substance);
+    if (e.localDate) snap.localDate = String(e.localDate);
+    out.push(snap);
+  }
+  return out;
+}
+
+/**
+ * @param {any[]} retours
+ * @param {'cigarette'|'verre'} substance
+ * @param {string} from
+ * @param {string} to
+ * @returns {MemoryRetour[]}
+ */
+function snapshotRetours(retours, substance, from, to) {
+  if (!Array.isArray(retours)) return [];
+  /** @type {MemoryRetour[]} */
+  const out = [];
+  for (const r of retours) {
+    if (!r?.id) continue;
+    if (!inLocalWindow(r.localDate, from, to)) continue;
+    if (!substanceMatches(r.substance, substance)) continue;
+    /** @type {MemoryRetour} */
+    const snap = {
+      id: String(r.id),
+      updatedAt: Number(r.updatedAt),
+    };
+    if (r.verdict) snap.verdict = String(r.verdict);
+    if (r.essaiId) snap.essaiId = String(r.essaiId);
+    if (r.actionId) snap.actionId = String(r.actionId);
+    if (r.envieId) snap.envieId = String(r.envieId);
+    if (r.propositionId) snap.propositionId = String(r.propositionId);
+    if (r.substance) snap.substance = String(r.substance);
+    if (r.localDate) snap.localDate = String(r.localDate);
+    out.push(snap);
+  }
+  return out;
+}
+
+/**
  * @param {object} input
  * @param {import('./coach-profile.js').CoachProfile | null | undefined} input.profile
  * @param {{ type?: string, ts: number }[]} input.events
  * @param {{ substance?: string, localDate: string }[]} input.zeroDays
  * @param {{ period?: 7|30|90, from?: string, to?: string } | unknown} input.request
  * @param {number} [input.now]
+ * @param {any[]} [input.plans]
+ * @param {any[]} [input.rappels]
+ * @param {any[]} [input.essaiFinRappels]
+ * @param {any[]} [input.essais]
+ * @param {any[]} [input.retours]
  * @returns {{ ok: true, pack: MemoryPack } | { ok: false, error: string }}
  */
 export function buildMemoryPack(input) {
@@ -195,6 +407,11 @@ export function buildMemoryPack(input) {
       total,
       days,
       cadre,
+      plan: snapshotActivePlan(input.plans || []),
+      rappels: snapshotRappels(input.rappels || []),
+      essaiFinRappels: snapshotEssaiFin(input.essaiFinRappels || []),
+      essais: snapshotEssais(input.essais || [], substance, from, to),
+      retours: snapshotRetours(input.retours || [], substance, from, to),
     },
   };
 }

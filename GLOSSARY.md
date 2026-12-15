@@ -85,7 +85,7 @@ Alignement bidirectionnel des données locales avec le cloud **uniquement si** u
 _Avoid_: Backup seul, « toujours online »
 
 **Pack mémoire factuelle**:
-Vue serveur, pour un **Compte** connecté, des faits déjà syncés sur une période de **Jours locaux** : conso agrégée et série journalière de la **Substance coachée**, état de chaque jour (`zero_confirme` / `conso` / `sans_saisie`), et cadre **Objectif (réduction)** ou **Compteur d’arrêt** du **Profil coach**. Ce n’est pas un résumé inventé par le client, ni le **Plan**, ni les **Essais** / **Rappels** (pack étendu ultérieur).
+Vue serveur, pour un **Compte** connecté, des faits déjà syncés sur une période de **Jours locaux** : conso agrégée et série journalière de la **Substance coachée**, état de chaque jour (`zero_confirme` / `conso` / `sans_saisie`), cadre **Objectif (réduction)** ou **Compteur d’arrêt** du **Profil coach**, plus le **Plan** actif, les **Rappels** activés, les **Rappels fin d’essai** actifs, et les **Essais** / **Retours d’essai** de la fenêtre (snapshots structurés, sans texte libre de retour). Ce n’est pas un résumé inventé par le client.
 _Avoid_: Dump IndexedDB, résumé client libre, mémoire sémantique / embeddings
 
 **Substance coachée**:
