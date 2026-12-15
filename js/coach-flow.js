@@ -37,6 +37,7 @@ import {
  * @property {PropositionSource} [source]
  * @property {string} [localDate]
  * @property {string} [substance]
+ * @property {Array<{ actionId: string, essaiLocalDate?: string|null, envieLocalDate?: string|null, retour?: string|null }>} [justifications]
  * @property {number} updatedAt
  */
 
@@ -181,6 +182,7 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
  *   source?: PropositionSource,
  *   localDate?: string,
  *   substance?: string,
+ *   justifications?: CoachProposition['justifications'],
  * }} input
  */
 export async function saveProposition(store, input, now = Date.now()) {
@@ -195,6 +197,14 @@ export async function saveProposition(store, input, now = Date.now()) {
   if (input.source) row.source = input.source;
   if (input.localDate) row.localDate = String(input.localDate);
   if (input.substance) row.substance = String(input.substance);
+  if (Array.isArray(input.justifications) && input.justifications.length) {
+    row.justifications = input.justifications.map((j) => ({
+      actionId: String(j.actionId),
+      essaiLocalDate: j.essaiLocalDate || null,
+      envieLocalDate: j.envieLocalDate || null,
+      retour: j.retour || null,
+    }));
+  }
   return store.put(row);
 }
 
