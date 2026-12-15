@@ -8,7 +8,7 @@ import {
   renderModelPricingUserTemplate,
   resolveChatRates,
   resolveFeatureConfig,
-  runOpenAiChatCompletion,
+  runOpenAiPricingLookup,
   shapeCallLogRow,
   utcRateDate,
 } from "./socle.ts";
@@ -108,7 +108,7 @@ export async function refreshModelRate(input: {
     outPerMillionUsd: number;
     rateDate: string;
   }
-  | { ok: false; error: string }
+  | { ok: false; error: string; detail?: string }
 > {
   const model = String(input.model || "").trim();
   if (!model) return { ok: false, error: "model_required" };
@@ -121,7 +121,7 @@ export async function refreshModelRate(input: {
     model,
   );
   const started = Date.now();
-  const chat = await runOpenAiChatCompletion({
+  const chat = await runOpenAiPricingLookup({
     apiKey: input.apiKey,
     model: feature.value.model,
     maxOutputTokens: feature.value.maxOutputTokens,
@@ -146,7 +146,11 @@ export async function refreshModelRate(input: {
         status: chat.error,
       }),
     );
-    return { ok: false, error: chat.error };
+    return {
+      ok: false,
+      error: chat.error,
+      detail: "detail" in chat ? chat.detail : undefined,
+    };
   }
 
   const parsed = parseModelPricingJson(chat.content || "{}");

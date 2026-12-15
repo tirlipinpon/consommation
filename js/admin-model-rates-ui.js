@@ -212,10 +212,19 @@ export function mountAdminModelRates(opts) {
         toast('Tarif mis à jour');
       } else {
         applyPayload(body || {});
-        setStatus(
-          'err',
-          'Échec — tarif inchangé (réponse absurde, hors ligne ou panne).',
-        );
+        const reason = String(body?.error || '');
+        const provider = String(body?.detail || '').trim();
+        const detail =
+          reason === 'unverified'
+            ? 'prix non confirmé (l’IA a refusé d’inventer)'
+            : reason === 'absurd_price'
+              ? 'prix hors plage crédible'
+              : reason === 'provider_error' && provider
+                ? `provider: ${provider.slice(0, 160)}`
+                : reason
+                  ? reason
+                  : 'réponse absurde, hors ligne ou panne';
+        setStatus('err', `Échec — tarif inchangé (${detail}).`);
         toast('Refresh impossible');
       }
     } catch {

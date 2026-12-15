@@ -76,6 +76,7 @@ Deno.serve(async (req) => {
     if (!result.ok) {
       return json(502, {
         error: result.error,
+        detail: result.detail || undefined,
         rates: listed.ok ? listed.rates : [],
         candidates,
       });
