@@ -6,7 +6,15 @@
  * <p><b>Technique :</b> logique pure + store injecté (mémoire ou IndexedDB).
  */
 
-import { COACH_PROFILE_STORE, openConsommationDb } from './db.js';
+import {
+  COACH_PROFILE_STORE,
+  getActiveParcoursId,
+  listCoachStoreRaw,
+  openConsommationDb,
+  stampParcoursFields,
+  syncableRows,
+  visibleCoachRows,
+} from './db.js';
 
 /** @typedef {'cigarette'|'verre'} CoachSubstance */
 /** @typedef {'reduction'|'arret'} CoachMode */
@@ -83,39 +91,114 @@ export function createMemoryProfileStore() {
   };
 }
 
-/** IndexedDB adapter — singleton row in coach_profile store. */
+/**
+ * IndexedDB adapter — one visible profile (real XOR active parcours).
+ * Never clears the other bucket.
+ */
 export function createIdbProfileStore() {
   return {
     async get() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(COACH_PROFILE_STORE, 'readonly').objectStore(COACH_PROFILE_STORE).getAll();
-        req.onsuccess = () => {
-          const rows = /** @type {CoachProfile[]} */ (req.result || []);
-          resolve(rows[0] || null);
-        };
-        req.onerror = () => reject(req.error);
-      });
+      const rows = /** @type {(CoachProfile & { origin?: string, parcoursId?: string })[]} */ (
+        await listCoachStoreRaw(COACH_PROFILE_STORE)
+      );
+      return visibleCoachRows(rows)[0] || null;
     },
     async put(next) {
+      const stamped = /** @type {CoachProfile & { origin?: string, parcoursId?: string }} */ (
+        stampParcoursFields(next)
+      );
       const db = await openConsommationDb();
       return new Promise((resolve, reject) => {
-        const os = db.transaction(COACH_PROFILE_STORE, 'readwrite').objectStore(COACH_PROFILE_STORE);
-        const clearReq = os.clear();
-        clearReq.onsuccess = () => {
-          const putReq = os.put(next);
-          putReq.onsuccess = () => resolve(next);
-          putReq.onerror = () => reject(putReq.error);
+        const tx = db.transaction(COACH_PROFILE_STORE, 'readwrite');
+        const os = tx.objectStore(COACH_PROFILE_STORE);
+        const req = os.getAll();
+        req.onsuccess = () => {
+          const all = /** @type {(CoachProfile & { origin?: string, parcoursId?: string })[]} */ (
+            req.result || []
+          );
+          const pid = getActiveParcoursId();
+          for (const row of all) {
+            const isParcours = row.origin === 'parcours';
+            if (pid) {
+              if (isParcours && row.parcoursId === pid) os.delete(row.id);
+            } else if (!isParcours) {
+              os.delete(row.id);
+            }
+          }
+          os.put(stamped);
         };
-        clearReq.onerror = () => reject(clearReq.error);
+        tx.oncomplete = () => resolve(stamped);
+        tx.onerror = () => reject(tx.error);
       });
     },
     async clear() {
       const db = await openConsommationDb();
       return new Promise((resolve, reject) => {
-        const req = db.transaction(COACH_PROFILE_STORE, 'readwrite').objectStore(COACH_PROFILE_STORE).clear();
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
+        const tx = db.transaction(COACH_PROFILE_STORE, 'readwrite');
+        const os = tx.objectStore(COACH_PROFILE_STORE);
+        const req = os.getAll();
+        req.onsuccess = () => {
+          const visible = visibleCoachRows(
+            /** @type {(CoachProfile & { origin?: string, parcoursId?: string })[]} */ (
+              req.result || []
+            ),
+          );
+          for (const row of visible) os.delete(row.id);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+  };
+}
+
+/** Sync adapter: real profile only, never parcours. */
+export function createIdbProfileStoreForSync() {
+  return {
+    async get() {
+      const rows = /** @type {(CoachProfile & { origin?: string })[]} */ (
+        await listCoachStoreRaw(COACH_PROFILE_STORE)
+      );
+      return /** @type {CoachProfile|null} */ (syncableRows(rows)[0] || null);
+    },
+    async put(next) {
+      const clean = { ...next };
+      delete /** @type {{ origin?: string }} */ (clean).origin;
+      delete /** @type {{ parcoursId?: string }} */ (clean).parcoursId;
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(COACH_PROFILE_STORE, 'readwrite');
+        const os = tx.objectStore(COACH_PROFILE_STORE);
+        const req = os.getAll();
+        req.onsuccess = () => {
+          const all = /** @type {(CoachProfile & { origin?: string })[]} */ (
+            req.result || []
+          );
+          for (const row of all) {
+            if (row.origin !== 'parcours') os.delete(row.id);
+          }
+          os.put(clean);
+        };
+        tx.oncomplete = () => resolve(clean);
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+    async clear() {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(COACH_PROFILE_STORE, 'readwrite');
+        const os = tx.objectStore(COACH_PROFILE_STORE);
+        const req = os.getAll();
+        req.onsuccess = () => {
+          const all = /** @type {(CoachProfile & { origin?: string })[]} */ (
+            req.result || []
+          );
+          for (const row of all) {
+            if (row.origin !== 'parcours') os.delete(row.id);
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
       });
     },
   };

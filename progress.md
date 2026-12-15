@@ -1,28 +1,29 @@
-﻿# Progress — Catalogue Tokens famille GPT-6 complète
+﻿# Progress — Spec + ship onglet Parcours
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-15 15:25
+Dernière mise à jour — 2026-12-15 22:00
 
 ## Étapes prévues
 
-- [x] Ajouter GPT-6 récents (luna/sol/terra/astra) + DeepSeek
-- [x] Adapter reasoning_effort (none vs low)
-- [ ] Tests + deploy + PR
+- [x] Publier le spec GitHub (ready-for-agent) — #100
+- [ ] Commit + push `feature/admin-parcours-tab`
+- [ ] PR vers `develop`, CI, merge
+- [ ] PR `develop` → `release` + doc
 
 ## Étape actuelle
 
-Étape 3/3 — tests, deploy, PR
+Étape 2/4 — Commit et push de la branche feature
 
 ## Dernier résultat utile
 
-Candidats élargis aux flagships GPT-6 chat + 2 DeepSeek. Hors image/realtime.
+Seam unique validé (Charger → Accueil parcours → Retirer → carnet réel). Spec : https://github.com/tirlipinpon/consommation/issues/100
 
 ## Prochaine action
 
-Tests verts → deploy Edge → PR develop.
+Committer les fichiers du parcours admin, pousser, ouvrir la PR vers develop.
 
 ## Blocages
 
-Aucun
+Aucun (API Jira toujours à rattraper hors de ce ship).

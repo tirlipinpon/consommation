@@ -1,8 +1,10 @@
 /**
  * Résolution des IDs à afficher après Envie validée (Edge, catalogue, ou rejeu quota).
  * ADR 0008 / 0009 : jamais d’IDs inventés hors catalogue ∪ perso.
+ * ADR 0025 : Justifications + similarStatus.
  */
 import { CATALOGUE_IDS, filterProposeIds } from './coach-catalogue.js';
+import { parseProposeJustificationsPayload } from './coach-propose-justifications.js';
 
 /**
  * Corps HTTP snake_case pour coach-propose.
@@ -18,6 +20,7 @@ import { CATALOGUE_IDS, filterProposeIds } from './coach-catalogue.js';
  *   objectifSemaine?: number,
  *   debutAbstinence?: number,
  *   conso7jConfirmes?: number,
+ *   excludeSourceId?: string,
  * }} s
  */
 export function buildProposeRequestBody(s) {
@@ -35,6 +38,7 @@ export function buildProposeRequestBody(s) {
   if (s.objectifSemaine != null) body.objectif_semaine = s.objectifSemaine;
   if (s.debutAbstinence != null) body.debut_abstinence = s.debutAbstinence;
   if (s.conso7jConfirmes != null) body.conso_7j_confirmes = s.conso7jConfirmes;
+  if (s.excludeSourceId) body.exclude_source_id = String(s.excludeSourceId);
   return body;
 }
 
@@ -64,9 +68,18 @@ function filterReplayIds(opts) {
  *   max?: number,
  *   quotaKnownExhausted?: boolean,
  *   lastEdgeIds?: string[],
+ *   lastEdgeJustifications?: import('./coach-propose-justifications.js').JustificationFacts[],
  *   onQuotaExhausted?: () => void,
  * }} opts
- * @returns {Promise<{ source: 'edge'|'catalogue'|'quota_replay', ids: string[], error: string|null }>}
+ * @returns {Promise<{
+ *   source: 'edge'|'catalogue'|'quota_replay',
+ *   ids: string[],
+ *   error: string|null,
+ *   justifications: import('./coach-propose-justifications.js').JustificationFacts[],
+ *   similarStatus: 'ok'|'empty'|'opt_in_off'|'skipped',
+ *   askLieu: boolean,
+ *   lieuSituations: import('./coach-propose-justifications.js').SituationLike[],
+ * }>}
  */
 export async function resolveDisplayProposeIds(opts) {
   const max = opts.max ?? 3;
@@ -80,7 +93,15 @@ export async function resolveDisplayProposeIds(opts) {
   });
 
   if (!opts.hasAuth || typeof opts.requestPropose !== 'function') {
-    return { source: 'catalogue', ids: localIds, error: null };
+    return {
+      source: 'catalogue',
+      ids: localIds,
+      error: null,
+      justifications: [],
+      similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
+    };
   }
 
   if (opts.quotaKnownExhausted) {
@@ -93,6 +114,10 @@ export async function resolveDisplayProposeIds(opts) {
         max,
       }),
       error: 'quota_exhausted',
+      justifications: [...(opts.lastEdgeJustifications || [])],
+      similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   }
 
@@ -106,7 +131,19 @@ export async function resolveDisplayProposeIds(opts) {
         persoIds: perso,
         max,
       });
-      return { source: 'edge', ids, error: null };
+      const parsed = parseProposeJustificationsPayload(res.body);
+      const justifications = parsed.justifications.filter((j) =>
+        ids.includes(j.actionId),
+      );
+      return {
+        source: 'edge',
+        ids,
+        error: null,
+        justifications,
+        similarStatus: parsed.similarStatus,
+        askLieu: res.body.ask_lieu === true,
+        lieuSituations: mapLieuSituations(res.body.lieu_situations),
+      };
     }
     const err =
       (res.body && (res.body.error || res.body.message)) ||
@@ -122,23 +159,60 @@ export async function resolveDisplayProposeIds(opts) {
           max,
         }),
         error: 'quota_exhausted',
+        justifications: [...(opts.lastEdgeJustifications || [])],
+        similarStatus: 'skipped',
+        askLieu: false,
+        lieuSituations: [],
       };
     }
     return {
       source: 'catalogue',
       ids: localIds,
       error: String(err),
+      justifications: [],
+      similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
     };
   } catch {
-    return { source: 'catalogue', ids: localIds, error: 'network' };
+    return {
+      source: 'catalogue',
+      ids: localIds,
+      error: 'network',
+      justifications: [],
+      similarStatus: 'skipped',
+      askLieu: false,
+      lieuSituations: [],
+    };
   }
 }
 
 /**
+ * @param {unknown} raw
+ * @returns {import('./coach-propose-justifications.js').SituationLike[]}
+ */
+export function mapLieuSituations(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((row) => {
+    const s = row && typeof row === 'object' ? row : {};
+    const hour = Number(s.envie_hour ?? s.envieHour);
+    return {
+      actionId: s.action_id != null ? String(s.action_id) : s.actionId != null ? String(s.actionId) : null,
+      verdict: s.verdict != null ? String(s.verdict) : null,
+      verdicts: Array.isArray(s.verdicts) ? s.verdicts.map(String) : null,
+      score: Number(s.score) || 0,
+      essaiLocalDate: s.essai_local_date != null ? String(s.essai_local_date) : s.essaiLocalDate || null,
+      envieLocalDate: s.envie_local_date != null ? String(s.envie_local_date) : s.envieLocalDate || null,
+      envieHour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null,
+    };
+  });
+}
+
+/**
  * Dernière Proposition IA edge du Jour local (ou heuristique ≤3 IDs).
- * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], updatedAt?: number }>} propositions
+ * @param {Array<{ source?: string, localDate?: string, substance?: string, catalogueIds?: string[], persoIds?: string[], justifications?: unknown[], similarStatus?: string, updatedAt?: number }>} propositions
  * @param {{ localDate: string, substance?: string }} opts
- * @returns {{ ids: string[], proposition: object }|null}
+ * @returns {{ ids: string[], justifications: import('./coach-propose-justifications.js').JustificationFacts[], similarStatus: 'ok'|'empty'|'opt_in_off'|'skipped', proposition: object }|null}
  */
 export function findLatestEdgeProposition(propositions, opts) {
   if (!Array.isArray(propositions) || !propositions.length) return null;
@@ -159,5 +233,14 @@ export function findLatestEdgeProposition(propositions, opts) {
   const hit = ranked[0];
   if (!hit) return null;
   const ids = [...(hit.catalogueIds || []), ...(hit.persoIds || [])];
-  return { ids, proposition: hit };
+  const parsed = parseProposeJustificationsPayload({
+    justifications: hit.justifications || [],
+    similar_status: hit.similarStatus || 'skipped',
+  });
+  return {
+    ids,
+    justifications: parsed.justifications,
+    similarStatus: parsed.similarStatus,
+    proposition: hit,
+  };
 }

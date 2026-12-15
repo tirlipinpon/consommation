@@ -12,7 +12,8 @@ import {
   COACH_ENVIE_STORE,
   COACH_PLAN_STORE,
   COACH_PROP_STORE,
-  openConsommationDb,
+  createParcoursAwareIdbCollectionStore,
+  createSyncSafeIdbCollectionStore,
 } from './db.js';
 
 /** @typedef {'ouverte'|'abandonnee'|'validee'} EnvieStatus */
@@ -22,6 +23,7 @@ import {
  * @property {string} id
  * @property {EnvieStatus} status
  * @property {string} [texteValide]
+ * @property {'chez_toi'|'dehors'|'passe'} [lieuDecision]
  * @property {number} openedAt
  * @property {number} updatedAt
  */
@@ -37,6 +39,8 @@ import {
  * @property {PropositionSource} [source]
  * @property {string} [localDate]
  * @property {string} [substance]
+ * @property {Array<{ actionId: string, essaiLocalDate?: string|null, envieLocalDate?: string|null, envieHour?: number|null, retour?: string|null }>} [justifications]
+ * @property {'ok'|'empty'|'opt_in_off'|'skipped'} [similarStatus]
  * @property {number} updatedAt
  */
 
@@ -73,43 +77,24 @@ export function createMemoryPlanStore() {
   return createMemoryCollectionStore();
 }
 
-function idbStore(name) {
-  return {
-    async list() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readonly').objectStore(name).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async put(row) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).put(row);
-        req.onsuccess = () => resolve(row);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async remove(id) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    },
-  };
-}
-
 export function createIdbEnvieStore() {
-  return idbStore(COACH_ENVIE_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_ENVIE_STORE);
 }
 export function createIdbPropStore() {
-  return idbStore(COACH_PROP_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_PROP_STORE);
 }
 export function createIdbPlanStore() {
-  return idbStore(COACH_PLAN_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_PLAN_STORE);
+}
+
+export function createIdbEnvieStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_ENVIE_STORE);
+}
+export function createIdbPropStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_PROP_STORE);
+}
+export function createIdbPlanStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_PLAN_STORE);
 }
 
 /** @param {ReturnType<typeof createMemoryEnvieStore>} store */
@@ -173,6 +158,24 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
 }
 
 /**
+ * Retient la Question de lieu sur cette Envie (ADR 0027).
+ * @param {ReturnType<typeof createMemoryEnvieStore>} store
+ * @param {string} id
+ * @param {'chez_toi'|'dehors'|'passe'} lieu
+ */
+export async function setEnvieLieu(store, id, lieu, now = Date.now()) {
+  const all = await store.list();
+  const cur = all.find((r) => r.id === id);
+  if (!cur) return null;
+  if (lieu !== 'chez_toi' && lieu !== 'dehors' && lieu !== 'passe') return cur;
+  return store.put({
+    ...cur,
+    lieuDecision: lieu,
+    updatedAt: now,
+  });
+}
+
+/**
  * @param {ReturnType<typeof createMemoryPropStore>} store
  * @param {{
  *   envieId: string,
@@ -181,6 +184,8 @@ export async function validateEnvie(store, id, texte, now = Date.now()) {
  *   source?: PropositionSource,
  *   localDate?: string,
  *   substance?: string,
+ *   justifications?: CoachProposition['justifications'],
+ *   similarStatus?: CoachProposition['similarStatus'],
  * }} input
  */
 export async function saveProposition(store, input, now = Date.now()) {
@@ -195,6 +200,21 @@ export async function saveProposition(store, input, now = Date.now()) {
   if (input.source) row.source = input.source;
   if (input.localDate) row.localDate = String(input.localDate);
   if (input.substance) row.substance = String(input.substance);
+  if (Array.isArray(input.justifications) && input.justifications.length) {
+    row.justifications = input.justifications.map((j) => {
+      const hour = Number(j.envieHour);
+      return {
+        actionId: String(j.actionId),
+        essaiLocalDate: j.essaiLocalDate || null,
+        envieLocalDate: j.envieLocalDate || null,
+        retour: j.retour || null,
+        ...(Number.isInteger(hour) && hour >= 0 && hour <= 23
+          ? { envieHour: hour }
+          : {}),
+      };
+    });
+  }
+  if (input.similarStatus) row.similarStatus = input.similarStatus;
   return store.put(row);
 }
 

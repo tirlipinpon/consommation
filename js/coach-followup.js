@@ -14,7 +14,8 @@ import {
   COACH_ESSAI_STORE,
   COACH_RAPPEL_STORE,
   COACH_RETOUR_STORE,
-  openConsommationDb,
+  createParcoursAwareIdbCollectionStore,
+  createSyncSafeIdbCollectionStore,
 } from './db.js';
 
 /** @typedef {'aide'|'un_peu'|'pas_aujourdhui'} RetourVerdict */
@@ -115,46 +116,30 @@ export function createMemoryEssaiFinStore() {
   return createMemoryCollectionStore();
 }
 
-function idbStore(name) {
-  return {
-    async list() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readonly').objectStore(name).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async put(row) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).put(row);
-        req.onsuccess = () => resolve(row);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async remove(id) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    },
-  };
-}
-
 export function createIdbRetourStore() {
-  return idbStore(COACH_RETOUR_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_RETOUR_STORE);
 }
 export function createIdbEssaiStore() {
-  return idbStore(COACH_ESSAI_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_ESSAI_STORE);
 }
 export function createIdbRappelStore() {
-  return idbStore(COACH_RAPPEL_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_RAPPEL_STORE);
 }
 export function createIdbEssaiFinStore() {
-  return idbStore(COACH_ESSAI_FIN_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_ESSAI_FIN_STORE);
+}
+
+export function createIdbRetourStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_RETOUR_STORE);
+}
+export function createIdbEssaiStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_ESSAI_STORE);
+}
+export function createIdbRappelStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_RAPPEL_STORE);
+}
+export function createIdbEssaiFinStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_ESSAI_FIN_STORE);
 }
 
 /**

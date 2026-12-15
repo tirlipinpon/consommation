@@ -2,6 +2,13 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
 import {
+  justificationsToSnake,
+  orderProposeFromSituations,
+  selectJustificationFacts,
+  situationsPromptBlock,
+  type SituationLike,
+} from "./justifications.ts";
+import {
   ENVIE_PROPOSE_FEATURE,
   assertToolsAllowed,
   fallbackEnvieFeature,
@@ -39,7 +46,10 @@ type Summary = {
   idsListePerso: string[];
   timezone: string;
   localDate: string;
+  excludeSourceId?: string;
 };
+
+type SimilarStatus = "ok" | "empty" | "opt_in_off" | "skipped";
 
 function asStringArray(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
@@ -88,6 +98,8 @@ function parseSummary(raw: unknown): { ok: true; value: Summary } | { ok: false;
   if (b.conso_7j_confirmes != null || b.conso7jConfirmes != null) {
     value.conso7jConfirmes = Number(b.conso_7j_confirmes ?? b.conso7jConfirmes);
   }
+  const exclude = String(b.exclude_source_id ?? b.excludeSourceId ?? "").trim();
+  if (exclude) value.excludeSourceId = exclude;
   return { ok: true, value };
 }
 
@@ -240,6 +252,7 @@ type GenerationResult =
 async function runEnvieGeneration(
   summary: Summary,
   feature: ResolvedFeature,
+  situations: SituationLike[],
 ): Promise<GenerationResult> {
   const allowed = summary.idsCatalogueAutorises.filter((id) =>
     (CATALOGUE_IDS as readonly string[]).includes(id),
@@ -250,12 +263,14 @@ async function runEnvieGeneration(
     throw new Error(toolsGate.error);
   }
 
-  const userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
+  let userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
     allowedIds: allowed,
     substance: summary.substance,
     mode: summary.mode,
     texteEnvieValide: summary.texteEnvieValide,
   });
+  const sitBlock = situationsPromptBlock(situations);
+  if (sitBlock) userPrompt = `${userPrompt}\n${sitBlock}`;
 
   const chat = await runOpenAiChatCompletion({
     apiKey: Deno.env.get("OPENAI_API_KEY") || "",
@@ -300,6 +315,125 @@ async function runEnvieGeneration(
     model: feature.model,
     promptVersion: feature.prompt.version,
     durationMs: chat.durationMs,
+  };
+}
+
+function hourInTimeZone(ms: number, timeZone: string): number | null {
+  if (!Number.isFinite(ms) || !timeZone) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "numeric",
+      hourCycle: "h23",
+    }).formatToParts(new Date(ms));
+    const h = parts.find((p) => p.type === "hour");
+    const n = h ? Number(h.value) : NaN;
+    return Number.isInteger(n) && n >= 0 && n <= 23 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+async function prefetchSituations(opts: {
+  supabaseUrl: string;
+  anonKey: string;
+  authHeader: string;
+  substance: string;
+  queryText: string;
+  excludeSourceId?: string;
+  timezone?: string;
+}): Promise<{ status: SimilarStatus; situations: SituationLike[] }> {
+  try {
+    const res = await fetch(`${opts.supabaseUrl}/functions/v1/coach-memory-index`, {
+      method: "POST",
+      headers: {
+        Authorization: opts.authHeader,
+        apikey: opts.anonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        action: "find_similar",
+        substance: opts.substance,
+        queryText: opts.queryText,
+        limit: 5,
+        ...(opts.excludeSourceId
+          ? { excludeSourceId: opts.excludeSourceId }
+          : {}),
+      }),
+    });
+    if (res.status === 403) {
+      return { status: "opt_in_off", situations: [] };
+    }
+    if (!res.ok) {
+      return { status: "skipped", situations: [] };
+    }
+    const body = await res.json();
+    const matches = Array.isArray(body?.matches) ? body.matches : [];
+    if (!matches.length) {
+      return { status: "empty", situations: [] };
+    }
+    const situations: SituationLike[] = matches.map(
+      (m: Record<string, unknown>) => {
+        const opened = Number(m.envieOpenedAt);
+        const fromOpened = Number.isFinite(opened)
+          ? hourInTimeZone(opened, opts.timezone || "")
+          : null;
+        const hourRaw = m.envieHour ?? m.hour;
+        const hourNum = Number(hourRaw);
+        const envieHour = Number.isInteger(hourNum) && hourNum >= 0 && hourNum <= 23
+          ? hourNum
+          : fromOpened;
+        const actionId = m.actionId != null ? String(m.actionId) : null;
+        const essais = Array.isArray(m.essais) ? m.essais : [];
+        const verdicts = essais
+          .map((e) => e as Record<string, unknown>)
+          .filter((row) => {
+            const id = row?.actionId ?? row?.action_id;
+            return actionId && id != null && String(id) === actionId;
+          })
+          .sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0))
+          .map((row) => (row.verdict != null ? String(row.verdict) : ""))
+          .filter((v) => v === "aide" || v === "un_peu" || v === "pas_aujourdhui");
+        return {
+          actionId,
+          verdict: m.verdict != null ? String(m.verdict) : null,
+          verdicts: verdicts.length ? verdicts : null,
+          essaiLocalDate: m.essaiLocalDate != null ? String(m.essaiLocalDate) : null,
+          envieLocalDate: m.envieLocalDate != null ? String(m.envieLocalDate) : null,
+          envieHour,
+          score: typeof m.score === "number" ? m.score : Number(m.score) || 0,
+          text: m.text != null ? String(m.text) : "",
+        };
+      },
+    );
+    return { status: "ok", situations };
+  } catch (err) {
+    console.error("find_similar prefetch", err);
+    return { status: "skipped", situations: [] };
+  }
+}
+
+function proposePayload(
+  ids: string[],
+  justifications: ReturnType<typeof selectJustificationFacts>,
+  similarStatus: SimilarStatus,
+  lieu?: { ask: boolean; situations: SituationLike[] },
+) {
+  const situations = lieu?.situations || [];
+  return {
+    ids,
+    justifications: justificationsToSnake(justifications),
+    similar_status: similarStatus,
+    ask_lieu: Boolean(lieu?.ask),
+    lieu_situations: situations.map((s) => ({
+      action_id: s.actionId ?? null,
+      verdict: s.verdict ?? null,
+      verdicts: s.verdicts ?? null,
+      score: s.score ?? 0,
+      essai_local_date: s.essaiLocalDate ?? null,
+      envie_local_date: s.envieLocalDate ?? null,
+      envie_hour: s.envieHour ?? null,
+    })),
   };
 }
 
@@ -355,7 +489,43 @@ Deno.serve(async (req) => {
     .eq("idem_key", idempotencyKey)
     .maybeSingle();
   if (idemRow?.response_ids) {
-    return json(200, { ids: idemRow.response_ids });
+    const stored = idemRow.response_ids;
+    if (Array.isArray(stored)) {
+      return json(200, proposePayload(stored.map(String), [], "skipped"));
+    }
+    if (stored && typeof stored === "object") {
+      const obj = stored as Record<string, unknown>;
+      const ids = Array.isArray(obj.ids) ? obj.ids.map(String) : [];
+      const similarStatus = (
+        ["ok", "empty", "opt_in_off", "skipped"].includes(
+          String(obj.similar_status),
+        )
+          ? String(obj.similar_status)
+          : "skipped"
+      ) as SimilarStatus;
+      const justifications = selectJustificationFacts(
+        ids,
+        (Array.isArray(obj.justifications) ? obj.justifications : []).map(
+          (raw) => {
+            const j = raw as Record<string, unknown>;
+            return {
+              actionId: String(j.action_id ?? j.actionId ?? ""),
+              verdict: j.retour != null ? String(j.retour) : null,
+              essaiLocalDate: j.essai_local_date != null
+                ? String(j.essai_local_date)
+                : null,
+              envieLocalDate: j.envie_local_date != null
+                ? String(j.envie_local_date)
+                : null,
+              envieHour: j.envie_hour != null ? Number(j.envie_hour) : null,
+              score: 1,
+            };
+          },
+        ),
+      );
+      return json(200, proposePayload(ids, justifications, similarStatus));
+    }
+    return json(200, proposePayload([], [], "skipped"));
   }
 
   const feature = await loadEnvieFeature(admin);
@@ -389,9 +559,19 @@ Deno.serve(async (req) => {
     );
     return json(429, { error: "quota_exhausted", ids: [] });
   }
+  const similar = await prefetchSituations({
+    supabaseUrl,
+    anonKey,
+    authHeader,
+    substance: summary.substance,
+    queryText: summary.texteEnvieValide,
+    excludeSourceId: summary.excludeSourceId,
+    timezone: summary.timezone,
+  });
+
   let gen: GenerationResult;
   try {
-    gen = await runEnvieGeneration(summary, feature);
+    gen = await runEnvieGeneration(summary, feature, similar.situations);
   } catch (err) {
     console.error("generation", err);
     await recordCallLog(
@@ -430,11 +610,30 @@ Deno.serve(async (req) => {
     return json(502, { error: "provider_error" });
   }
 
-  const ids = filterProposeIds({
+  const filtered = filterProposeIds({
     candidates: gen.ids,
     allowedCatalogueIds: summary.idsCatalogueAutorises,
     persoIds: summary.idsListePerso,
     max: 3,
+  });
+  const allowedIds = [
+    ...summary.idsCatalogueAutorises,
+    ...summary.idsListePerso,
+  ];
+  const ordered = orderProposeFromSituations({
+    nowHour: hourInTimeZone(Date.now(), summary.timezone),
+    situations: similar.situations,
+    modelIds: filtered,
+    allowedIds,
+    max: 3,
+  });
+  const ids = ordered.ids.length ? ordered.ids : filtered;
+  const justifications = ordered.ids.length
+    ? ordered.justifications
+    : selectJustificationFacts(ids, similar.situations);
+  const payload = proposePayload(ids, justifications, similar.status, {
+    ask: ordered.ask,
+    situations: similar.situations,
   });
 
   await recordCallLog(
@@ -456,7 +655,7 @@ Deno.serve(async (req) => {
   const { error: idemErr } = await admin.from("coach_ai_idempotency").insert({
     user_id: userId,
     idem_key: idempotencyKey,
-    response_ids: ids,
+    response_ids: payload,
   });
   if (idemErr) {
     console.error("idempotency insert", idemErr);
@@ -472,5 +671,5 @@ Deno.serve(async (req) => {
     quota.legacy,
   );
 
-  return json(200, { ids });
+  return json(200, payload);
 });

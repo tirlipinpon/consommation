@@ -51,7 +51,18 @@ test('Edge 200 → IDs filtrés max 3 ; hors catalogue écartés', async () => {
     hasAuth: true,
     requestPropose: async () => ({
       status: 200,
-      body: { ids: ['walk_10', 'nope', 'water', 'tea', 'breath_3'] },
+      body: {
+        ids: ['walk_10', 'nope', 'water', 'tea', 'breath_3'],
+        similar_status: 'ok',
+        justifications: [
+          {
+            action_id: 'walk_10',
+            essai_local_date: '2026-03-12',
+            envie_local_date: null,
+            retour: 'aide',
+          },
+        ],
+      },
     }),
     summary: {
       substance: 'cigarette',
@@ -65,6 +76,8 @@ test('Edge 200 → IDs filtrés max 3 ; hors catalogue écartés', async () => {
   });
   assert.equal(out.source, 'edge');
   assert.deepEqual(out.ids, ['walk_10', 'water', 'tea']);
+  assert.equal(out.similarStatus, 'ok');
+  assert.equal(out.justifications[0]?.actionId, 'walk_10');
 });
 
 test('Edge 401 → repli catalogue avec error', async () => {

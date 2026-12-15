@@ -1,0 +1,16 @@
+{
+  "smokes": [
+    { "dayOffset": 0, "hour": 8, "minute": 0, "type": "cigarette" },
+    { "dayOffset": -1, "hour": 19, "type": "verre" }
+  ],
+  "coach_profile": [],
+  "coach_checkins": [],
+  "coach_zero_days": [],
+  "coach_envies": [],
+  "coach_propositions": [],
+  "coach_plans": [],
+  "coach_retours": [],
+  "coach_essais": [],
+  "coach_rappels": [],
+  "coach_essai_fin_rappels": []
+}

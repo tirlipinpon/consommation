@@ -2001,6 +2001,178 @@ a {
   font-size: 0.8rem;
   color: var(--ink-soft, rgba(26, 58, 50, 0.62));
 }
+.coach-propose-card-why {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+/* CONSO-90 variante C — héros justifié */
+.coach-hist-note {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(26, 58, 50, 0.06);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.coach-propose-hero {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 1.1rem;
+  padding: 1.2rem 1.15rem 1.25rem;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ink, #1a3a32);
+  color: var(--on-ink, #f7f3ea);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(26, 58, 50, 0.18);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.coach-propose-hero:hover {
+  transform: translateY(-1px);
+}
+.coach-propose-hero:focus-visible {
+  outline: 2px solid var(--accent, #c45c26);
+  outline-offset: 3px;
+}
+.coach-propose-hero strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.5rem;
+}
+.coach-propose-hero-why {
+  margin: 0 0 0.95rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: rgba(247, 243, 234, 0.88);
+  max-width: 36ch;
+}
+.coach-propose-hero-cta {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: var(--accent, #c45c26);
+  color: var(--on-accent, #fff8f0);
+}
+.coach-propose-others-label {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-propose-hero {
+    transition: none;
+  }
+}
+
+/* CONSO-91 variante B — frise de l’heure */
+.coach-propose-frise {
+  list-style: none;
+  margin: 0 0 1.15rem;
+  padding: 0.15rem 0 0 1.15rem;
+  border-left: 3px solid var(--ink, #1a3a32);
+}
+.coach-propose-frise li {
+  position: relative;
+  margin: 0 0 1.2rem;
+}
+.coach-propose-frise li::before {
+  content: '';
+  position: absolute;
+  left: calc(-1.15rem - 5px);
+  top: 0.4rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--ink, #1a3a32);
+}
+.coach-propose-frise-lead::before {
+  background: var(--accent, #c45c26);
+}
+.coach-propose-frise-hour {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.85rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--ink, #1a3a32);
+}
+.coach-propose-frise-rest .coach-propose-frise-hour {
+  font-size: 1.15rem;
+}
+.coach-propose-frise-name {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+.coach-propose-frise-why {
+  margin: 0.2rem 0 0;
+  max-width: 38ch;
+  line-height: 1.4;
+  color: var(--ink, #1a3a32);
+}
+.coach-propose-frise-start {
+  margin-top: 0.55rem;
+  border: none;
+  background: var(--accent, #c45c26);
+  color: var(--on-accent, #fff8f0);
+  font: inherit;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+}
+.coach-propose-frise-alt {
+  margin-top: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink, #1a3a32);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.coach-propose-frise-start:focus-visible,
+.coach-propose-frise-alt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.coach-lieu-band {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+}
+.coach-lieu-band button {
+  flex: 1;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  padding: 0.55rem 0.4rem;
+  cursor: pointer;
+}
+.coach-lieu-band button:focus-visible {
+  outline: 2px solid var(--accent, #c45c26);
+  outline-offset: 2px;
+}
+.coach-lieu-band button[aria-pressed='true'] {
+  background: var(--accent, #c45c26);
+  color: var(--on-ink, #f7f3ea);
+  border-color: var(--accent, #c45c26);
+}
 
 /* CONSO-31 variante B — quota : rejeu + catalogue */
 .coach-quota-note {
@@ -3205,6 +3377,31 @@ a {
 .admin-rates-table th.sortable:nth-child(4) button {
   justify-content: flex-end;
   text-align: right;
+}
+.admin-parcours-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+.admin-parcours-card {
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+}
+.admin-parcours-card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.admin-parcours-card ol {
+  margin: 0.35rem 0 0.65rem;
+  padding-left: 1.2rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.admin-parcours-card .admin-parcours-meta {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin: 0 0 0.5rem;
 }
 .admin-demo-count {
   font-family: var(--font-display);

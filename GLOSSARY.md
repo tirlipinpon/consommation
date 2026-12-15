@@ -80,20 +80,52 @@ _Avoid_: Onglet dans index, second produit, second login
 Événements locaux marqués `origin: demo`, hors **Sync**, destinés aux tests opérateur. Invisibles dans le **Carnet** ; ajout / retrait et preuve (compteur) seulement via les **Outils admin**.
 _Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
 
+**Parcours (happy path)**:
+Jeu de données de test opérateur (`origin: parcours` + `parcoursId`) listé dans l’onglet **Parcours** des **Outils admin**. Visible dans l’accueil seulement pendant la session active ; hors **Sync** ; ne remplace pas le carnet réel (caché le temps du parcours). Le bouton de chargement n’apparaît qu’après vérification des étapes.
+_Avoid_: Données démo, seed produit, inventer des stats UI
+
 **Sync**:
 Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Inclut l’**Essai** et le lien porté par le **Retour d’essai** / **Rappel fin d’essai**. Le local reste utilisable hors ligne.
 _Avoid_: Backup seul, « toujours online »
 
 **Pack mémoire factuelle**:
 Vue serveur, pour un **Compte** connecté, des faits déjà syncés sur une période de **Jours locaux** : conso agrégée et série journalière de la **Substance coachée**, état de chaque jour (`zero_confirme` / `conso` / `sans_saisie`), cadre **Objectif (réduction)** ou **Compteur d’arrêt** du **Profil coach**, plus le **Plan** actif, les **Rappels** activés, les **Rappels fin d’essai** actifs, et les **Essais** / **Retours d’essai** de la fenêtre (snapshots structurés, sans texte libre de retour). Ce n’est pas un résumé inventé par le client.
-_Avoid_: Dump IndexedDB, résumé client libre, mémoire sémantique / embeddings
+_Avoid_: Dump IndexedDB, résumé client libre, confondre avec la **Mémoire sémantique**
+
+**Mémoire sémantique**:
+Index serveur, par **Compte**, des textes éligibles (**Envie** validée, **note de check-in** non vide) pour retrouver des situations proches. Distinct du **Pack mémoire factuelle**. Aucune écriture sans **Opt-in embeddings**.
+_Avoid_: Pack factuel, dump carnet, résumé inventé, similarité sans index
+
+**Situation similaire**:
+Voisin retrouvé dans la **Mémoire sémantique** pour une requête (même **Compte** et **Substance coachée**) : texte source, score, date et heure d’**Envie** si connues, `actionId` éventuellement lié, et **Retours d’essai** liés (retenu ou inconnu). Au plus cinq par recherche. Ce n’est pas une **Proposition IA**. Sert de base factuelle à une **Justification** quand l’action proposée correspond.
+_Avoid_: Match embedding brut, voisin technique sans faits, why inventé
+
+**Créneau**:
+Partie du **Jour local** — matin, après-midi, soir ou nuit — à laquelle une **Envie** est rattachée. Une action n’est remise en tête que si un **Retour d’essai** clair tombe dans le même **Créneau**.
+_Avoid_: Heure exacte, fuseau, slot de **Rappel**
+
+**Question de lieu**:
+Question « Chez toi ou dehors ? » pendant une **Envie**. Elle n’apparaît que si une aide à la maison et une aide dehors se disputent la première place parmi des **Situations similaires** au même **Créneau**, chacune avec un **Retour d’essai** clair. La réponse désigne laquelle passe devant. Répondre ou passer est retenu pour cette **Envie**. Ce n’est pas une nouvelle **Proposition IA**.
+_Avoid_: Créneau, question libre du modèle, contrainte de durée
+
+**Justification**:
+Phrase courte affichée avec une action d’une **Proposition IA**, assemblée côté client à partir des faits d’une **Situation similaire** (date, heure de l’**Envie** si connue, action, **Retour d’essai**) dont l’`actionId` est celui de la carte. Ce n’est pas du texte libre du modèle.
+_Avoid_: Why inventé, free-text LLM, conseil générique, justification sans situation
+
+**Opt-in embeddings**:
+Consentement par **Compte** (défaut OFF) qui autorise l’indexation pour la **Mémoire sémantique**. Sans opt-in, aucun appel embedding ; l’écran utilisateur d’activation est hors de ce terme (ticket dédié).
+_Avoid_: Opt-in push, permission micro, accord implicite
+
+**Note de check-in**:
+Texte libre optionnel d’un **Check-in**. Seule une note non vide (après trim) peut entrer dans la **Mémoire sémantique** ; le niveau seul ne suffit pas.
+_Avoid_: Niveau de check-in, commentaire essai, texte d’envie
 
 **Substance coachée**:
 La seule **Piste** pour laquelle le **Profil coach** est actif (cigarette **ou** verre). L’autre piste reste **Carnet** seul.
 _Avoid_: Dual coach, multi-substance coach
 
 **Check-in**:
-Relevé quotidien d’état (4 niveaux + note optionnelle) pour la **Substance coachée**. Pas d’appel IA.
+Relevé quotidien d’état (4 niveaux + **note de check-in** optionnelle) pour la **Substance coachée**. Le geste check-in n’appelle pas l’IA ; la note peut alimenter la **Mémoire sémantique** seulement avec **Opt-in embeddings**.
 _Avoid_: Mood, journal émotionnel, daily review
 
 **Envie**:
@@ -101,7 +133,7 @@ Trace d’une envie ouverte par l’utilisateur. Statuts : `ouverte` (parcours e
 _Avoid_: Craving log flou, « urge » sans statut, brouillon autosauvegardé
 
 **Proposition IA**:
-Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**.
+Liste d’IDs catalogue (éventuellement + liste perso) renvoyée pour une **Envie** validée, avant acceptation d’un **Plan**, avec éventuellement des **Justifications** structurées (faits, pas free-text modèle) persistées pour le rejeu sous **Quota IA**.
 _Avoid_: Advice free-text, réponse LLM brute stockée
 
 **Catalogue**:

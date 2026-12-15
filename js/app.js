@@ -12,8 +12,10 @@ import {
   getEventById,
   getLastOfType,
   getSmokesBetween,
+  hydrateParcoursSession,
   setDemoVisible,
 } from './db.js';
+hydrateParcoursSession();
 import { isCompteAdmin } from './compte-admin.js';
 import { bindAuthUi } from './auth.js';
 import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
