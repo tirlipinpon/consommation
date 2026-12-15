@@ -209,17 +209,6 @@ function buildSimilarSituations(input: {
   });
 }
 
-/** Jour local approximatif depuis opened_at (UTC date) — pas d’invention métier. */
-function localDateFromOpenedAt(openedAt: unknown): string | null {
-  const n = Number(openedAt);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  try {
-    return new Date(n).toISOString().slice(0, 10);
-  } catch {
-    return null;
-  }
-}
-
 function parseEmbedding(raw: unknown): number[] {
   if (Array.isArray(raw)) return raw.map((n) => Number(n) || 0);
   if (typeof raw === "string") {
@@ -712,13 +701,14 @@ Deno.serve(async (req) => {
     if (envieIds.length) {
       const { data: envies } = await admin
         .from("coach_envies")
-        .select("id, texte_valide, opened_at")
+        .select("id, texte_valide")
         .eq("user_id", userId)
         .in("id", envieIds);
       for (const row of envies || []) {
+        // Pas de Jour local stocké sur coach_envies → null (pas de date UTC inventée).
         sourcesByKey[`envie:${row.id}`] = {
           text: normalizeIndexText(row.texte_valide),
-          envieLocalDate: localDateFromOpenedAt(row.opened_at),
+          envieLocalDate: null,
         };
       }
     }

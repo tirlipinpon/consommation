@@ -188,6 +188,25 @@ test('rankSimilarMemories : même compte + substance ; exclut les autres', () =>
   assert.ok(ranked[0].score >= ranked[1].score);
 });
 
+test('rankSimilarMemories : minScore strict → liste vide', () => {
+  const ranked = rankSimilarMemories({
+    userId: 'u1',
+    substance: 'cigarette',
+    queryVector: [1, 0],
+    rows: [
+      {
+        userId: 'u1',
+        substance: 'cigarette',
+        sourceType: 'envie',
+        sourceId: 'near',
+        vector: [0.9, 0.1],
+      },
+    ],
+    minScore: 0.99,
+  });
+  assert.deepEqual(ranked, []);
+});
+
 test('rankSimilarMemories : défaut sourceTypes=envie ; minScore 0.55 ; exclude ; plafond 5', () => {
   const rows = [];
   for (let i = 0; i < 8; i++) {
