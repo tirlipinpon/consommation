@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a3a32" />
+    <title>PROTOTYPE — Plafonds IA (CONSO-94)</title>
+    <!--
+      Three variants of the admin Tokens panel, switchable via ?variant=,
+      on a throwaway copy of the page admin (the live admin.html stays untouched).
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <style>
+      .proto-banner {
+        background: #1a120c;
+        color: #f7f3ea;
+        text-align: center;
+        font-size: 0.85rem;
+        padding: 0.55rem 1rem;
+      }
+      .proto-state {
+        margin: 0.75rem 0 0;
+        font-family: ui-monospace, monospace;
+        font-size: 0.78rem;
+        white-space: pre-wrap;
+      }
+      .proto-switch {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: #111;
+        color: #fff;
+        border-radius: 999px;
+        padding: 0.35rem;
+        z-index: 20;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      }
+      .proto-switch button {
+        background: transparent;
+        color: #fff;
+        border: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        font-size: 1.1rem;
+        cursor: pointer;
+      }
+      .proto-switch button:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .proto-switch span {
+        min-width: 11rem;
+        text-align: center;
+        font-size: 0.85rem;
+      }
+      /* A — full-width bands, total first */
+      .band {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.2rem 1rem;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--line, rgba(26, 58, 50, 0.12));
+      }
+      .band h3 {
+        margin: 0;
+        font-family: "Syne", sans-serif;
+      }
+      .band .meta {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 0.85rem;
+      }
+      .band .total {
+        font-family: "Syne", sans-serif;
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        text-align: right;
+      }
+      .band .cost {
+        text-align: right;
+        color: var(--ink-soft);
+        font-size: 0.85rem;
+      }
+      .band .stepper {
+        grid-column: 1 / -1;
+      }
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.65rem;
+      }
+      .stepper button {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        border: 1px solid var(--line, rgba(26, 58, 50, 0.2));
+        background: transparent;
+        color: inherit;
+        font-size: 1.2rem;
+        cursor: pointer;
+      }
+      /* B — dense ledger, ceiling is an input */
+      .ledger {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      .ledger th {
+        text-align: left;
+        font-weight: 400;
+        color: var(--ink-soft);
+        font-size: 0.75rem;
+        padding: 0.35rem 0.4rem;
+        border-bottom: 1px solid var(--line, rgba(26, 58, 50, 0.2));
+      }
+      .ledger td {
+        padding: 0.65rem 0.4rem;
+        border-bottom: 1px solid var(--line, rgba(26, 58, 50, 0.12));
+        vertical-align: middle;
+      }
+      .ledger {
+        font-variant-numeric: tabular-nums;
+      }
+      .ledger th {
+        white-space: nowrap;
+      }
+      .admin-panel {
+        overflow-x: auto;
+      }
+      .ledger input {
+        width: 4.2rem;
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+        padding: 0.35rem 0.4rem;
+        border-radius: 12px;
+        border: 1px solid var(--line, rgba(26, 58, 50, 0.3));
+        background: transparent;
+        color: inherit;
+      }
+      .ledger input:focus-visible {
+        outline: 2px solid var(--accent, #c45c26);
+        outline-offset: 2px;
+      }
+      /* C — one function, ceiling is the hero, names in a rail */
+      .rail-layout {
+        display: grid;
+        grid-template-columns: 7.5rem 1fr;
+        gap: 1rem;
+        align-items: start;
+      }
+      .rail {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .rail button {
+        text-align: left;
+        border: 0;
+        background: transparent;
+        color: var(--ink-soft);
+        font: inherit;
+        padding: 0.45rem 0;
+        cursor: pointer;
+        border-left: 3px solid transparent;
+        padding-left: 0.55rem;
+      }
+      .rail button[aria-current="true"] {
+        color: inherit;
+        border-left-color: var(--accent, #c45c26);
+        font-weight: 700;
+      }
+      .hero-max {
+        font-family: "Syne", sans-serif;
+        font-size: 4.5rem;
+        font-weight: 800;
+        line-height: 0.9;
+        margin: 0.2rem 0;
+      }
+      .quiet {
+        color: var(--ink-soft);
+        margin: 0.35rem 0 0;
+      }
+      body {
+        padding-bottom: 5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="proto-banner">
+      PROTOTYPE jetable — CONSO-94 — les chiffres sont une illustration, pas le carnet
+    </p>
+    <main class="app admin-app">
+      <header class="app-header">
+        <p class="muted admin-back"><a href="../index.html">← Accueil</a></p>
+        <h1 class="brand admin-brand">Outils admin</h1>
+        <p class="muted">Surface opérateur · hors parcours carnet</p>
+      </header>
+      <div class="admin-tabs" role="tablist" aria-label="Sections outils">
+        <button type="button" class="admin-tab" disabled>Démo</button>
+        <button type="button" class="admin-tab" disabled>Push</button>
+        <button type="button" class="admin-tab" aria-selected="true">Tokens</button>
+        <button type="button" class="admin-tab" disabled>IA</button>
+        <button type="button" class="admin-tab" disabled>Opt-in</button>
+      </div>
+      <section class="section admin-panel" id="host" aria-label="Plafonds IA"></section>
+      <pre class="proto-state" id="state"></pre>
+    </main>
+    <div class="proto-switch" role="toolbar" aria-label="Variante du prototype">
+      <button type="button" id="prev" aria-label="Variante précédente">←</button>
+      <span id="vlabel">A</span>
+      <button type="button" id="next" aria-label="Variante suivante">→</button>
+    </div>
+    <script>
+      const NAMES = {
+        A: "A (Bandes)",
+        B: "B (Registre)",
+        C: "C (Une fonction)",
+      };
+      const ORDER = ["A", "B", "C"];
+      /** Illustration only — not stored product data. */
+      const lines = [
+        {
+          id: "envie",
+          label: "Envies",
+          window: "Aujourd’hui · ton jour",
+          scope: "par substance",
+          max: 1,
+          successes: 14,
+          costUsd: 0.18,
+        },
+        {
+          id: "bilan",
+          label: "Bilan",
+          window: "Cette semaine · lun–dim",
+          scope: "par substance",
+          max: 1,
+          successes: 3,
+          costUsd: 0.42,
+        },
+        {
+          id: "chat",
+          label: "Chat",
+          window: "Aujourd’hui · ton jour",
+          scope: "tout le compte",
+          max: 0,
+          successes: 0,
+          costUsd: 0,
+        },
+      ];
+      let focusId = "envie";
+
+      function money(n) {
+        return (
+          n.toLocaleString("fr-FR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }) + " $"
+        );
+      }
+
+      function variant() {
+        const v = new URLSearchParams(location.search).get("variant");
+        return ORDER.includes(v) ? v : "B";
+      }
+
+      function setVariant(v) {
+        const url = new URL(location.href);
+        url.searchParams.set("variant", v);
+        history.replaceState(null, "", url);
+        render();
+      }
+
+      function cycle(delta) {
+        const i = ORDER.indexOf(variant());
+        setVariant(ORDER[(i + delta + ORDER.length) % ORDER.length]);
+      }
+
+      function setMax(id, next) {
+        const row = lines.find((l) => l.id === id);
+        row.max = Math.max(0, Math.round(next));
+        render();
+      }
+
+      function stepper(row) {
+        const wrap = document.createElement("div");
+        wrap.className = "stepper";
+        const minus = document.createElement("button");
+        minus.type = "button";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", "Baisser le plafond " + row.label);
+        minus.addEventListener("click", () => setMax(row.id, row.max - 1));
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Monter le plafond " + row.label);
+        plus.addEventListener("click", () => setMax(row.id, row.max + 1));
+        const label = document.createElement("span");
+        label.textContent =
+          "Plafond par personne : " + row.max + " · " + row.scope;
+        wrap.append(minus, label, plus);
+        return wrap;
+      }
+
+      function variantA(host) {
+        const intro = document.createElement("p");
+        intro.className = "muted";
+        intro.textContent =
+          "Réussites de tout le monde sur ta fenêtre. Le plafond en dessous est la règle par personne.";
+        host.append(intro);
+        for (const row of lines) {
+          const band = document.createElement("article");
+          band.className = "band";
+          const title = document.createElement("h3");
+          title.textContent = row.label;
+          const meta = document.createElement("p");
+          meta.className = "meta";
+          meta.textContent = row.window;
+          const total = document.createElement("p");
+          total.className = "total";
+          total.textContent = String(row.successes);
+          const cost = document.createElement("p");
+          cost.className = "cost";
+          cost.textContent = money(row.costUsd) + " estimés";
+          band.append(title, total, meta, cost, stepper(row));
+          host.append(band);
+        }
+      }
+
+      function variantB(host) {
+        const table = document.createElement("table");
+        table.className = "ledger";
+        table.innerHTML =
+          "<thead><tr><th>Fonction</th><th>Fenêtre</th><th>Réussites</th><th>Coût estimé</th><th>Plafond / personne</th></tr></thead>";
+        const body = document.createElement("tbody");
+        for (const row of lines) {
+          const tr = document.createElement("tr");
+          const name = document.createElement("td");
+          name.textContent = row.label + " · " + row.scope;
+          const win = document.createElement("td");
+          win.textContent = row.window;
+          const ok = document.createElement("td");
+          ok.textContent = String(row.successes);
+          const cost = document.createElement("td");
+          cost.textContent = money(row.costUsd);
+          const maxCell = document.createElement("td");
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = "1";
+          input.value = String(row.max);
+          input.setAttribute("aria-label", "Plafond " + row.label);
+          input.addEventListener("change", () => setMax(row.id, Number(input.value)));
+          maxCell.append(input);
+          tr.append(name, win, ok, cost, maxCell);
+          body.append(tr);
+        }
+        table.append(body);
+        host.append(table);
+      }
+
+      function variantC(host) {
+        const layout = document.createElement("div");
+        layout.className = "rail-layout";
+        const rail = document.createElement("div");
+        rail.className = "rail";
+        rail.setAttribute("role", "tablist");
+        for (const row of lines) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = row.label;
+          if (row.id === focusId) b.setAttribute("aria-current", "true");
+          b.addEventListener("click", () => {
+            focusId = row.id;
+            render();
+          });
+          rail.append(b);
+        }
+        const row = lines.find((l) => l.id === focusId);
+        const main = document.createElement("div");
+        const kicker = document.createElement("p");
+        kicker.className = "quiet";
+        kicker.textContent = "Plafond par personne · " + row.scope;
+        const hero = document.createElement("p");
+        hero.className = "hero-max";
+        hero.textContent = String(row.max);
+        const controls = stepper(row);
+        const foot = document.createElement("p");
+        foot.className = "quiet";
+        foot.textContent =
+          row.successes +
+          " réussites chez tout le monde · " +
+          money(row.costUsd) +
+          " estimés · " +
+          row.window;
+        main.append(kicker, hero, controls, foot);
+        layout.append(rail, main);
+        host.append(layout);
+      }
+
+      function render() {
+        const v = variant();
+        const host = document.getElementById("host");
+        host.replaceChildren();
+        const h2 = document.createElement("h2");
+        h2.textContent = "Journal";
+        host.append(h2);
+        if (v === "A") variantA(host);
+        else if (v === "B") variantB(host);
+        else variantC(host);
+        document.getElementById("vlabel").textContent = NAMES[v];
+        document.getElementById("state").textContent = JSON.stringify(
+          {
+            variant: v,
+            focus: focusId,
+            plafonds: Object.fromEntries(lines.map((l) => [l.id, l.max])),
+            reussitesTousComptes: Object.fromEntries(
+              lines.map((l) => [l.id, l.successes]),
+            ),
+            coutEstimeUsd: Object.fromEntries(lines.map((l) => [l.id, l.costUsd])),
+          },
+          null,
+          2,
+        );
+      }
+
+      document.getElementById("prev").addEventListener("click", () => cycle(-1));
+      document.getElementById("next").addEventListener("click", () => cycle(1));
+      document.addEventListener("keydown", (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (e.key === "ArrowLeft") cycle(-1);
+        if (e.key === "ArrowRight") cycle(1);
+      });
+      if (!new URLSearchParams(location.search).get("variant")) {
+        const url = new URL(location.href);
+        url.searchParams.set("variant", "B");
+        history.replaceState(null, "", url);
+      }
+      render();
+    </script>
+  </body>
+</html>

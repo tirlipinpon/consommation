@@ -1,40 +1,35 @@
-﻿# Progress — /ship-ticket CONSO-35
+﻿# Progress — /ship-ticket CONSO-130 (tarif modèle)
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-11 11:40
+Dernière mise à jour — 2026-12-15 14:22
 
 ## Étapes prévues
 
-- [x] Choisir le ticket (CONSO-35)
-- [x] grill-with-docs — ADR 0013 + glossaire
-- [x] to-spec — CONSO-35
-- [x] to-tickets — CONSO-75 → CONSO-76
-- [x] prototype A/B/C
-- [x] STOP validation variante — **B**
-- [x] /impeccable sur variante B
-- [x] implement-spec + PR #55
-- [x] code-review (ship)
-- [ ] Merge develop + vérif browser
-- [ ] Jira Terminé
+- [x] Trancher décisions tarif modèle (grill + ADR 0022 + glossaire Tarif modèle)
+- [x] Spec + résumé parcours (GitHub #79)
+- [x] Tranches Jira : CONSO-139 Data → CONSO-140 Edge → CONSO-141 FE
+- [x] Prototype Tokens A + tri colonnes (validé)
+- [x] /impeccable sur variante A
+- [x] implement-spec + TDD (branche feature/conso-130-tarif-modele)
+- [ ] Revue + PR develop + CI
+- [ ] Merge develop
+- [ ] Vérif browser / admin Tokens
+- [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 9–10 — merge PR #55 puis vérif browser du slot Économies.
+Étape 8–9/11 — PR / merge develop.
 
 ## Dernier résultat utile
 
-PR https://github.com/tirlipinpon/consommation/pull/55 (base develop, smoke vert). Module `coach-economies` + slot ticks B.
+Variante A + tri ; table `coach_ai_model_rates` poussée ; Edges `admin-ai-rates` + `coach-propose` déployées ; UI Tokens branchée ; tests Socle verts.
 
 ## Prochaine action
 
-Merger, puis parcours browser 0/7 et 7/7.
+Push + PR `--base develop` → CI smoke → merge → vérif Tokens.
 
 ## Blocages
 
 Aucun
-
-## Clés Jira touchées
-
-CONSO-35, CONSO-8, CONSO-75, CONSO-76

@@ -1,6 +1,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CATALOGUE_IDS, filterProposeIds } from "./catalogue.ts";
+import {
+  ENVIE_PROPOSE_FEATURE,
+  assertToolsAllowed,
+  fallbackEnvieFeature,
+  parseModelIdsJson,
+  renderUserTemplate,
+  resolveFeatureConfig,
+  runOpenAiChatCompletion,
+  shapeCallLogRow,
+  type ResolvedFeature,
+} from "./socle.ts";
+import { ratesForCostEstimate } from "./model-rates.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -79,54 +91,216 @@ function parseSummary(raw: unknown): { ok: true; value: Summary } | { ok: false;
   return { ok: true, value };
 }
 
-async function callOpenAi(summary: Summary): Promise<string[]> {
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("OPENAI_API_KEY missing");
-  const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+async function loadEnvieFeature(admin: ReturnType<typeof createClient>): Promise<ResolvedFeature> {
+  const modelEnv = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+  const { data: features, error: fErr } = await admin
+    .from("coach_ai_feature_config")
+    .select(
+      "feature_key, kind, model, max_output_tokens, timeout_ms, tools_allowlist, active_prompt_version, active",
+    )
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE);
+  if (fErr || !features?.length) {
+    console.error("feature_config load", fErr);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  const { data: prompts, error: pErr } = await admin
+    .from("coach_ai_prompt_versions")
+    .select("feature_key, version, system_text, user_template")
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE);
+  if (pErr) {
+    console.error("prompt_versions load", pErr);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  const resolved = resolveFeatureConfig({
+    features,
+    prompts: prompts || [],
+    featureKey: ENVIE_PROPOSE_FEATURE,
+  });
+  if (!resolved.ok) {
+    console.error("resolveFeatureConfig", resolved.error);
+    return fallbackEnvieFeature(modelEnv);
+  }
+  // Modèle = registre feature ; OPENAI_MODEL seulement si fallback (tables absentes).
+  void modelEnv;
+  return resolved.value;
+}
+
+async function recordCallLog(
+  admin: ReturnType<typeof createClient>,
+  row: ReturnType<typeof shapeCallLogRow>,
+) {
+  const { error } = await admin.from("coach_ai_call_log").insert(row);
+  if (error) console.error("call_log insert", error);
+}
+
+/** Compte les réussites du jour. Repli sur l’ancien drapeau si la migration n’est pas là. */
+async function readEnvieQuota(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  substance: string,
+  localDate: string,
+): Promise<{ max: number; count: number; legacy: boolean }> {
+  const maxQuery = await admin
+    .from("coach_ai_feature_config")
+    .select("quota_max")
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .maybeSingle();
+  if (maxQuery.error) {
+    const legacy = await admin
+      .from("coach_ai_quota")
+      .select("user_id")
+      .eq("user_id", userId)
+      .eq("substance", substance)
+      .eq("local_date", localDate)
+      .maybeSingle();
+    return { max: 1, count: legacy.data ? 1 : 0, legacy: true };
+  }
+  const max = maxQuery.data?.quota_max == null ? 1 : Number(maxQuery.data.quota_max);
+  const row = await admin
+    .from("coach_ai_quota")
+    .select("success_count")
+    .eq("user_id", userId)
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .eq("scope_key", substance)
+    .eq("window_key", localDate)
+    .maybeSingle();
+  if (row.error) {
+    const legacy = await admin
+      .from("coach_ai_quota")
+      .select("user_id")
+      .eq("user_id", userId)
+      .eq("substance", substance)
+      .eq("local_date", localDate)
+      .maybeSingle();
+    return { max: 1, count: legacy.data ? 1 : 0, legacy: true };
+  }
+  return { max, count: row.data?.success_count ?? 0, legacy: false };
+}
+
+async function markEnvieSuccess(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  substance: string,
+  localDate: string,
+  previousCount: number,
+  legacy: boolean,
+) {
+  if (legacy) {
+    const { error } = await admin.from("coach_ai_quota").insert({
+      user_id: userId,
+      substance,
+      local_date: localDate,
+    });
+    if (error) console.error("quota insert", error);
+    return;
+  }
+  if (previousCount <= 0) {
+    const { error } = await admin.from("coach_ai_quota").insert({
+      user_id: userId,
+      substance,
+      local_date: localDate,
+      feature_key: ENVIE_PROPOSE_FEATURE,
+      scope_key: substance,
+      window_key: localDate,
+      success_count: 1,
+    });
+    if (error) console.error("quota insert", error);
+    return;
+  }
+  const { error } = await admin
+    .from("coach_ai_quota")
+    .update({ success_count: previousCount + 1 })
+    .eq("user_id", userId)
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .eq("scope_key", substance)
+    .eq("window_key", localDate);
+  if (error) console.error("quota update", error);
+}
+
+type GenerationResult =
+  | {
+    ok: true;
+    ids: string[];
+    tokensIn: number | null;
+    tokensOut: number | null;
+    model: string;
+    promptVersion: string;
+    durationMs: number;
+  }
+  | {
+    ok: false;
+    error: "provider_error" | "invalid_json" | "timeout";
+    tokensIn: number | null;
+    tokensOut: number | null;
+    model: string;
+    promptVersion: string;
+    durationMs: number;
+  };
+
+async function runEnvieGeneration(
+  summary: Summary,
+  feature: ResolvedFeature,
+): Promise<GenerationResult> {
   const allowed = summary.idsCatalogueAutorises.filter((id) =>
     (CATALOGUE_IDS as readonly string[]).includes(id),
   );
-  const prompt = [
-    "Tu aides quelqu'un qui a une envie de consommer.",
-    "Réponds UNIQUEMENT avec un JSON: {\"ids\":[...]} contenant 1 à 3 ids choisis STRICTEMENT dans cette liste:",
-    JSON.stringify(allowed),
-    `Substance: ${summary.substance}`,
-    summary.mode ? `Mode: ${summary.mode}` : "",
-    `Texte envie: ${summary.texteEnvieValide}`,
-    "Pas de texte libre. Pas d'ids hors liste.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  // tools_allowlist vide : une « instruction » dans le texte n’élargit jamais les outils.
+  const toolsGate = assertToolsAllowed([], feature.toolsAllowlist);
+  if (!toolsGate.ok) {
+    throw new Error(toolsGate.error);
+  }
 
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "Tu renvoies uniquement des IDs catalogue JSON." },
-        { role: "user", content: prompt },
-      ],
-    }),
+  const userPrompt = renderUserTemplate(feature.prompt.userTemplate, {
+    allowedIds: allowed,
+    substance: summary.substance,
+    mode: summary.mode,
+    texteEnvieValide: summary.texteEnvieValide,
   });
-  if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`openai_${resp.status}:${text.slice(0, 200)}`);
+
+  const chat = await runOpenAiChatCompletion({
+    apiKey: Deno.env.get("OPENAI_API_KEY") || "",
+    model: feature.model,
+    maxOutputTokens: feature.maxOutputTokens,
+    timeoutMs: feature.timeoutMs,
+    messages: [
+      { role: "system", content: feature.prompt.systemText },
+      { role: "user", content: userPrompt },
+    ],
+  });
+
+  if (!chat.ok) {
+    return {
+      ok: false,
+      error: chat.error === "timeout" ? "timeout" : "provider_error",
+      tokensIn: null,
+      tokensOut: null,
+      model: feature.model,
+      promptVersion: feature.prompt.version,
+      durationMs: chat.durationMs,
+    };
   }
-  const data = await resp.json();
-  const content = data?.choices?.[0]?.message?.content || "{}";
-  let parsed: { ids?: unknown };
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = {};
+
+  const parsed = parseModelIdsJson(chat.content || "{}");
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: "invalid_json",
+      tokensIn: chat.tokensIn,
+      tokensOut: chat.tokensOut,
+      model: feature.model,
+      promptVersion: feature.prompt.version,
+      durationMs: chat.durationMs,
+    };
   }
-  return asStringArray(parsed.ids);
+  return {
+    ok: true,
+    ids: parsed.ids,
+    tokensIn: chat.tokensIn,
+    tokensOut: chat.tokensOut,
+    model: feature.model,
+    promptVersion: feature.prompt.version,
+    durationMs: chat.durationMs,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -184,31 +358,100 @@ Deno.serve(async (req) => {
     return json(200, { ids: idemRow.response_ids });
   }
 
-  const { data: quotaRow } = await admin
-    .from("coach_ai_quota")
-    .select("user_id")
-    .eq("user_id", userId)
-    .eq("substance", summary.substance)
-    .eq("local_date", summary.localDate)
-    .maybeSingle();
-  if (quotaRow) {
+  const feature = await loadEnvieFeature(admin);
+  const costRates = await ratesForCostEstimate({
+    admin,
+    userId,
+    model: feature.model,
+    apiKey: Deno.env.get("OPENAI_API_KEY") || "",
+  });
+  const quota = await readEnvieQuota(
+    admin,
+    userId,
+    summary.substance,
+    summary.localDate,
+  );
+  if (quota.count >= quota.max) {
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: feature.model,
+        promptVersion: feature.prompt.version,
+        tokensIn: 0,
+        tokensOut: 0,
+        status: "quota_exhausted",
+        durationMs: null,
+        rates: { in: costRates.in, out: costRates.out },
+      }),
+    );
     return json(429, { error: "quota_exhausted", ids: [] });
   }
-
-  let candidates: string[];
+  let gen: GenerationResult;
   try {
-    candidates = await callOpenAi(summary);
+    gen = await runEnvieGeneration(summary, feature);
   } catch (err) {
-    console.error("openai", err);
+    console.error("generation", err);
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: feature.model,
+        promptVersion: feature.prompt.version,
+        status: "provider_error",
+        durationMs: null,
+        rates: { in: costRates.in, out: costRates.out },
+      }),
+    );
+    return json(502, { error: "provider_error" });
+  }
+
+  if (!gen.ok) {
+    await recordCallLog(
+      admin,
+      shapeCallLogRow({
+        userId,
+        featureKey: ENVIE_PROPOSE_FEATURE,
+        kind: "generation",
+        model: gen.model,
+        promptVersion: gen.promptVersion,
+        tokensIn: gen.tokensIn,
+        tokensOut: gen.tokensOut,
+        durationMs: gen.durationMs,
+        status: gen.error,
+        rates: { in: costRates.in, out: costRates.out },
+      }),
+    );
+    // Client contract: technical failures → 502 provider_error (repli catalogue).
     return json(502, { error: "provider_error" });
   }
 
   const ids = filterProposeIds({
-    candidates,
+    candidates: gen.ids,
     allowedCatalogueIds: summary.idsCatalogueAutorises,
     persoIds: summary.idsListePerso,
     max: 3,
   });
+
+  await recordCallLog(
+    admin,
+    shapeCallLogRow({
+      userId,
+      featureKey: ENVIE_PROPOSE_FEATURE,
+      kind: "generation",
+      model: gen.model,
+      promptVersion: gen.promptVersion,
+      tokensIn: gen.tokensIn,
+      tokensOut: gen.tokensOut,
+      durationMs: gen.durationMs,
+      status: "success",
+      rates: { in: costRates.in, out: costRates.out },
+    }),
+  );
 
   const { error: idemErr } = await admin.from("coach_ai_idempotency").insert({
     user_id: userId,
@@ -220,15 +463,14 @@ Deno.serve(async (req) => {
     return json(500, { error: "idempotency_store_failed" });
   }
 
-  const { error: quotaErr } = await admin.from("coach_ai_quota").insert({
-    user_id: userId,
-    substance: summary.substance,
-    local_date: summary.localDate,
-  });
-  if (quotaErr) {
-    console.error("quota insert", quotaErr);
-    // response already idempotent; still return ids
-  }
+  await markEnvieSuccess(
+    admin,
+    userId,
+    summary.substance,
+    summary.localDate,
+    quota.count,
+    quota.legacy,
+  );
 
   return json(200, { ids });
 });

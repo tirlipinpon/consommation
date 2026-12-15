@@ -19,6 +19,7 @@ jobs:
           missing=0
           for path in \
             index.html \
+            admin.html \
             log.html \
             sw.js \
             manifest.webmanifest \
@@ -32,6 +33,8 @@ jobs:
             vendor/qrcode.min.js \
             vendor/supabase.min.js \
             js/auth.js \
+            js/admin-app.js \
+            js/compte-admin.js \
             js/sync.js \
             js/supabase-config.js \
             js/supabase-client.js \

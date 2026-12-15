@@ -11,6 +11,7 @@ import {
 } from './coach-collection.js';
 import {
   COACH_ESSAI_FIN_STORE,
+  COACH_ESSAI_STORE,
   COACH_RAPPEL_STORE,
   COACH_RETOUR_STORE,
   openConsommationDb,
@@ -35,6 +36,21 @@ const VERDICT_SET = new Set(Object.keys(VERDICT_LABELS));
  * @property {string} [actionId]
  * @property {string} [planId]
  * @property {string} [envieId]
+ * @property {string} [essaiId]
+ * @property {string} [propositionId]
+ * @property {string} [substance]
+ * @property {string} [localDate]
+ * @property {number} updatedAt
+ */
+
+/**
+ * @typedef {object} CoachEssai
+ * @property {string} id
+ * @property {string} envieId
+ * @property {string} actionId
+ * @property {string} [propositionId]
+ * @property {string} [substance]
+ * @property {string} [localDate]
  * @property {number} updatedAt
  */
 
@@ -65,6 +81,7 @@ export const MAX_RAPPELS = 3;
  * @property {string} id
  * @property {string} actionId
  * @property {string} [envieId]
+ * @property {string} [essaiId]
  * @property {number} endsAt
  * @property {EssaiFinStatus} status
  * @property {boolean} [pushRequested]
@@ -75,6 +92,7 @@ export const MAX_RAPPELS = 3;
 const P_RETOUR = 'coach-retour-pending-deletes';
 const P_RAPPEL = 'coach-rappel-pending-deletes';
 const P_ESSAI_FIN = 'coach-essai-fin-pending-deletes';
+const P_ESSAI = 'coach-essai-pending-deletes';
 const ESSAI_FIN_STATUS = new Set(['active', 'cancelled', 'consumed']);
 
 export function newCoachId() {
@@ -85,6 +103,9 @@ export function newCoachId() {
 }
 
 export function createMemoryRetourStore() {
+  return createMemoryCollectionStore();
+}
+export function createMemoryEssaiStore() {
   return createMemoryCollectionStore();
 }
 export function createMemoryRappelStore() {
@@ -126,6 +147,9 @@ function idbStore(name) {
 export function createIdbRetourStore() {
   return idbStore(COACH_RETOUR_STORE);
 }
+export function createIdbEssaiStore() {
+  return idbStore(COACH_ESSAI_STORE);
+}
 export function createIdbRappelStore() {
   return idbStore(COACH_RAPPEL_STORE);
 }
@@ -141,6 +165,10 @@ export function createIdbEssaiFinStore() {
  *   actionId?: string,
  *   planId?: string,
  *   envieId?: string,
+ *   essaiId?: string,
+ *   propositionId?: string,
+ *   substance?: string,
+ *   localDate?: string,
  *   id?: string,
  * }} input
  */
@@ -171,7 +199,102 @@ export async function upsertRetour(store, input, now = Date.now()) {
   if (actionId) row.actionId = actionId;
   if (input.planId) row.planId = input.planId;
   if (input.envieId) row.envieId = input.envieId;
+  if (input.essaiId) row.essaiId = String(input.essaiId);
+  if (input.propositionId) row.propositionId = String(input.propositionId);
+  if (input.substance) row.substance = String(input.substance);
+  if (input.localDate) row.localDate = String(input.localDate);
   return store.put(row);
+}
+
+/**
+ * Essai enregistré au choix de l’action. Le résultat n’est pas stocké.
+ * @param {ReturnType<typeof createMemoryEssaiStore>} store
+ * @param {{
+ *   envieId: string,
+ *   actionId: string,
+ *   propositionId?: string,
+ *   substance?: string,
+ *   localDate?: string,
+ *   id?: string,
+ * }} input
+ */
+export async function startEssai(store, input, now = Date.now()) {
+  const envieId = input.envieId != null ? String(input.envieId) : '';
+  const actionId = input.actionId != null ? String(input.actionId) : '';
+  if (!envieId) throw new Error('envieId requis');
+  if (!actionId) throw new Error('actionId requis');
+  /** @type {CoachEssai} */
+  const row = {
+    id: input.id || newCoachId(),
+    envieId,
+    actionId,
+    updatedAt: now,
+  };
+  if (input.propositionId) row.propositionId = String(input.propositionId);
+  if (input.substance) row.substance = String(input.substance);
+  if (input.localDate) row.localDate = String(input.localDate);
+  return store.put(row);
+}
+
+/**
+ * @param {string} essaiId
+ * @param {Array<{ essaiId?: string, verdict?: string, updatedAt?: number }>} retours
+ * @returns {'inconnu'|RetourVerdict}
+ */
+export function resultatEssai(essaiId, retours) {
+  const id = String(essaiId || '');
+  const hits = (retours || []).filter(
+    (r) => r && r.essaiId === id && VERDICT_SET.has(String(r.verdict || '')),
+  );
+  if (!hits.length) return 'inconnu';
+  hits.sort((a, b) => Number(a.updatedAt || 0) - Number(b.updatedAt || 0));
+  return /** @type {RetourVerdict} */ (hits[hits.length - 1].verdict);
+}
+
+/**
+ * Un seul retour par essai : le second dépôt met à jour la même ligne.
+ * @param {ReturnType<typeof createMemoryRetourStore>} retourStore
+ * @param {CoachEssai} essai
+ * @param {{ verdict: string }} input
+ */
+export async function deposerRetourEssai(retourStore, essai, input, now = Date.now()) {
+  if (!essai?.id) throw new Error('essai requis');
+  const existing = (await retourStore.list()).find((r) => r.essaiId === essai.id);
+  return upsertRetour(
+    retourStore,
+    {
+      ...(existing?.id ? { id: existing.id } : {}),
+      verdict: input.verdict,
+      actionId: essai.actionId,
+      envieId: essai.envieId,
+      essaiId: essai.id,
+      ...(essai.propositionId ? { propositionId: essai.propositionId } : {}),
+      ...(essai.substance ? { substance: essai.substance } : {}),
+      ...(essai.localDate ? { localDate: essai.localDate } : {}),
+    },
+    now,
+  );
+}
+
+/**
+ * Reprise : l’id connu d’abord, sinon le dernier essai de la même envie et de la même action.
+ * @param {CoachEssai[]} essais
+ * @param {{ essaiId?: string, envieId?: string, actionId?: string }} query
+ * @returns {CoachEssai | null}
+ */
+export function retrouverEssai(essais, query) {
+  const rows = essais || [];
+  if (query?.essaiId) {
+    const hit = rows.find((e) => e.id === query.essaiId);
+    if (hit) return hit;
+  }
+  const envieId = query?.envieId ? String(query.envieId) : '';
+  const actionId = query?.actionId ? String(query.actionId) : '';
+  if (!envieId || !actionId) return null;
+  const matches = rows.filter((e) => e.envieId === envieId && e.actionId === actionId);
+  if (!matches.length) return null;
+  matches.sort((a, b) => Number(a.updatedAt || 0) - Number(b.updatedAt || 0));
+  return matches[matches.length - 1];
 }
 
 /**
@@ -286,6 +409,7 @@ export async function acknowledgeRappel(store, id, localDate, now = Date.now()) 
  *   actionId: string,
  *   endsAt: number,
  *   envieId?: string,
+ *   essaiId?: string,
  *   pushRequested?: boolean,
  *   id?: string,
  * }} input
@@ -304,6 +428,7 @@ export async function createFinEssaiRappel(store, input, now = Date.now()) {
     updatedAt: now,
   };
   if (input.envieId) row.envieId = String(input.envieId);
+  if (input.essaiId) row.essaiId = String(input.essaiId);
   if (input.pushRequested) row.pushRequested = true;
   return store.put(row);
 }
@@ -364,14 +489,21 @@ export async function cancelActiveFinEssaiRappels(store, now = Date.now()) {
   return out;
 }
 
+export const syncEssais = syncCollection;
 export const syncRetours = syncCollection;
 export const syncRappels = syncCollection;
 export const syncEssaiFinRappels = syncCollection;
 
-export function followupForExport(retours, rappels, essaiFin = []) {
-  return { retours, rappels, essaiFinRappels: essaiFin };
+export function followupForExport(retours, rappels, essaiFin = [], essais = []) {
+  return { retours, rappels, essaiFinRappels: essaiFin, essais };
 }
 
+export function takeEssaiPending() {
+  return readPendingDeletes(P_ESSAI);
+}
+export function clearEssaiPending() {
+  writePendingDeletes(P_ESSAI, []);
+}
 export function takeRetourPending() {
   return readPendingDeletes(P_RETOUR);
 }
@@ -391,6 +523,10 @@ export function clearEssaiFinPending() {
   writePendingDeletes(P_ESSAI_FIN, []);
 }
 
+export async function deleteEssaiTracking(store, id) {
+  await store.remove(id);
+  queuePendingDelete(P_ESSAI, id);
+}
 export async function deleteRetourTracking(store, id) {
   await store.remove(id);
   queuePendingDelete(P_RETOUR, id);

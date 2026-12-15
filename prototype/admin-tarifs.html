@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a3a32" />
+    <title>PROTOTYPE — Tarifs modèle (CONSO-130)</title>
+    <!--
+      Three variants of Tokens « Tarif modèle » (table + refresh), switchable via ?variant=,
+      throwaway copy of admin Tokens — live admin.html untouched. In-memory only.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <style>
+      .proto-banner {
+        background: #1a120c;
+        color: #f7f3ea;
+        text-align: center;
+        font-size: 0.85rem;
+        padding: 0.55rem 1rem;
+      }
+      .proto-state {
+        margin: 0.75rem 0 0;
+        font-family: ui-monospace, monospace;
+        font-size: 0.78rem;
+        white-space: pre-wrap;
+        color: var(--ink-soft);
+      }
+      .proto-switch {
+        position: fixed;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: #111;
+        color: #fff;
+        border-radius: 999px;
+        padding: 0.35rem;
+        z-index: 20;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      }
+      .proto-switch button {
+        background: transparent;
+        color: #fff;
+        border: 0;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        font-size: 1.1rem;
+        cursor: pointer;
+      }
+      .proto-switch button:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .proto-switch span {
+        min-width: 14rem;
+        text-align: center;
+        font-size: 0.85rem;
+      }
+      body {
+        padding-bottom: 5rem;
+      }
+      .quiet {
+        color: var(--ink-soft);
+        margin: 0.35rem 0 0;
+      }
+      .status-ok {
+        color: var(--below, #2f6b4f);
+      }
+      .status-err {
+        color: var(--err, #9b2c2c);
+      }
+
+      /* A — toolbar then rates table above journal */
+      .a-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: end;
+        margin: 0 0 1rem;
+      }
+      .a-toolbar label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+        flex: 1 1 12rem;
+      }
+      .a-toolbar select {
+        font: inherit;
+        padding: 0.55rem 0.65rem;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .a-rates th.sortable {
+        padding: 0;
+        vertical-align: bottom;
+      }
+      .a-rates th.sortable button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        width: 100%;
+        margin: 0;
+        padding: 0.55rem 0.35rem;
+        border: 0;
+        background: transparent;
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 0.85rem;
+        text-align: left;
+        cursor: pointer;
+        border-radius: 8px;
+      }
+      .a-rates th.sortable button:hover,
+      .a-rates th.sortable button:focus-visible {
+        color: var(--ink);
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .a-rates th.sortable button[aria-sort="ascending"],
+      .a-rates th.sortable button[aria-sort="descending"] {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .a-rates .sort-ind {
+        font-size: 0.7rem;
+        opacity: 0.55;
+        font-variant-numeric: tabular-nums;
+      }
+      .a-rates td {
+        font-variant-numeric: tabular-nums;
+      }
+      .a-rates td:nth-child(2),
+      .a-rates td:nth-child(3),
+      .a-rates td:nth-child(4) {
+        text-align: right;
+      }
+      .a-rates th.sortable:nth-child(2) button,
+      .a-rates th.sortable:nth-child(3) button,
+      .a-rates th.sortable:nth-child(4) button {
+        justify-content: flex-end;
+        text-align: right;
+      }
+      .a-section {
+        margin-bottom: 1.5rem;
+      }
+      .a-section > h2 {
+        margin: 0 0 0.35rem;
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+      }
+
+      /* B — rates as stacked bands ; refresh sits in each band */
+      .band {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.35rem 1rem;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--line);
+        align-items: center;
+      }
+      .band h3 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+      }
+      .band .meta {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+      }
+      .band .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        align-items: stretch;
+      }
+      .b-add {
+        margin: 1rem 0 1.5rem;
+        padding: 1rem 0 0;
+        border-top: 1px dashed var(--line);
+      }
+      .b-add label {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+        margin-bottom: 0.35rem;
+      }
+      .b-add .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .b-add select {
+        flex: 1 1 10rem;
+        font: inherit;
+        padding: 0.55rem 0.65rem;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+      }
+
+      /* C — refresh form hero first ; chips for models ; rates as dl */
+      .c-hero {
+        margin: 0 0 1.5rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .c-hero h2 {
+        margin: 0 0 0.35rem;
+        font-family: var(--font-display);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.75rem 0 1rem;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 0.4rem 0.85rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--on-ink);
+        border-color: var(--ink);
+      }
+      .c-rates {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0 0 1.5rem;
+      }
+      .c-rate {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.15rem 1rem;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .c-rate dt {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 700;
+      }
+      .c-rate .nums {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .c-journal-title {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 1rem;
+        color: var(--ink-soft);
+        font-weight: 400;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="proto-banner">
+      PROTOTYPE jetable — CONSO-130 — tarifs en mémoire, pas le carnet
+    </p>
+    <main class="app admin-app">
+      <header class="app-header">
+        <p class="muted admin-back"><a href="../admin.html">← Admin réel</a></p>
+        <h1 class="brand admin-brand">Outils admin</h1>
+        <p class="muted">Surface opérateur · hors parcours carnet</p>
+      </header>
+      <div class="admin-tabs" role="tablist" aria-label="Sections outils">
+        <button type="button" class="admin-tab" disabled>Démo</button>
+        <button type="button" class="admin-tab" disabled>Push</button>
+        <button type="button" class="admin-tab" aria-selected="true">Tokens</button>
+        <button type="button" class="admin-tab" disabled>IA</button>
+        <button type="button" class="admin-tab" disabled>Opt-in</button>
+      </div>
+      <section class="section admin-panel" id="host" aria-label="Tarifs modèle"></section>
+      <pre class="proto-state" id="state"></pre>
+    </main>
+    <div class="proto-switch" role="toolbar" aria-label="Variante du prototype">
+      <button type="button" id="prev" aria-label="Variante précédente">←</button>
+      <span id="vlabel">A</span>
+      <button type="button" id="next" aria-label="Variante suivante">→</button>
+    </div>
+    <script>
+      const NAMES = {
+        A: "A (Tableau + barre)",
+        B: "B (Bandes par modèle)",
+        C: "C (Refresh d’abord)",
+      };
+      const ORDER = ["A", "B", "C"];
+
+      /** Illustration — modèles candidats (features actives). */
+      const candidates = ["gpt-4o-mini", "gpt-4o", "o4-mini"];
+
+      /** In-memory Tarif modèle rows (not product data). */
+      let rates = [
+        {
+          model: "gpt-4o-mini",
+          inPerM: 0.15,
+          outPerM: 0.6,
+          rateDate: "2026-12-15",
+        },
+      ];
+      let selected = "gpt-4o-mini";
+      let status = { kind: "idle", text: "Prêt." };
+      let busy = false;
+      /** Sort for variant A table (asc/desc). */
+      let sortKey = "model";
+      let sortDir = "asc";
+
+      function money(n) {
+        return (
+          n.toLocaleString("fr-FR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 4,
+          }) + " $"
+        );
+      }
+
+      function variant() {
+        const v = new URLSearchParams(location.search).get("variant");
+        return ORDER.includes(v) ? v : "A";
+      }
+
+      function setVariant(v) {
+        const url = new URL(location.href);
+        url.searchParams.set("variant", v);
+        history.replaceState(null, "", url);
+        render();
+      }
+
+      function cycle(delta) {
+        const i = ORDER.indexOf(variant());
+        setVariant(ORDER[(i + delta + ORDER.length) % ORDER.length]);
+      }
+
+      function selectorModels() {
+        return [...new Set([...candidates, ...rates.map((r) => r.model)])].sort();
+      }
+
+      function fakeRefresh(model) {
+        if (busy) return;
+        busy = true;
+        status = { kind: "idle", text: "Demande model_pricing…" };
+        render();
+        setTimeout(() => {
+          const fail = Math.random() < 0.25;
+          if (fail) {
+            status = {
+              kind: "err",
+              text: "Échec — tarif inchangé (réponse absurde ou hors ligne).",
+            };
+          } else {
+            const inn = +(0.1 + Math.random() * 0.4).toFixed(3);
+            const out = +(0.4 + Math.random() * 1.2).toFixed(3);
+            const today = "2026-12-15";
+            const i = rates.findIndex((r) => r.model === model);
+            const row = { model, inPerM: inn, outPerM: out, rateDate: today };
+            if (i >= 0) rates[i] = row;
+            else rates.push(row);
+            status = {
+              kind: "ok",
+              text: "OK — " + model + " · " + money(inn) + " in / " + money(out) + " out · " + today + " UTC",
+            };
+          }
+          busy = false;
+          render();
+        }, 450);
+      }
+
+      function journalStub() {
+        return `
+          <h2 class="c-journal-title">Journal (existant)</h2>
+          <p class="quiet">Plafonds / coûts estimés — inchangé dans ce proto.</p>
+          <div class="admin-quota-scroll">
+            <table class="admin-quota-table">
+              <thead>
+                <tr>
+                  <th>Fonction</th>
+                  <th>Fenêtre</th>
+                  <th>Réussites</th>
+                  <th>Coût estimé</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Envies</td>
+                  <td>Aujourd’hui</td>
+                  <td>14</td>
+                  <td>0,18 $</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      function statusEl() {
+        const cls =
+          status.kind === "ok"
+            ? "status-ok"
+            : status.kind === "err"
+              ? "status-err"
+              : "quiet";
+        return `<p class="${cls}" role="status" id="refresh-status">${status.text}</p>`;
+      }
+
+      function sortedRates() {
+        const mul = sortDir === "asc" ? 1 : -1;
+        return [...rates].sort((a, b) => {
+          let cmp = 0;
+          if (sortKey === "model" || sortKey === "rateDate") {
+            cmp = String(a[sortKey]).localeCompare(String(b[sortKey]), "fr");
+          } else {
+            cmp = Number(a[sortKey]) - Number(b[sortKey]);
+          }
+          return cmp * mul;
+        });
+      }
+
+      function sortAria(key) {
+        if (sortKey !== key) return "none";
+        return sortDir === "asc" ? "ascending" : "descending";
+      }
+
+      function sortInd(key) {
+        if (sortKey !== key) return "↕";
+        return sortDir === "asc" ? "↑" : "↓";
+      }
+
+      function toggleSort(key) {
+        if (sortKey === key) sortDir = sortDir === "asc" ? "desc" : "asc";
+        else {
+          sortKey = key;
+          sortDir = key === "model" || key === "rateDate" ? "asc" : "desc";
+        }
+        render();
+      }
+
+      function ratesTable() {
+        if (!rates.length) {
+          return `<p class="quiet">Aucun Tarif modèle stocké — bootstrap figé jusqu’au premier refresh.</p>`;
+        }
+        const rows = sortedRates()
+          .map(
+            (r) => `<tr>
+              <td><code>${r.model}</code></td>
+              <td>${money(r.inPerM)}</td>
+              <td>${money(r.outPerM)}</td>
+              <td>${r.rateDate} UTC</td>
+            </tr>`,
+          )
+          .join("");
+        const cols = [
+          ["model", "Modèle"],
+          ["inPerM", "In / 1M"],
+          ["outPerM", "Out / 1M"],
+          ["rateDate", "Date"],
+        ];
+        const heads = cols
+          .map(
+            ([key, label]) => `<th scope="col" class="sortable">
+              <button type="button" data-sort="${key}" aria-sort="${sortAria(key)}">
+                ${label}<span class="sort-ind" aria-hidden="true">${sortInd(key)}</span>
+              </button>
+            </th>`,
+          )
+          .join("");
+        return `<div class="admin-quota-scroll">
+          <table class="admin-quota-table a-rates">
+            <caption class="visually-hidden">Tarifs modèle stockés, colonnes triables</caption>
+            <thead><tr>${heads}</tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+      }
+
+      function selectHtml(id) {
+        const opts = selectorModels()
+          .map(
+            (m) =>
+              `<option value="${m}" ${m === selected ? "selected" : ""}>${m}</option>`,
+          )
+          .join("");
+        return `<select id="${id}">${opts}</select>`;
+      }
+
+      function VariantA() {
+        return `
+          <div class="a-section">
+            <h2>Tarifs modèle</h2>
+            <p class="quiet">Barème du journal · un clic force une demande. Colonnes triables.</p>
+            <div class="a-toolbar">
+              <label>Modèle ${selectHtml("sel-a")}</label>
+              <button type="button" class="btn btn-primary" id="btn-a" ${busy ? "disabled" : ""}>
+                ${busy ? "Rafraîchissement…" : "Rafraîchir les tarifs"}
+              </button>
+            </div>
+            ${statusEl()}
+            ${ratesTable()}
+          </div>
+          ${journalStub()}`;
+      }
+
+      function VariantB() {
+        const bands = rates.length
+          ? rates
+              .map(
+                (r) => `<div class="band">
+                  <div>
+                    <h3>${r.model}</h3>
+                    <p class="meta">${money(r.inPerM)} in · ${money(r.outPerM)} out · ${r.rateDate} UTC</p>
+                  </div>
+                  <div class="actions">
+                    <button type="button" class="btn" data-refresh="${r.model}" ${busy ? "disabled" : ""}>
+                      Rafraîchir
+                    </button>
+                  </div>
+                </div>`,
+              )
+              .join("")
+          : `<p class="quiet">Aucun tarif — utilise le formulaire ci-dessous.</p>`;
+        return `
+          <h2>Tarifs modèle</h2>
+          <p class="quiet">Une bande par modèle stocké · refresh inline.</p>
+          ${bands}
+          <div class="b-add">
+            <label for="sel-b">Autre modèle (candidats Socle)</label>
+            <div class="row">
+              ${selectHtml("sel-b")}
+              <button type="button" class="btn btn-primary" id="btn-b" ${busy ? "disabled" : ""}>
+                Rafraîchir les tarifs
+              </button>
+            </div>
+          </div>
+          ${statusEl()}
+          ${journalStub()}`;
+      }
+
+      function VariantC() {
+        const chips = selectorModels()
+          .map(
+            (m) =>
+              `<button type="button" class="chip" data-chip="${m}" aria-pressed="${m === selected}">${m}</button>`,
+          )
+          .join("");
+        const dl = rates.length
+          ? `<div class="c-rates">${rates
+              .map(
+                (r) => `<div class="c-rate">
+                  <dt>${r.model}</dt>
+                  <div class="nums">${money(r.inPerM)} / ${money(r.outPerM)}</div>
+                  <dd class="quiet" style="grid-column:1/-1;margin:0">${r.rateDate} UTC</dd>
+                </div>`,
+              )
+              .join("")}</div>`
+          : `<p class="quiet">Aucun Tarif modèle — le bootstrap reste actif.</p>`;
+        return `
+          <div class="c-hero">
+            <h2>Rafraîchir un tarif</h2>
+            <p class="quiet">Choisis un modèle, puis force une demande model_pricing.</p>
+            <div class="chips" role="group" aria-label="Modèles">${chips}</div>
+            <button type="button" class="btn btn-primary" id="btn-c" ${busy ? "disabled" : ""}>
+              Rafraîchir les tarifs
+            </button>
+            ${statusEl()}
+          </div>
+          <h2>En stock</h2>
+          ${dl}
+          ${journalStub()}`;
+      }
+
+      function bindCommon() {
+        const selA = document.getElementById("sel-a");
+        if (selA) {
+          selA.addEventListener("change", () => {
+            selected = selA.value;
+            dump();
+          });
+        }
+        const selB = document.getElementById("sel-b");
+        if (selB) {
+          selB.addEventListener("change", () => {
+            selected = selB.value;
+            dump();
+          });
+        }
+        const btnA = document.getElementById("btn-a");
+        if (btnA) btnA.addEventListener("click", () => fakeRefresh(selected));
+        const btnB = document.getElementById("btn-b");
+        if (btnB) btnB.addEventListener("click", () => fakeRefresh(selected));
+        const btnC = document.getElementById("btn-c");
+        if (btnC) btnC.addEventListener("click", () => fakeRefresh(selected));
+        document.querySelectorAll("[data-refresh]").forEach((el) => {
+          el.addEventListener("click", () => {
+            selected = el.getAttribute("data-refresh");
+            fakeRefresh(selected);
+          });
+        });
+        document.querySelectorAll("[data-chip]").forEach((el) => {
+          el.addEventListener("click", () => {
+            selected = el.getAttribute("data-chip");
+            render();
+          });
+        });
+        document.querySelectorAll("[data-sort]").forEach((el) => {
+          el.addEventListener("click", () => toggleSort(el.getAttribute("data-sort")));
+        });
+      }
+
+      function dump() {
+        document.getElementById("state").textContent = JSON.stringify(
+          { variant: variant(), selected, busy, status, sortKey, sortDir, rates },
+          null,
+          2,
+        );
+      }
+
+      function render() {
+        const v = variant();
+        document.getElementById("vlabel").textContent = NAMES[v];
+        const host = document.getElementById("host");
+        host.innerHTML =
+          v === "A" ? VariantA() : v === "B" ? VariantB() : VariantC();
+        bindCommon();
+        dump();
+      }
+
+      document.getElementById("prev").addEventListener("click", () => cycle(-1));
+      document.getElementById("next").addEventListener("click", () => cycle(1));
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PROTOTYPE — Outils admin (CONSO-124)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Syne:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* PROTOTYPE throwaway — three structural variants of admin.html */
+      :root {
+        --bg0: #f3efe6;
+        --bg1: #e7e0d2;
+        --ink: #1a3a32;
+        --ink-soft: rgba(26, 58, 50, 0.62);
+        --accent: #c45c26;
+        --line: rgba(26, 58, 50, 0.12);
+        --surface: #fffaf3;
+        --err: #9b2c2c;
+        --font-display: "Syne", sans-serif;
+        --font-body: "Atkinson Hyperlegible", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font-body);
+        color: var(--ink);
+        background: linear-gradient(160deg, var(--bg0), var(--bg1));
+      }
+      .proto-banner {
+        background: #1a120c;
+        color: #f7f3ea;
+        text-align: center;
+        padding: 0.4rem 0.75rem;
+        font-size: 0.8rem;
+      }
+      .gate-bar {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .gate-bar button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: transparent;
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .gate-bar button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #f7f3ea;
+        border-color: var(--ink);
+      }
+      /* Direction C (validée + polish Operate) : colonne app ≤560px, pastilles, Syne = compteur seul */
+      #app {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 1.25rem 1.1rem 6rem;
+      }
+      h1 {
+        font-family: var(--font-display);
+        font-size: 1.65rem;
+        margin: 0 0 0.35rem;
+      }
+      h2,
+      h3 {
+        font-family: var(--font-body);
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0 0 0.5rem;
+      }
+      .muted {
+        color: var(--ink-soft);
+        margin: 0 0 1rem;
+      }
+      .btn {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        padding: 0.55rem 1.1rem;
+        border-radius: 999px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fffaf3;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .c-stat {
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.03em;
+      }
+      .c-tabs button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .state-dump {
+        margin-top: 1.5rem;
+        padding: 0.75rem;
+        border: 1px dashed var(--line);
+        font-size: 0.8rem;
+        white-space: pre-wrap;
+        background: rgba(255, 250, 243, 0.5);
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 5.5rem;
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: #f7f3ea;
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s;
+        z-index: 40;
+      }
+      .toast.show {
+        opacity: 1;
+      }
+
+      /* —— Variant A: stacked scroll —— */
+      .a-compte {
+        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .a-section {
+        padding: 1.25rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .a-section.soon {
+        opacity: 0.55;
+      }
+      .a-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .a-count {
+        font-weight: 700;
+        margin-right: 0.5rem;
+      }
+
+      /* —— Variant B: sidebar rail —— */
+      .b-shell {
+        display: grid;
+        grid-template-columns: 11rem 1fr;
+        gap: 1rem;
+        min-height: 70vh;
+      }
+      @media (max-width: 640px) {
+        .b-shell {
+          grid-template-columns: 1fr;
+        }
+        .b-nav {
+          display: flex;
+          overflow-x: auto;
+          gap: 0.35rem;
+          padding-bottom: 0.5rem;
+        }
+        .b-nav button {
+          white-space: nowrap;
+        }
+      }
+      .b-nav {
+        border-right: 1px solid var(--line);
+        padding-right: 0.75rem;
+      }
+      .b-nav button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        border: none;
+        background: transparent;
+        padding: 0.55rem 0.4rem;
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .b-nav button[aria-current="page"] {
+        background: rgba(196, 92, 38, 0.14);
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .b-nav button:disabled {
+        opacity: 0.45;
+      }
+      .b-panel h2 {
+        margin-bottom: 0.75rem;
+      }
+      .b-refus {
+        text-align: center;
+        padding: 3rem 1rem;
+      }
+
+      /* —— Variant C: top segments + focus —— */
+      .c-hero {
+        margin-bottom: 1rem;
+      }
+      .c-tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 2px solid var(--line);
+        margin-bottom: 1.25rem;
+        overflow-x: auto;
+      }
+      .c-tabs button {
+        font: inherit;
+        border: none;
+        background: transparent;
+        padding: 0.65rem 0.9rem;
+        cursor: pointer;
+        color: var(--ink-soft);
+        border-bottom: 2px solid transparent;
+        margin-bottom: -2px;
+        white-space: nowrap;
+      }
+      .c-tabs button[aria-selected="true"] {
+        color: var(--ink);
+        font-weight: 700;
+        border-bottom-color: var(--accent);
+      }
+      .c-tabs button:disabled {
+        opacity: 0.4;
+      }
+      .c-focus {
+        padding: 0.5rem 0 1.5rem;
+      }
+      .c-stat {
+        font-family: var(--font-display);
+        font-size: 2.5rem;
+        line-height: 1;
+        margin: 0.5rem 0 1rem;
+      }
+
+      .refus {
+        text-align: center;
+        padding: 3rem 1rem;
+      }
+      .refus a {
+        color: var(--accent);
+      }
+
+      /* Switcher */
+      .proto-switcher {
+        position: fixed;
+        z-index: 50;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: #111;
+        color: #fff;
+        padding: 0.4rem 0.55rem;
+        border-radius: 999px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        font-size: 0.85rem;
+      }
+      .proto-switcher button {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 50%;
+        border: none;
+        background: #333;
+        color: #fff;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .proto-switcher span {
+        min-width: 11rem;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      PROTOTYPE jetable CONSO-124 — pas de persistence métier ·
+      <code>?variant=A|B|C</code>
+    </div>
+    <div class="gate-bar" role="group" aria-label="Simuler la session">
+      <span class="muted" style="margin: 0">Session :</span>
+      <button type="button" data-gate="admin" aria-pressed="true">Admin</button>
+      <button type="button" data-gate="other" aria-pressed="false">Autre email</button>
+      <button type="button" data-gate="out" aria-pressed="false">Déconnecté</button>
+    </div>
+    <div id="app"></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="proto-switcher" role="navigation" aria-label="Variantes prototype">
+      <button type="button" id="prev-v" aria-label="Variante précédente">←</button>
+      <span id="v-label">A (Scroll empilé)</span>
+      <button type="button" id="next-v" aria-label="Variante suivante">→</button>
+    </div>
+    <script>
+      /**
+       * Three variants of Outils admin page, switchable via ?variant=
+       * A = stacked scroll · B = sidebar · C = top segments + focus
+       */
+      const VARIANT_META = {
+        A: "A (Scroll empilé)",
+        B: "B (Rail latéral)",
+        C: "C (Onglets focus)",
+      };
+      const KEYS = ["A", "B", "C"];
+
+      const state = {
+        gate: "admin", // admin | other | out
+        demoCount: 0,
+        section: "demo", // for B/C
+        pushStatus: "Pas encore activé",
+      };
+
+      function isAdmin() {
+        return state.gate === "admin";
+      }
+
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+      }
+
+      function dump() {
+        return JSON.stringify(
+          {
+            gate: state.gate,
+            isAdmin: isAdmin(),
+            demoCount: state.demoCount,
+            section: state.section,
+            pushStatus: state.pushStatus,
+            carnetVoitDemo: false,
+          },
+          null,
+          2
+        );
+      }
+
+      function demoControlsHtml(prefix) {
+        const n = state.demoCount;
+        return `
+          <p class="muted">Événements <code>origin: demo</code> · hors sync · invisibles dans le carnet.</p>
+          <div class="a-row">
+            <span class="${prefix}-count a-count" data-demo-count>${n}</span>
+            <button class="btn btn-primary" type="button" data-act="add-demo" ${n > 0 ? "disabled" : ""}>Ajouter la démo</button>
+            <button class="btn" type="button" data-act="rm-demo" ${n === 0 ? "disabled" : ""}>Retirer la démo</button>
+          </div>`;
+      }
+
+      function pushControlsHtml() {
+        return `
+          <p class="muted">Spike Android — app fermée.</p>
+          <div class="a-row">
+            <button class="btn" type="button" data-act="push-enable">Activer les notifs (test)</button>
+            <button class="btn btn-primary" type="button" data-act="push-send">Envoyer un push test</button>
+          </div>
+          <p class="muted" data-push-status>${state.pushStatus}</p>`;
+      }
+
+      function soonHtml(title) {
+        return `<p class="muted">${title} — bientôt (ticket lié).</p><button class="btn" type="button" disabled>Bientôt</button>`;
+      }
+
+      function refusHtml() {
+        const why =
+          state.gate === "out"
+            ? "Connecte-toi avec le compte admin pour ouvrir les outils."
+            : "Ce compte n’a pas accès aux outils admin.";
+        return `
+          <div class="refus">
+            <h1>Accès refusé</h1>
+            <p class="muted">${why}</p>
+            <p><a href="../index.html">← Retour à l’accueil</a></p>
+            <pre class="state-dump">${dump()}</pre>
+          </div>`;
+      }
+
+      function renderA() {
+        if (!isAdmin()) return refusHtml();
+        return `
+          <div class="a-compte">
+            <p class="muted">Depuis Compte → lien « Outils admin »</p>
+            <h1>Outils admin</h1>
+            <p class="muted">Surface opérateur · hors parcours carnet</p>
+          </div>
+          <section class="a-section" aria-labelledby="a-demo">
+            <h2 id="a-demo">Données démo</h2>
+            ${demoControlsHtml("a")}
+          </section>
+          <section class="a-section" aria-labelledby="a-push">
+            <h2 id="a-push">Push test</h2>
+            ${pushControlsHtml()}
+          </section>
+          <section class="a-section soon" aria-labelledby="a-ia">
+            <h2 id="a-ia">Socle IA</h2>
+            ${soonHtml("Modèles / prompts")}
+          </section>
+          <section class="a-section soon" aria-labelledby="a-tok">
+            <h2 id="a-tok">Journal tokens</h2>
+            ${soonHtml("Budgets / ledger")}
+          </section>
+          <section class="a-section soon" aria-labelledby="a-opt">
+            <h2 id="a-opt">Opt-in / effacement</h2>
+            ${soonHtml("Personnalisation")}
+          </section>
+          <pre class="state-dump">${dump()}</pre>`;
+      }
+
+      function renderB() {
+        if (!isAdmin()) {
+          return `<div class="b-refus">${refusHtml()}</div>`;
+        }
+        const items = [
+          { id: "demo", label: "Données démo", soon: false },
+          { id: "push", label: "Push test", soon: false },
+          { id: "ia", label: "Socle IA", soon: true },
+          { id: "tokens", label: "Journal tokens", soon: true },
+          { id: "optin", label: "Opt-in", soon: true },
+        ];
+        if (!items.some((i) => i.id === state.section)) state.section = "demo";
+        const nav = items
+          .map(
+            (i) => `
+            <button type="button" data-section="${i.id}"
+              ${i.soon ? "disabled" : ""}
+              aria-current="${state.section === i.id ? "page" : "false"}">
+              ${i.label}${i.soon ? " · bientôt" : ""}
+            </button>`
+          )
+          .join("");
+        let panel = "";
+        if (state.section === "demo") {
+          panel = `<h2>Données démo</h2>${demoControlsHtml("b")}`;
+        } else if (state.section === "push") {
+          panel = `<h2>Push test</h2>${pushControlsHtml()}`;
+        }
+        return `
+          <h1>Outils admin</h1>
+          <p class="muted">Rail : une section à la fois</p>
+          <div class="b-shell">
+            <nav class="b-nav" aria-label="Sections admin">${nav}</nav>
+            <div class="b-panel">${panel}</div>
+          </div>
+          <pre class="state-dump">${dump()}</pre>`;
+      }
+
+      function renderC() {
+        if (!isAdmin()) return refusHtml();
+        const tabs = [
+          { id: "demo", label: "Démo", soon: false },
+          { id: "push", label: "Push", soon: false },
+          { id: "ia", label: "IA", soon: true },
+          { id: "tokens", label: "Tokens", soon: true },
+          { id: "optin", label: "Opt-in", soon: true },
+        ];
+        if (!tabs.some((t) => t.id === state.section && !t.soon)) state.section = "demo";
+        const tabHtml = tabs
+          .map(
+            (t) => `
+            <button type="button" role="tab" data-section="${t.id}"
+              ${t.soon ? "disabled" : ""}
+              aria-selected="${state.section === t.id}">
+              ${t.label}
+            </button>`
+          )
+          .join("");
+        let focus = "";
+        if (state.section === "demo") {
+          focus = `
+            <h2>Données démo</h2>
+            <p class="c-stat" data-demo-count>${state.demoCount}</p>
+            <p class="muted">compteur local · pas dans le carnet</p>
+            <div class="a-row">
+              <button class="btn btn-primary" type="button" data-act="add-demo" ${state.demoCount > 0 ? "disabled" : ""}>Ajouter</button>
+              <button class="btn" type="button" data-act="rm-demo" ${state.demoCount === 0 ? "disabled" : ""}>Retirer</button>
+            </div>`;
+        } else {
+          focus = `<h2>Push test</h2>${pushControlsHtml()}`;
+        }
+        return `
+          <div class="c-hero">
+            <h1>Outils admin</h1>
+            <p class="muted">Une section active · le reste en onglets</p>
+          </div>
+          <div class="c-tabs" role="tablist">${tabHtml}</div>
+          <div class="c-focus" role="tabpanel">${focus}</div>
+          <pre class="state-dump">${dump()}</pre>`;
+      }
+
+      function currentVariant() {
+        const v = new URLSearchParams(location.search).get("variant") || "C";
+        return KEYS.includes(v) ? v : "C";
+      }
+
+      function setVariant(v) {
+        const u = new URL(location.href);
+        u.searchParams.set("variant", v);
+        history.replaceState(null, "", u);
+        render();
+      }
+
+      function render() {
+        const v = currentVariant();
+        document.getElementById("v-label").textContent = VARIANT_META[v];
+        const root = document.getElementById("app");
+        root.innerHTML = v === "A" ? renderA() : v === "B" ? renderB() : renderC();
+        document.querySelectorAll("[data-gate]").forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.gate === state.gate ? "true" : "false");
+        });
+      }
+
+      document.getElementById("app").addEventListener("click", (ev) => {
+        const t = ev.target;
+        if (!(t instanceof HTMLElement)) return;
+        const act = t.getAttribute("data-act");
+        const sec = t.getAttribute("data-section");
+        if (sec && !t.disabled) {
+          state.section = sec;
+          render();
+          return;
+        }
+        if (act === "add-demo") {
+          state.demoCount = 842;
+          toast("Démo ajoutée · 842 événements (local only)");
+          render();
+        } else if (act === "rm-demo") {
+          const n = state.demoCount;
+          state.demoCount = 0;
+          toast(n ? `Démo retirée · ${n} événements` : "Aucune démo");
+          render();
+        } else if (act === "push-enable") {
+          state.pushStatus = "Abonnement enregistré (stub proto)";
+          toast("Notifs activées (stub)");
+          render();
+        } else if (act === "push-send") {
+          state.pushStatus = "Push test envoyé (stub)";
+          toast("Push test (stub)");
+          render();
+        }
+      });
+
+      document.querySelector(".gate-bar").addEventListener("click", (ev) => {
+        const t = ev.target;
+        if (!(t instanceof HTMLElement) || !t.dataset.gate) return;
+        state.gate = t.dataset.gate;
+        render();
+      });
+
+      document.getElementById("prev-v").onclick = () => {
+        const i = KEYS.indexOf(currentVariant());
+        setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
+      };
+      document.getElementById("next-v").onclick = () => {
+        const i = KEYS.indexOf(currentVariant());
+        setVariant(KEYS[(i + 1) % KEYS.length]);
+      };
+
+      document.addEventListener("keydown", (ev) => {
+        const tag = (ev.target && ev.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || ev.target?.isContentEditable) return;
+        if (ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          document.getElementById("prev-v").click();
+        } else if (ev.key === "ArrowRight") {
+          ev.preventDefault();
+          document.getElementById("next-v").click();
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>

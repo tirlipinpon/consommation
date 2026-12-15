@@ -12,7 +12,9 @@ import {
   getEventById,
   getLastOfType,
   getSmokesBetween,
+  setDemoVisible,
 } from './db.js';
+import { isCompteAdmin } from './compte-admin.js';
 import { bindAuthUi } from './auth.js';
 import { bindCoachOnboardingUi } from './coach-onboarding-ui.js';
 import { bindCoachDashboardUi } from './coach-dashboard-ui.js';
@@ -36,6 +38,7 @@ import {
 } from './coach-flow.js';
 import {
   createIdbEssaiFinStore,
+  createIdbEssaiStore,
   createIdbRappelStore,
   createIdbRetourStore,
   followupForExport,
@@ -77,6 +80,7 @@ const analysisEl = document.getElementById('history-analysis');
 const rangeBtns = document.querySelectorAll('[data-range]');
 const exportJsonBtn = document.getElementById('export-json');
 const exportCsvBtn = document.getElementById('export-csv');
+const outilsAdminLink = document.getElementById('outils-admin-link');
 const installBtn = document.getElementById('install-btn');
 const toastEl = document.getElementById('toast');
 
@@ -119,7 +123,7 @@ let dayAddTimeMemory = { key: /** @type {string|null} */ (null), value: '' };
 let goals = loadGoals();
 /** @type {{ cigarette: boolean, verre: boolean }} */
 let goalFormOpen = { cigarette: false, verre: false };
-/** @type {{ id?: number, ts: number, type: string }[]} */
+/** @type {{ id?: number, ts: number, type: string, origin?: string }[]} */
 let cachedEvents = [];
 
 const MONTHS = [
@@ -1500,6 +1504,7 @@ async function exportJson() {
   const retours = await createIdbRetourStore().list();
   const rappels = await createIdbRappelStore().list();
   const essaiFin = await createIdbEssaiFinStore().list();
+  const essais = await createIdbEssaiStore().list();
   const payload = {
     exportedAt: new Date().toISOString(),
     count: rows.length,
@@ -1508,12 +1513,13 @@ async function exportJson() {
       ts: r.ts,
       type: r.type,
       iso: new Date(r.ts).toISOString(),
+      ...(r.origin === 'demo' ? { origin: 'demo' } : {}),
     })),
     coach: {
       ...profileForExport(profile),
       ...daysForExport(checkins, zeroDays),
       ...flowForExport(envies, propositions, plans),
-      ...followupForExport(retours, rappels, essaiFin),
+      ...followupForExport(retours, rappels, essaiFin, essais),
     },
   };
   download(
@@ -1526,9 +1532,11 @@ async function exportJson() {
 
 async function exportCsv() {
   const rows = await getAllSmokes();
-  const lines = ['id,type,timestamp_iso,timestamp_ms'];
+  const lines = ['id,type,timestamp_iso,timestamp_ms,origin'];
   for (const r of rows) {
-    lines.push(`${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts}`);
+    lines.push(
+      `${r.id},${r.type},${new Date(r.ts).toISOString()},${r.ts},${r.origin === 'demo' ? 'demo' : ''}`,
+    );
   }
   const profile = await getProfile(createIdbProfileStore());
   if (profile) {
@@ -1597,6 +1605,19 @@ document.querySelectorAll('[data-home-track]').forEach((btn) => {
   });
 });
 exportJsonBtn.addEventListener('click', exportJson);
+
+window.addEventListener('conso:session', (ev) => {
+  const email =
+    /** @type {CustomEvent<{ email?: string }>} */ (ev).detail?.email || '';
+  // Données démo : jamais dans le carnet (ADR 0015 / CONSO-124).
+  setDemoVisible(false);
+  if (outilsAdminLink) {
+    outilsAdminLink.hidden = !isCompteAdmin(email);
+  }
+  refreshViews().catch(() => {});
+});
+setDemoVisible(false);
+if (outilsAdminLink) outilsAdminLink.hidden = true;
 exportCsvBtn.addEventListener('click', exportCsv);
 
 const shareQrEl = document.getElementById('share-qr');

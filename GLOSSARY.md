@@ -68,9 +68,25 @@ _Avoid_: Streak gamifié, 7 jours d’événements, réussite entité séparée
 Session authentifiée (Supabase) qui autorise la **Sync**. Sans compte, carnet et coach restent sur l’appareil.
 _Avoid_: Account cloud obligatoire, user profile métier
 
+**Outils admin**:
+Surface opérateur (hors parcours carnet / coach) pour données démo, socle IA, journal tokens, opt-in / effacement et push test. Entrée depuis **Compte** seulement si session admin ; page dédiée, pas un menu bas dans l’app.
+_Avoid_: Menu bas admin, réglages utilisateur, Profil coach
+
+**Page admin**:
+Page séparée (`admin.html`) qui porte les **Outils admin**. Même **Compte** Supabase ; refus explicite si non admin.
+_Avoid_: Onglet dans index, second produit, second login
+
+**Données démo**:
+Événements locaux marqués `origin: demo`, hors **Sync**, destinés aux tests opérateur. Invisibles dans le **Carnet** ; ajout / retrait et preuve (compteur) seulement via les **Outils admin**.
+_Avoid_: Seed produit, fake stats UI, démo visible sur l’accueil
+
 **Sync**:
-Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Le local reste utilisable hors ligne.
+Alignement bidirectionnel des données locales avec le cloud **uniquement si** un **Compte** est connecté. Inclut l’**Essai** et le lien porté par le **Retour d’essai** / **Rappel fin d’essai**. Le local reste utilisable hors ligne.
 _Avoid_: Backup seul, « toujours online »
+
+**Pack mémoire factuelle**:
+Vue serveur, pour un **Compte** connecté, des faits déjà syncés sur une période de **Jours locaux** : conso agrégée et série journalière de la **Substance coachée**, état de chaque jour (`zero_confirme` / `conso` / `sans_saisie`), cadre **Objectif (réduction)** ou **Compteur d’arrêt** du **Profil coach**, plus le **Plan** actif, les **Rappels** activés, les **Rappels fin d’essai** actifs, et les **Essais** / **Retours d’essai** de la fenêtre (snapshots structurés, sans texte libre de retour). Ce n’est pas un résumé inventé par le client.
+_Avoid_: Dump IndexedDB, résumé client libre, mémoire sémantique / embeddings
 
 **Substance coachée**:
 La seule **Piste** pour laquelle le **Profil coach** est actif (cigarette **ou** verre). L’autre piste reste **Carnet** seul.
@@ -93,12 +109,36 @@ Liste versionnée d’actions d’aide, chacune avec un ID stable. Seuls ces IDs
 _Avoid_: Free-text tips, prompts bruts stockés
 
 **Quota IA**:
-Au plus une **génération réussie** par **Compte**, **Substance coachée** et **Jour local**. Un échec technique ne compte pas. Une fois le quota consommé, on réaffiche une **Proposition IA** déjà persistée plutôt que d’appeler à nouveau le modèle.
-_Avoid_: Rate limit HTTP générique, quota mensuel
+Plafond d’une **Fonctionnalité IA** : nombre de générations réussies par **Compte** sur une fenêtre ; un échec ne compte pas, le coût du **Journal d’appels IA** ne bloque pas, et une recherche de situations passées ne compte pas. Envie : une par **Substance coachée** et **Jour local** (puis réaffichage de la **Proposition IA**) ; bilan : une par **Substance coachée** et semaine civile locale ; chat : zéro par **Jour local** pour tout le **Compte**.
+_Avoid_: Budget en euros, rate limit HTTP, plafond mensuel, confondre avec les tokens
 
 **Clé d’idempotence**:
 Identifiant fourni par le client pour une demande de génération ; une même clé rejouée renvoie le même résultat sans second appel modèle.
 _Avoid_: Request id opaque non garanti
+
+**Socle IA**:
+Couche serveur commune aux appels modèle du **Coach** : registre de **Fonctionnalité IA**, **Prompt versionné**, runners génération vs embeddings (dont le **Runner OpenAI** partagé), et **Journal d’appels IA**. Ne remplace pas le **Catalogue** ni le contrat « IDs only » de la **Proposition IA**.
+_Avoid_: SDK OpenAI côté navigateur, couche IA générique hors Coach
+
+**Runner OpenAI**:
+Client d’appel modèle partagé côté Edge : une clé secret, un endpoint provider, journalisation via le **Socle IA**. Toutes les **Fonctionnalité IA** de génération y passent ; pas de `fetch` OpenAI recopié par Edge ni d’appel depuis le navigateur.
+_Avoid_: Gateway IA publique, SDK navigateur, second client par feature
+
+**Fonctionnalité IA**:
+Entrée du registre du **Socle IA** (ex. `envie_propose`, `model_pricing`) avec modèle, limites, outils autorisés et **Prompt versionné** actif. Une feature n’écrit jamais seule un **Plan**, un objectif ou un **Rappel** : confirmation utilisateur requise.
+_Avoid_: Endpoint ad hoc par écran, « le modèle » sans nom de feature
+
+**Prompt versionné**:
+Texte serveur (objectif, consignes, données utilisables, format JSON attendu) versionné pour une **Fonctionnalité IA**. Chaque appel du **Journal d’appels IA** enregistre la version utilisée ; l’actif peut changer sans réécrire l’historique.
+_Avoid_: Prompt inline non versionné, prompt côté client
+
+**Journal d’appels IA**:
+Ledger technique d’un appel (feature, modèle réel, version de **Prompt versionné**, tokens in/out, coût estimé, durée, statut), sans `texteValide` ni note perso. Il affiche le coût et ne décide pas du **Quota IA**.
+_Avoid_: Logs console seuls, seconde table de coûts, budget qui bloque, dump du résumé utilisateur
+
+**Tarif modèle**:
+Prix public courant (USD pour 1 million de tokens en entrée et en sortie) d’un modèle, stocké avec la date du jour UTC, utilisé pour estimer le coût d’une ligne du **Journal d’appels IA**. Bootstrap figé tant qu’aucun **Tarif modèle** n’existe ; rafraîchi via la **Fonctionnalité IA** `model_pricing` (bouton admin, ou filet si aucun tarif stocké).
+_Avoid_: Facture provider, budget qui bloque, confondre avec le **Quota IA**, tarif figé permanent dans le code
 
 **Dictée**:
 Saisie vocale d’une **Envie** via l’API Web Speech du navigateur. L’app ne stocke ni n’envoie l’audio ; le navigateur peut le traiter chez son fournisseur.
@@ -109,16 +149,16 @@ Engagement accepté par l’utilisateur (action, libellé de situation, durée e
 _Avoid_: Suggestion, tip, remplacement silencieux mid-édition
 
 **Essai**:
-Tentative ponctuelle d’une action d’aide (souvent juste après le choix dans une **Proposition IA**), avec **Minuteur** in-app si l’action a une durée. Distinct du **Plan** (engagement multi-jours). Fermer l’écran arrête l’essai.
-_Avoid_: Plan, session coaching
+Tentative enregistrée d’une action d’aide, déclenchée après une **Envie** validée (souvent depuis une **Proposition IA**). Le jour et la **Substance coachée** sont ceux du moment où l’essai commence. Sans **Retour d’essai**, le résultat est inconnu. Plusieurs essais peuvent suivre la même envie. Supprimer l’envie ne supprime pas l’essai. Avec un **Compte**, l’essai participe à la **Sync**. Distinct du **Plan**. Fermer l’écran arrête le minuteur ; l’essai déjà commencé reste.
+_Avoid_: Plan, session coaching, retour sans verdict
 
 **Minuteur**:
 Compte à rebours visible dans l’app pendant un **Essai**. Sans opt-in, aucune **Notification push** ni alarme système pour ce décompte (AC CONSO-32 / ADR 0010).
 _Avoid_: Rappel, **Rappel fin d’essai**, alarm
 
 **Retour d’essai**:
-Verdict structuré après un **Essai** : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Lié à l’action essayée (et éventuellement **Plan** / **Envie**). Ce n’est pas une note libre.
-_Avoid_: Feedback free-text, rating 1–5, commentaire coach
+Verdict structuré déposé sur un **Essai** déjà commencé : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Un essai a au plus un retour. L’inconnu n’est pas un verdict : c’est l’absence de retour. Le lien vers l’essai (et les copies jour / substance / proposition) voyage avec la **Sync** ; un retour plus ancien peut exister sans ce lien. Ce n’est pas une note libre.
+_Avoid_: Feedback free-text, rating 1–5, commentaire coach, quatrième verdict « inconnu »
 
 **Liste personnelle**:
 IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_peu`), proposables au même titre que le **Catalogue** (favoris, y compris des IDs déjà catalogue). Pas de texte libre. Vide tant qu’aucun retour positif n’existe. `pas_aujourdhui` n’ajoute rien.
