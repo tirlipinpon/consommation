@@ -1,0 +1,27 @@
+{
+  "smokes": [
+    { "dayOffset": -2, "hour": 10, "type": "cigarette" },
+    { "dayOffset": -1, "hour": 11, "type": "cigarette" },
+    { "dayOffset": 0, "hour": 9, "type": "cigarette" }
+  ],
+  "coach_profile": [
+    {
+      "substance": "cigarette",
+      "mode": "reduction",
+      "consoHabituelleJour": 10,
+      "prixUnitaire": 0.5,
+      "pourquoi": "Pour tester l’objectif",
+      "timezone": "Europe/Paris",
+      "objectifPlafondSemaine": 63
+    }
+  ],
+  "coach_checkins": [],
+  "coach_zero_days": [],
+  "coach_envies": [],
+  "coach_propositions": [],
+  "coach_plans": [],
+  "coach_retours": [],
+  "coach_essais": [],
+  "coach_rappels": [],
+  "coach_essai_fin_rappels": []
+}

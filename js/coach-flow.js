@@ -12,7 +12,8 @@ import {
   COACH_ENVIE_STORE,
   COACH_PLAN_STORE,
   COACH_PROP_STORE,
-  openConsommationDb,
+  createParcoursAwareIdbCollectionStore,
+  createSyncSafeIdbCollectionStore,
 } from './db.js';
 
 /** @typedef {'ouverte'|'abandonnee'|'validee'} EnvieStatus */
@@ -76,43 +77,24 @@ export function createMemoryPlanStore() {
   return createMemoryCollectionStore();
 }
 
-function idbStore(name) {
-  return {
-    async list() {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readonly').objectStore(name).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async put(row) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).put(row);
-        req.onsuccess = () => resolve(row);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async remove(id) {
-      const db = await openConsommationDb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(name, 'readwrite').objectStore(name).delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    },
-  };
-}
-
 export function createIdbEnvieStore() {
-  return idbStore(COACH_ENVIE_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_ENVIE_STORE);
 }
 export function createIdbPropStore() {
-  return idbStore(COACH_PROP_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_PROP_STORE);
 }
 export function createIdbPlanStore() {
-  return idbStore(COACH_PLAN_STORE);
+  return createParcoursAwareIdbCollectionStore(COACH_PLAN_STORE);
+}
+
+export function createIdbEnvieStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_ENVIE_STORE);
+}
+export function createIdbPropStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_PROP_STORE);
+}
+export function createIdbPlanStoreForSync() {
+  return createSyncSafeIdbCollectionStore(COACH_PLAN_STORE);
 }
 
 /** @param {ReturnType<typeof createMemoryEnvieStore>} store */

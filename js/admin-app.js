@@ -4,6 +4,7 @@ import {
   addEvents,
   countByOrigin,
   deleteEventsByOrigin,
+  hydrateParcoursSession,
   setDemoVisible,
 } from './db.js';
 import { isCompteAdmin } from './compte-admin.js';
@@ -19,6 +20,14 @@ import { requestAdminQuotas } from './admin-ai-quota.js';
 import { mountAdminModelRates } from './admin-model-rates-ui.js';
 import { presentEmbeddingsOptIn } from './coach-memory-index.js';
 import { requestMemoryIndex } from './admin-memory-optin.js';
+import {
+  fetchParcoursCatalogue,
+  loadParcours,
+  parcoursSessionStatus,
+  unloadParcours,
+} from './parcours-load.js';
+
+hydrateParcoursSession();
 
 const toastEl = document.getElementById('toast');
 const refusEl = document.getElementById('admin-refus');
@@ -39,6 +48,14 @@ const pushSendBtn = /** @type {HTMLButtonElement | null} */ (
   document.getElementById('admin-push-send')
 );
 const pushStatus = document.getElementById('admin-push-status');
+const parcoursListEl = document.getElementById('admin-parcours-list');
+const parcoursStatusEl = document.getElementById('admin-parcours-status');
+const parcoursUnloadBtn = /** @type {HTMLButtonElement | null} */ (
+  document.getElementById('admin-parcours-unload')
+);
+
+/** @type {import('./parcours-load.js').ParcoursEntry[] | null} */
+let parcoursCatalogue = null;
 
 /** @param {string} msg */
 function toast(msg) {
@@ -111,6 +128,132 @@ function showTab(id) {
   }
   if (id === 'optin') {
     loadOptInPanel().catch(() => {});
+  }
+  if (id === 'parcours') {
+    renderParcoursPanel().catch(() => {});
+  }
+}
+
+/** @param {string} msg */
+function setParcoursStatus(msg) {
+  if (parcoursStatusEl) parcoursStatusEl.textContent = msg;
+}
+
+async function syncParcoursControls() {
+  const status = await parcoursSessionStatus();
+  if (parcoursUnloadBtn) {
+    parcoursUnloadBtn.disabled = !status.activeId && status.eventCount === 0;
+  }
+  if (status.activeId) {
+    setParcoursStatus(
+      `Parcours actif : ${status.activeId} · ${status.eventCount} événement(s) local`,
+    );
+  } else if (status.eventCount > 0) {
+    setParcoursStatus(
+      `${status.eventCount} événement(s) parcours orphelins — retire-les.`,
+    );
+  } else {
+    setParcoursStatus('Aucun parcours chargé.');
+  }
+  return status;
+}
+
+async function renderParcoursPanel() {
+  if (!parcoursListEl) return;
+  await syncParcoursControls();
+  try {
+    const cat = await fetchParcoursCatalogue();
+    parcoursCatalogue = cat.parcours;
+  } catch (err) {
+    console.error(err);
+    parcoursListEl.textContent = 'Impossible de charger le catalogue.';
+    toast('Catalogue parcours inaccessible');
+    return;
+  }
+  const status = await parcoursSessionStatus();
+  parcoursListEl.replaceChildren();
+  for (const entry of parcoursCatalogue) {
+    const card = document.createElement('article');
+    card.className = 'admin-parcours-card';
+    card.dataset.parcoursId = entry.id;
+
+    const title = document.createElement('h3');
+    title.textContent = entry.title;
+    card.appendChild(title);
+
+    const meta = document.createElement('p');
+    meta.className = 'admin-parcours-meta';
+    meta.textContent = entry.verified
+      ? `Vérifié · ${entry.domain} · ${entry.id}`
+      : `En attente de vérification · ${entry.domain} · ${entry.id}`;
+    card.appendChild(meta);
+
+    const ol = document.createElement('ol');
+    for (const step of entry.steps || []) {
+      const li = document.createElement('li');
+      li.textContent = step;
+      ol.appendChild(li);
+    }
+    card.appendChild(ol);
+
+    const active = status.activeId === entry.id;
+    if (entry.verified) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary';
+      btn.textContent = active ? 'Parcours chargé' : 'Charger ce parcours';
+      btn.disabled = active;
+      btn.addEventListener('click', () => {
+        loadParcoursEntry(entry).catch(() => {});
+      });
+      card.appendChild(btn);
+    } else {
+      const prep = document.createElement('button');
+      prep.type = 'button';
+      prep.className = 'btn';
+      prep.textContent = active
+        ? 'Vérif en cours (chargé)'
+        : 'Préparer la vérif';
+      prep.disabled = active;
+      prep.addEventListener('click', () => {
+        loadParcoursEntry(entry, { allowUnverified: true }).catch(() => {});
+      });
+      card.appendChild(prep);
+    }
+
+    parcoursListEl.appendChild(card);
+  }
+}
+
+/**
+ * @param {import('./parcours-load.js').ParcoursEntry} entry
+ * @param {{ allowUnverified?: boolean }} [opts]
+ */
+async function loadParcoursEntry(entry, opts = {}) {
+  try {
+    const result = await loadParcours(entry, opts);
+    toast(
+      `Parcours « ${entry.title} » · ${result.events} evt · ${result.coach} coach`,
+    );
+    await renderParcoursPanel();
+  } catch (err) {
+    console.error(err);
+    toast(err?.message || 'Chargement parcours impossible');
+  }
+}
+
+async function unloadParcoursEntry() {
+  try {
+    const result = await unloadParcours();
+    toast(
+      result.events || result.coach
+        ? `Parcours retiré · ${result.events} evt · ${result.coach} coach`
+        : 'Rien à retirer',
+    );
+    await renderParcoursPanel();
+  } catch (err) {
+    console.error(err);
+    toast('Retrait parcours impossible');
   }
 }
 
@@ -313,6 +456,7 @@ function renderGate(email) {
   hubEl.hidden = false;
   if (blurbEl) blurbEl.hidden = false;
   syncDemoControls().catch(() => {});
+  syncParcoursControls().catch(() => {});
 }
 
 demoAddBtn?.addEventListener('click', () => {
@@ -320,6 +464,9 @@ demoAddBtn?.addEventListener('click', () => {
 });
 demoRollbackBtn?.addEventListener('click', () => {
   rollbackDemo().catch(() => {});
+});
+parcoursUnloadBtn?.addEventListener('click', () => {
+  unloadParcoursEntry().catch(() => {});
 });
 
 document.querySelectorAll('[data-admin-tab]').forEach((btn) => {

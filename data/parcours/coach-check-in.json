@@ -1,0 +1,23 @@
+{
+  "smokes": [],
+  "coach_profile": [
+    {
+      "substance": "cigarette",
+      "mode": "reduction",
+      "consoHabituelleJour": 10,
+      "prixUnitaire": 0.5,
+      "pourquoi": "Pour tester le check-in",
+      "timezone": "Europe/Paris",
+      "objectifPlafondSemaine": 63
+    }
+  ],
+  "coach_checkins": [],
+  "coach_zero_days": [],
+  "coach_envies": [],
+  "coach_propositions": [],
+  "coach_plans": [],
+  "coach_retours": [],
+  "coach_essais": [],
+  "coach_rappels": [],
+  "coach_essai_fin_rappels": []
+}

@@ -12,18 +12,78 @@ export const COACH_ESSAI_STORE = 'coach_essais';
 export const COACH_RAPPEL_STORE = 'coach_rappels';
 export const COACH_ESSAI_FIN_STORE = 'coach_essai_fin_rappels';
 
+export const COACH_STORE_NAMES = [
+  COACH_PROFILE_STORE,
+  COACH_CHECKIN_STORE,
+  COACH_ZERO_STORE,
+  COACH_ENVIE_STORE,
+  COACH_PROP_STORE,
+  COACH_PLAN_STORE,
+  COACH_RETOUR_STORE,
+  COACH_ESSAI_STORE,
+  COACH_RAPPEL_STORE,
+  COACH_ESSAI_FIN_STORE,
+];
+
 export const TYPE_CIGARETTE = 'cigarette';
 export const TYPE_VERRE = 'verre';
 
+const PARCOURS_SESSION_KEY = 'conso-parcours-active';
+
 /** @typedef {'cigarette'|'verre'} EventType */
-/** @typedef {{id:number, ts:number, type:EventType, remote_id?:string, origin?:'demo'}} ConsoEvent */
+/** @typedef {'demo'|'parcours'} EventOrigin */
+/**
+ * @typedef {{
+ *   id: number,
+ *   ts: number,
+ *   type: EventType,
+ *   remote_id?: string,
+ *   origin?: EventOrigin,
+ *   parcoursId?: string,
+ * }} ConsoEvent
+ */
 
 /** Demo rows stay in IndexedDB but only show for the allowed session. */
 let demoVisible = false;
 
+/** @type {string|null} */
+let activeParcoursId = null;
+
 /** @param {boolean} on */
 export function setDemoVisible(on) {
   demoVisible = Boolean(on);
+}
+
+/** @returns {string|null} */
+export function getActiveParcoursId() {
+  return activeParcoursId;
+}
+
+/**
+ * @param {string|null|undefined} id
+ */
+export function setActiveParcoursId(id) {
+  activeParcoursId = id ? String(id) : null;
+  try {
+    if (activeParcoursId) {
+      localStorage.setItem(PARCOURS_SESSION_KEY, activeParcoursId);
+    } else {
+      localStorage.removeItem(PARCOURS_SESSION_KEY);
+    }
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+/** Restore parcours session from localStorage (call on app boot). */
+export function hydrateParcoursSession() {
+  try {
+    const raw = localStorage.getItem(PARCOURS_SESSION_KEY);
+    activeParcoursId = raw || null;
+  } catch {
+    activeParcoursId = null;
+  }
+  return activeParcoursId;
 }
 
 /**
@@ -31,8 +91,63 @@ export function setDemoVisible(on) {
  * @returns {ConsoEvent[]}
  */
 export function visibleEvents(rows) {
-  if (demoVisible) return rows;
-  return rows.filter((row) => row.origin !== 'demo');
+  const list = Array.isArray(rows) ? rows : [];
+  if (activeParcoursId) {
+    return list.filter(
+      (row) =>
+        row.origin === 'parcours' && row.parcoursId === activeParcoursId,
+    );
+  }
+  if (demoVisible) {
+    return list.filter((row) => row.origin !== 'parcours');
+  }
+  return list.filter(
+    (row) => row.origin !== 'demo' && row.origin !== 'parcours',
+  );
+}
+
+/**
+ * Coach rows: hide parcours when idle; when a parcours is loaded, only that id.
+ * @template {{ origin?: string, parcoursId?: string }} T
+ * @param {T[]} rows
+ * @returns {T[]}
+ */
+export function visibleCoachRows(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (activeParcoursId) {
+    return list.filter(
+      (row) =>
+        row &&
+        row.origin === 'parcours' &&
+        row.parcoursId === activeParcoursId,
+    );
+  }
+  return list.filter((row) => !(row && row.origin === 'parcours'));
+}
+
+/**
+ * Tag a coach/event payload with the active parcours, if any.
+ * @template {Record<string, unknown>} T
+ * @param {T} row
+ * @returns {T & { origin?: string, parcoursId?: string }}
+ */
+export function stampParcoursFields(row) {
+  if (!activeParcoursId) return row;
+  return {
+    ...row,
+    origin: 'parcours',
+    parcoursId: activeParcoursId,
+  };
+}
+
+/**
+ * Rows safe to sync (never demo / parcours).
+ * @param {{ origin?: string }[]} rows
+ */
+export function syncableRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter(
+    (row) => row.origin !== 'demo' && row.origin !== 'parcours',
+  );
 }
 
 /** @type {Promise<IDBDatabase>|null} */
@@ -43,7 +158,7 @@ let dbPromise = null;
  * @returns {ConsoEvent}
  */
 export function normalizeEvent(row) {
-  const r = /** @type {{id:number, ts:number, type?:string, remote_id?:string, origin?:string}} */ (
+  const r = /** @type {{id:number, ts:number, type?:string, remote_id?:string, origin?:string, parcoursId?:string}} */ (
     row
   );
   const type = r.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
@@ -51,6 +166,12 @@ export function normalizeEvent(row) {
   const out = { id: r.id, ts: r.ts, type };
   if (typeof r.remote_id === 'string' && r.remote_id) out.remote_id = r.remote_id;
   if (r.origin === 'demo') out.origin = 'demo';
+  if (r.origin === 'parcours') {
+    out.origin = 'parcours';
+    if (typeof r.parcoursId === 'string' && r.parcoursId) {
+      out.parcoursId = r.parcoursId;
+    }
+  }
   return out;
 }
 
@@ -83,18 +204,7 @@ function openDb() {
         };
       }
       // v3: optional remote_id field on rows (no schema change required)
-      for (const name of [
-        COACH_PROFILE_STORE,
-        COACH_CHECKIN_STORE,
-        COACH_ZERO_STORE,
-        COACH_ENVIE_STORE,
-        COACH_PROP_STORE,
-        COACH_PLAN_STORE,
-        COACH_RETOUR_STORE,
-        COACH_ESSAI_STORE,
-        COACH_RAPPEL_STORE,
-        COACH_ESSAI_FIN_STORE,
-      ]) {
+      for (const name of COACH_STORE_NAMES) {
         if (!db.objectStoreNames.contains(name)) {
           db.createObjectStore(name, { keyPath: 'id' });
         }
@@ -126,10 +236,25 @@ function store(db, mode) {
  */
 export async function addEvent(type, ts = Date.now()) {
   const eventType = type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE;
+  /** @type {{ ts: number, type: EventType, origin?: EventOrigin, parcoursId?: string }} */
+  const rec = { ts, type: eventType };
+  if (activeParcoursId) {
+    rec.origin = 'parcours';
+    rec.parcoursId = activeParcoursId;
+  }
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const req = store(db, 'readwrite').add({ ts, type: eventType });
-    req.onsuccess = () => resolve({ id: req.result, ts, type: eventType });
+    const req = store(db, 'readwrite').add(rec);
+    req.onsuccess = () =>
+      resolve(
+        normalizeEvent({
+          id: req.result,
+          ts,
+          type: eventType,
+          origin: rec.origin,
+          parcoursId: rec.parcoursId,
+        }),
+      );
     req.onerror = () => reject(req.error);
   });
 }
@@ -140,20 +265,26 @@ export async function addSmoke(ts = Date.now()) {
 }
 
 /**
- * Insert many rows in one transaction. Demo rows are marked and never synced.
- * @param {{ ts: number, type: string, origin?: string }[]} rows
+ * Insert many rows in one transaction. Demo / parcours rows are never synced.
+ * @param {{ ts: number, type: string, origin?: string, parcoursId?: string }[]} rows
  * @returns {Promise<number>}
  */
 export async function addEvents(rows) {
   const prepared = rows.map((row) => {
     const ts = Number(row.ts);
     if (!Number.isFinite(ts)) throw new Error('timestamp invalide');
-    /** @type {{ ts: number, type: EventType, origin?: 'demo' }} */
+    /** @type {{ ts: number, type: EventType, origin?: EventOrigin, parcoursId?: string }} */
     const rec = {
       ts,
       type: row.type === TYPE_VERRE ? TYPE_VERRE : TYPE_CIGARETTE,
     };
     if (row.origin === 'demo') rec.origin = 'demo';
+    if (row.origin === 'parcours') {
+      rec.origin = 'parcours';
+      if (typeof row.parcoursId === 'string' && row.parcoursId) {
+        rec.parcoursId = row.parcoursId;
+      }
+    }
     return rec;
   });
   if (!prepared.length) return 0;
@@ -169,7 +300,7 @@ export async function addEvents(rows) {
 }
 
 /**
- * @param {'demo'} origin
+ * @param {'demo'|'parcours'} origin
  * @returns {Promise<number>}
  */
 export async function countByOrigin(origin) {
@@ -201,7 +332,7 @@ export async function countEvents() {
 }
 
 /**
- * @param {'demo'} origin
+ * @param {'demo'|'parcours'} origin
  * @returns {Promise<number>}
  */
 export async function deleteEventsByOrigin(origin) {
@@ -223,6 +354,79 @@ export async function deleteEventsByOrigin(origin) {
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('retrait annulé'));
   });
+}
+
+/**
+ * Delete all coach rows tagged origin:parcours (all parcours ids).
+ * @returns {Promise<number>}
+ */
+export async function deleteCoachRowsByParcoursOrigin() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([...COACH_STORE_NAMES], 'readwrite');
+    let n = 0;
+    for (const name of COACH_STORE_NAMES) {
+      const req = tx.objectStore(name).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (cursor.value.origin === 'parcours') {
+          cursor.delete();
+          n += 1;
+        }
+        cursor.continue();
+      };
+      req.onerror = () => {
+        tx.abort();
+        reject(req.error);
+      };
+    }
+    tx.oncomplete = () => resolve(n);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('retrait coach annulé'));
+  });
+}
+
+/**
+ * Put a coach row into a named store (used by parcours loader).
+ * @param {string} storeName
+ * @param {Record<string, unknown> & { id: string }} row
+ */
+export async function putCoachRowRaw(storeName, row) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(storeName, 'readwrite')
+      .objectStore(storeName)
+      .put(row);
+    req.onsuccess = () => resolve(row);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * List all rows in a coach store (no UI filter) — sync / admin.
+ * @param {string} storeName
+ */
+export async function listCoachStoreRaw(storeName) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(storeName, 'readonly')
+      .objectStore(storeName)
+      .getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Filtered list for UI coach stores.
+ * @param {string} storeName
+ */
+export async function listCoachStoreVisible(storeName) {
+  const rows = await listCoachStoreRaw(storeName);
+  return visibleCoachRows(rows);
 }
 
 /**
@@ -289,7 +493,7 @@ export async function getLastOfType(type) {
         return;
       }
       const row = normalizeEvent(cursor.value);
-      if (row.origin === 'demo' && !demoVisible) {
+      if (!visibleEvents([row]).length) {
         cursor.continue();
         return;
       }
@@ -401,6 +605,103 @@ export async function getAllSmokes() {
   });
 }
 
+/**
+ * Raw events for sync — excludes demo and parcours.
+ * @returns {Promise<ConsoEvent[]>}
+ */
+export async function getAllSmokesForSync() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = store(db, 'readonly').getAll();
+    req.onsuccess = () => {
+      const rows = syncableRows(req.result.map(normalizeEvent)).sort(
+        (a, b) => a.ts - b.ts,
+      );
+      resolve(rows);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export function dayKey(day = new Date()) {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Shared filtered IDB collection adapter for Coach stores.
+ * @param {string} storeName
+ */
+export function createParcoursAwareIdbCollectionStore(storeName) {
+  return {
+    async list() {
+      return listCoachStoreVisible(storeName);
+    },
+    /**
+     * @param {Record<string, unknown> & { id: string }} row
+     */
+    async put(row) {
+      const stamped = stampParcoursFields(row);
+      await putCoachRowRaw(storeName, stamped);
+      return stamped;
+    },
+    async remove(id) {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const req = db
+          .transaction(storeName, 'readwrite')
+          .objectStore(storeName)
+          .delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async clear() {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const os = tx.objectStore(storeName);
+        const req = os.getAll();
+        req.onsuccess = () => {
+          const visible = visibleCoachRows(req.result || []);
+          for (const row of visible) os.delete(row.id);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+  };
+}
+
+/**
+ * Sync-safe collection: never sees or writes parcours rows.
+ * @param {string} storeName
+ */
+export function createSyncSafeIdbCollectionStore(storeName) {
+  return {
+    async list() {
+      const rows = await listCoachStoreRaw(storeName);
+      return syncableRows(rows);
+    },
+    /**
+     * @param {Record<string, unknown> & { id: string }} row
+     */
+    async put(row) {
+      const clean = { ...row };
+      delete clean.origin;
+      delete clean.parcoursId;
+      await putCoachRowRaw(storeName, clean);
+      return clean;
+    },
+    async remove(id) {
+      const db = await openConsommationDb();
+      return new Promise((resolve, reject) => {
+        const req = db
+          .transaction(storeName, 'readwrite')
+          .objectStore(storeName)
+          .delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    },
+  };
 }

@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "parcours": [
+    {
+      "id": "carnet-plus-cigarette",
+      "title": "Enregistrer une cigarette (+1)",
+      "domain": "carnet",
+      "file": "carnet-plus-cigarette.json",
+      "verified": true,
+      "steps": [
+        "Ouvre l’accueil (Aujourd’hui).",
+        "Appuie sur +1 cigarette.",
+        "Le toast confirme et le compteur du jour augmente."
+      ]
+    },
+    {
+      "id": "carnet-plus-verre",
+      "title": "Enregistrer un verre (+1)",
+      "domain": "carnet",
+      "file": "carnet-plus-verre.json",
+      "verified": true,
+      "steps": [
+        "Ouvre l’accueil (Aujourd’hui).",
+        "Appuie sur +1 verre.",
+        "Le toast confirme et le compteur verre du jour augmente."
+      ]
+    },
+    {
+      "id": "carnet-annuler",
+      "title": "Annuler la dernière saisie du jour",
+      "domain": "carnet",
+      "file": "carnet-annuler.json",
+      "verified": true,
+      "steps": [
+        "Ouvre l’accueil : une cigarette du jour est déjà là.",
+        "Appuie sur Annuler (cigarette).",
+        "Le compteur diminue et le toast confirme le retrait."
+      ]
+    },
+    {
+      "id": "carnet-calendrier-jour",
+      "title": "Consulter un jour du calendrier",
+      "domain": "carnet",
+      "file": "carnet-calendrier-jour.json",
+      "verified": true,
+      "steps": [
+        "Va dans Historique.",
+        "Touche un jour qui a déjà des saisies.",
+        "Le détail du jour montre le total et la frise."
+      ]
+    },
+    {
+      "id": "carnet-bilan-7j",
+      "title": "Voir le bilan des 7 derniers jours",
+      "domain": "carnet",
+      "file": "carnet-bilan-7j.json",
+      "verified": true,
+      "steps": [
+        "Descends à la section 7 derniers jours.",
+        "Les totaux cigarette et verre reflètent les saisies de la fenêtre.",
+        "Les propositions d’objectif carnet s’affichent si la piste n’est pas coachée."
+      ]
+    },
+    {
+      "id": "coach-onboarding-complet",
+      "title": "Activer puis terminer le Coach",
+      "domain": "coach",
+      "file": "coach-onboarding-complet.json",
+      "verified": true,
+      "steps": [
+        "Sous le hero, démarre « Activer le Coach » (substance, conso, mode).",
+        "Continue avec pourquoi + prix, puis Valider.",
+        "Le résumé profil et le tableau de bord mince apparaissent."
+      ]
+    },
+    {
+      "id": "coach-check-in",
+      "title": "Faire le check-in du jour",
+      "domain": "coach",
+      "file": "coach-check-in.json",
+      "verified": true,
+      "steps": [
+        "Coach complet : ouvre le slot Check-in.",
+        "Choisis un niveau (ex. Bien).",
+        "Le niveau du jour est enregistré sur le bandeau."
+      ]
+    },
+    {
+      "id": "coach-jour-zero",
+      "title": "Confirmer un jour zéro",
+      "domain": "coach",
+      "file": "coach-jour-zero.json",
+      "verified": true,
+      "steps": [
+        "Coach complet, sans conso coachée aujourd’hui.",
+        "Appuie sur « Zéro aujourd’hui ».",
+        "Le jour zéro est confirmé dans le slot Zéro."
+      ]
+    },
+    {
+      "id": "coach-envie-plan",
+      "title": "Envie → catalogue → plan confirmé",
+      "domain": "coach",
+      "file": "coach-envie-plan.json",
+      "verified": true,
+      "steps": [
+        "Coach complet : « J’ai envie ».",
+        "Valide un texte, choisis une action du catalogue, dépose un retour.",
+        "Compose puis confirme le plan : le plan actif est visible."
+      ]
+    },
+    {
+      "id": "coach-objectif",
+      "title": "Ajuster le plafond semaine (réduction)",
+      "domain": "coach",
+      "file": "coach-objectif.json",
+      "verified": true,
+      "steps": [
+        "Coach en mode réduction : ouvre le slot Objectif.",
+        "Modifie le plafond et enregistre pour demain.",
+        "Le pending objectif apparaît ; le plafond du jour reste inchangé."
+      ]
+    },
+    {
+      "id": "coach-compteur",
+      "title": "Voir le compteur d’arrêt",
+      "domain": "coach",
+      "file": "coach-compteur.json",
+      "verified": true,
+      "steps": [
+        "Coach en mode arrêt : le slot Compteur affiche j / h / min.",
+        "Corrige éventuellement avec les flèches.",
+        "Le début d’abstinence mis à jour se reflète tout de suite."
+      ]
+    },
+    {
+      "id": "coach-economies",
+      "title": "Voir les économies 7/7",
+      "domain": "coach",
+      "file": "coach-economies.json",
+      "verified": true,
+      "steps": [
+        "Coach complet avec 7 jours zéro compatibles.",
+        "Le slot Économies affiche un montant en euros entiers.",
+        "Ce n’est pas un empty state N/7."
+      ]
+    },
+    {
+      "id": "coach-reglages-jplus1",
+      "title": "Modifier les réglages pour demain",
+      "domain": "coach",
+      "file": "coach-reglages-jplus1.json",
+      "verified": true,
+      "steps": [
+        "Sous le résumé Coach, ouvre Modifier.",
+        "Change un champ et confirme pour demain.",
+        "Le badge « Modifications demain » apparaît ; le cadre du jour reste le même."
+      ]
+    },
+    {
+      "id": "compte-sync",
+      "title": "Se connecter et synchroniser",
+      "domain": "compte",
+      "file": "compte-sync.json",
+      "verified": false,
+      "steps": [
+        "Section Compte : connecte-toi (OAuth ou magic link).",
+        "Après session, la sync tourne (toast Sync OK).",
+        "Les données locales restent visibles ; le cloud s’aligne."
+      ]
+    }
+  ]
+}
