@@ -137,16 +137,16 @@ Engagement accepté par l’utilisateur (action, libellé de situation, durée e
 _Avoid_: Suggestion, tip, remplacement silencieux mid-édition
 
 **Essai**:
-Tentative ponctuelle d’une action d’aide (souvent juste après le choix dans une **Proposition IA**), avec **Minuteur** in-app si l’action a une durée. Distinct du **Plan** (engagement multi-jours). Fermer l’écran arrête l’essai.
-_Avoid_: Plan, session coaching
+Tentative enregistrée d’une action d’aide, déclenchée après une **Envie** validée (souvent depuis une **Proposition IA**). Le jour et la **Substance coachée** sont ceux du moment où l’essai commence. Sans **Retour d’essai**, le résultat est inconnu. Plusieurs essais peuvent suivre la même envie. Supprimer l’envie ne supprime pas l’essai. Distinct du **Plan**. Fermer l’écran arrête le minuteur ; l’essai déjà commencé reste.
+_Avoid_: Plan, session coaching, retour sans verdict
 
 **Minuteur**:
 Compte à rebours visible dans l’app pendant un **Essai**. Sans opt-in, aucune **Notification push** ni alarme système pour ce décompte (AC CONSO-32 / ADR 0010).
 _Avoid_: Rappel, **Rappel fin d’essai**, alarm
 
 **Retour d’essai**:
-Verdict structuré après un **Essai** : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Lié à l’action essayée (et éventuellement **Plan** / **Envie**). Ce n’est pas une note libre.
-_Avoid_: Feedback free-text, rating 1–5, commentaire coach
+Verdict structuré déposé sur un **Essai** déjà commencé : `aide` (« Ça m’a aidé »), `un_peu` (« Un peu »), ou `pas_aujourdhui` (« Pas aujourd’hui »). Un essai a au plus un retour. L’inconnu n’est pas un verdict : c’est l’absence de retour. Ce n’est pas une note libre.
+_Avoid_: Feedback free-text, rating 1–5, commentaire coach, quatrième verdict « inconnu »
 
 **Liste personnelle**:
 IDs d’actions retenus après un **Retour d’essai** positif (`aide` ou `un_peu`), proposables au même titre que le **Catalogue** (favoris, y compris des IDs déjà catalogue). Pas de texte libre. Vide tant qu’aucun retour positif n’existe. `pas_aujourdhui` n’ajoute rien.

@@ -1,35 +1,36 @@
-﻿# Progress — /ship-ticket CONSO-94
+﻿# Progress — /ship-ticket CONSO-85
 
 ## Statut
 
 En cours
-Dernière mise à jour — 2026-12-13 15:10
+Dernière mise à jour — 2026-12-15 10:20
 
 ## Étapes prévues
 
-- [x] Trancher le design (grill + glossaire / ADR 0016) (CONSO-94)
-- [x] Spec + résumé parcours (GitHub #63)
-- [x] Tranches Jira CONSO créées / liées (CONSO-128 → CONSO-129)
-- [x] Prototype variantes (page admin, onglet Tokens)
-- [x] STOP validation variante → **B** (registre)
-- [x] /impeccable sur variante B (tableau, chiffres tabulaires, accent sur le focus)
-- [x] implement-spec (branche feature/conso-94-plafonds-ia)
-- [ ] PR vers develop + merge si CI smoke verte
-- [ ] Vérif browser + Terminé(e) Jira
+- [x] Trancher le lien essai → envie / action / retour (grill)
+- [x] Spec + résumé parcours (GitHub #67)
+- [x] Tranche Jira : CONSO-132 sous CONSO-85 ; CONSO-86 bloqué par CONSO-85
+- [x] Prototype sauté — pas d’écran à juger
+- [x] STOP variante sauté avec le prototype
+- [x] /impeccable sauté avec le prototype
+- [ ] implement-spec (CONSO-132)
+- [ ] Revue
+- [ ] Merge vers develop
+- [ ] Vérif browser
 - [ ] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 8/11 — ouvrir la PR vers develop, puis merger si le smoke check est vert.
+Étape 7/11 — Enregistrer l’essai dès le choix et y rattacher le retour (CONSO-132).
 
 ## Dernier résultat utile
 
-Variante B retenue. Les plafonds sont un nombre de réussites (tests quota verts). L’onglet Tokens de la page admin affiche le tableau. Sans session, la page admin reste « Accès refusé ».
+Grill clos (cinq oui). Spec : https://github.com/tirlipinpon/consommation/issues/67. Glossaire et ADR 0017 : l’essai est une fiche, l’inconnu est l’absence de retour. Sync laissée à CONSO-86. Pas de prototype.
 
 ## Prochaine action
 
-PR vers develop, CI, merge, puis vérif sur develop.
+Tests rouges puis code sur `feature/conso-85-lien-essai`.
 
 ## Blocages
 
-La migration et la fonction `admin-ai-quota` ne sont pas encore appliquées sur le projet Supabase distant : tant qu’elles ne le sont pas, l’onglet Tokens affiche une erreur de lecture, pas un zéro inventé. « J’ai envie » en production continue avec l’ancien drapeau tant que la nouvelle Edge n’est pas déployée.
+Aucun

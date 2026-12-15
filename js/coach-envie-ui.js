@@ -16,7 +16,6 @@ import {
   createIdbPlanStore,
   createIdbPropStore,
   getActivePlan,
-  newCoachId,
   openEnvie,
   saveProposition,
   validateEnvie,
@@ -26,7 +25,11 @@ import {
   consumeFinEssaiRappel,
   createFinEssaiRappel,
   createIdbEssaiFinStore,
+  createIdbEssaiStore,
   createIdbRetourStore,
+  deposerRetourEssai,
+  retrouverEssai,
+  startEssai,
   upsertRetour,
   VERDICT_LABELS,
 } from './coach-followup.js';
@@ -103,6 +106,12 @@ export function createEnvieSheetController(opts = {}) {
   let essaiTimerId = null;
   /** @type {string | null} */
   let activeFinEssaiId = null;
+  /** @type {string | null} */
+  let activeEssaiId = null;
+  /** @type {string | null} */
+  let activeSubstance = null;
+  /** @type {string | null} */
+  let activeLocalDate = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let finPushTimerId = null;
 
@@ -115,6 +124,21 @@ export function createEnvieSheetController(opts = {}) {
       clearTimeout(finPushTimerId);
       finPushTimerId = null;
     }
+  }
+
+  /**
+   * Lien figé pour un essai : rien n’est inventé si un champ manque.
+   * @param {string} envieId
+   * @param {string} actionId
+   */
+  function lienPourEssai(envieId, actionId) {
+    return {
+      envieId,
+      actionId,
+      ...(activePropositionId ? { propositionId: activePropositionId } : {}),
+      ...(activeSubstance ? { substance: activeSubstance } : {}),
+      ...(activeLocalDate ? { localDate: activeLocalDate } : {}),
+    };
   }
 
   async function clearActiveFinEssai() {
@@ -147,6 +171,9 @@ export function createEnvieSheetController(opts = {}) {
     const id = activeEnvieId;
     activeEnvieId = null;
     activePropositionId = null;
+    activeEssaiId = null;
+    activeSubstance = null;
+    activeLocalDate = null;
     proposedIds = [];
     selectedActionId = null;
     step = 'envie';
@@ -377,6 +404,8 @@ export function createEnvieSheetController(opts = {}) {
     } catch {
       /* keep ISO slice */
     }
+    activeSubstance = ctx.substance;
+    activeLocalDate = localDate;
     const summary = {
       substance: ctx.substance,
       timezone: ctx.timezone,
@@ -589,10 +618,22 @@ export function createEnvieSheetController(opts = {}) {
    * @param {import('./coach-flow.js').CoachEnvie} envie
    * @param {string} actionId
    */
-  function showEssai(envie, actionId) {
+  async function showEssai(envie, actionId) {
+    let essai;
+    try {
+      essai = await startEssai(
+        createIdbEssaiStore(),
+        lienPourEssai(envie.id, actionId),
+      );
+    } catch (e) {
+      console.warn(e);
+      toast('Essai non enregistré');
+      return;
+    }
     step = 'essai';
     selectedActionId = actionId;
     activeFinEssaiId = null;
+    activeEssaiId = essai.id;
     clearDom();
     host = document.createElement('div');
     host.id = 'coach-envie-flow-host';
@@ -670,6 +711,7 @@ export function createEnvieSheetController(opts = {}) {
             const row = await createFinEssaiRappel(finStore, {
               actionId,
               envieId: envie.id,
+              ...(activeEssaiId ? { essaiId: activeEssaiId } : {}),
               endsAt,
               pushRequested: true,
             });
@@ -742,21 +784,26 @@ export function createEnvieSheetController(opts = {}) {
 
   /**
    * Reprend un Retour après un Rappel fin d’essai dû à l’ouverture.
-   * @param {{ actionId: string, envieId?: string, finRappelId: string }} opts
+   * @param {{ actionId: string, envieId?: string, essaiId?: string, finRappelId: string }} opts
    */
   async function resumeRetourFromFinEssai(opts) {
     const actionId = String(opts.actionId || '');
     if (!actionId || !opts.finRappelId) return;
+    const essaiId = opts.essaiId ? String(opts.essaiId) : '';
     await abandonActive({ silent: true });
     let envie = null;
     if (opts.envieId) {
       const all = await createIdbEnvieStore().list();
       envie = all.find((r) => r.id === opts.envieId) || null;
     }
-    if (!envie) {
-      envie = { id: opts.envieId || newCoachId(), status: 'validee', updatedAt: Date.now() };
+    if (!envie && opts.envieId) {
+      envie = { id: opts.envieId, status: 'validee', updatedAt: Date.now() };
     }
-    activeEnvieId = envie.id;
+    if (!envie) {
+      envie = { id: '', status: 'validee', updatedAt: Date.now() };
+    }
+    activeEnvieId = envie.id || null;
+    activeEssaiId = essaiId || null;
     selectedActionId = actionId;
     try {
       await consumeFinEssaiRappel(createIdbEssaiFinStore(), opts.finRappelId);
@@ -806,11 +853,26 @@ export function createEnvieSheetController(opts = {}) {
       b.addEventListener('click', () => {
         void (async () => {
           try {
-            await upsertRetour(createIdbRetourStore(), {
-              verdict: key,
-              actionId,
-              envieId: envie.id,
-            });
+            const essais = await createIdbEssaiStore().list();
+            const essai = activeEssaiId
+              ? retrouverEssai(essais, { essaiId: activeEssaiId })
+              : null;
+            if (essai) {
+              await deposerRetourEssai(createIdbRetourStore(), essai, {
+                verdict: key,
+              });
+            } else if (envie.id) {
+              await upsertRetour(createIdbRetourStore(), {
+                verdict: key,
+                actionId,
+                envieId: envie.id,
+              });
+            } else {
+              await upsertRetour(createIdbRetourStore(), {
+                verdict: key,
+                actionId,
+              });
+            }
           } catch (e) {
             console.warn(e);
             toast('Retour non enregistré');
