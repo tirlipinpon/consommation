@@ -117,11 +117,15 @@ Identifiant fourni par le client pour une demande de génération ; une même cl
 _Avoid_: Request id opaque non garanti
 
 **Socle IA**:
-Couche serveur commune aux appels modèle du **Coach** : registre de **Fonctionnalité IA**, **Prompt versionné**, runners génération vs embeddings, et **Journal d’appels IA**. Ne remplace pas le **Catalogue** ni le contrat « IDs only » de la **Proposition IA**.
+Couche serveur commune aux appels modèle du **Coach** : registre de **Fonctionnalité IA**, **Prompt versionné**, runners génération vs embeddings (dont le **Runner OpenAI** partagé), et **Journal d’appels IA**. Ne remplace pas le **Catalogue** ni le contrat « IDs only » de la **Proposition IA**.
 _Avoid_: SDK OpenAI côté navigateur, couche IA générique hors Coach
 
+**Runner OpenAI**:
+Client d’appel modèle partagé côté Edge : une clé secret, un endpoint provider, journalisation via le **Socle IA**. Toutes les **Fonctionnalité IA** de génération y passent ; pas de `fetch` OpenAI recopié par Edge ni d’appel depuis le navigateur.
+_Avoid_: Gateway IA publique, SDK navigateur, second client par feature
+
 **Fonctionnalité IA**:
-Entrée du registre du **Socle IA** (ex. `envie_propose`) avec modèle, limites, outils autorisés et **Prompt versionné** actif. Une feature n’écrit jamais seule un **Plan**, un objectif ou un **Rappel** : confirmation utilisateur requise.
+Entrée du registre du **Socle IA** (ex. `envie_propose`, `model_pricing`) avec modèle, limites, outils autorisés et **Prompt versionné** actif. Une feature n’écrit jamais seule un **Plan**, un objectif ou un **Rappel** : confirmation utilisateur requise.
 _Avoid_: Endpoint ad hoc par écran, « le modèle » sans nom de feature
 
 **Prompt versionné**:
