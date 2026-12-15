@@ -6,6 +6,9 @@ import {
   needsLazyModelPricing,
   parseModelPricingJson,
   renderModelPricingUserTemplate,
+  ENVIE_PROPOSE_FEATURE,
+  buildRateCandidateModels,
+  isOpenAiProductModel,
   resolveChatRates,
   resolveFeatureConfig,
   runOpenAiPricingLookup,
@@ -50,25 +53,48 @@ export async function listModelRates(admin: AdminClient) {
   return { ok: true as const, rates };
 }
 
-/** Modèles connus hors features actives (ex. DeepSeek) — refresh tarif seulement. */
-const EXTRA_RATE_CANDIDATE_MODELS = ["deepseek-chat", "deepseek-reasoner"];
-
+/** Candidats Tokens : catalogue vivant (filtre retirés / bientôt coupés). */
 export async function listCandidateModels(admin: AdminClient) {
   const { data, error } = await admin
     .from("coach_ai_feature_config")
     .select("model")
     .eq("active", true);
-  if (error) return [...EXTRA_RATE_CANDIDATE_MODELS].sort();
-  const fromFeatures = (data || []).map((r: { model: string }) => String(r.model));
+  const fromFeatures = error
+    ? []
+    : (data || []).map((r: { model: string }) => String(r.model));
   const listed = await listModelRates(admin);
   const fromRates = listed.ok ? listed.rates.map((r) => r.model) : [];
-  return [
-    ...new Set([
-      ...fromFeatures,
-      ...fromRates,
-      ...EXTRA_RATE_CANDIDATE_MODELS,
-    ]),
-  ].sort();
+  return buildRateCandidateModels({ fromFeatures, fromRates });
+}
+
+/** Modèle Envies courant (`envie_propose.model`). */
+export async function getDefaultProductModel(admin: AdminClient) {
+  const { data, error } = await admin
+    .from("coach_ai_feature_config")
+    .select("model")
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE)
+    .maybeSingle();
+  if (error || !data?.model) return { ok: false as const, error: "default_failed" };
+  return { ok: true as const, model: String(data.model) };
+}
+
+/**
+ * Définit le modèle produit Envies (OpenAI vivant seulement — runner actuel).
+ */
+export async function setDefaultProductModel(
+  admin: AdminClient,
+  model: string,
+) {
+  const next = String(model || "").trim();
+  if (!isOpenAiProductModel(next)) {
+    return { ok: false as const, error: "model_not_allowed" };
+  }
+  const { error } = await admin
+    .from("coach_ai_feature_config")
+    .update({ model: next, updated_at: new Date().toISOString() })
+    .eq("feature_key", ENVIE_PROPOSE_FEATURE);
+  if (error) return { ok: false as const, error: "store_failed" };
+  return { ok: true as const, model: next };
 }
 
 async function loadPricingFeature(admin: AdminClient) {

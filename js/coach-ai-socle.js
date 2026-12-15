@@ -22,10 +22,73 @@ export const MODEL_PRICING_SEARCH_DOMAINS = [
   'api-docs.deepseek.com',
 ];
 
+/**
+ * Catalogue Tokens : modèles encore vendus (pas retirés / pas en coupure proche).
+ * OpenAI : gpt-6-luna (remplace 4o / 4o-mini, coupe API 14 janv. 2027).
+ * DeepSeek : deepseek-flash + deepseek-v4-pro (chat/reasoner retirés juil. 2026).
+ */
+export const ACTIVE_RATE_CANDIDATE_MODELS = [
+  'deepseek-flash',
+  'deepseek-v4-pro',
+  'gpt-6-luna',
+];
+
+/** Modèle produit par défaut (Envies) — OpenAI vivant, runner Chat Completions. */
+export const DEFAULT_PRODUCT_MODEL = 'gpt-6-luna';
+
+/**
+ * Modèle utilisable comme défaut Envies (runner OpenAI actuel).
+ * @param {string} model
+ */
+export function isOpenAiProductModel(model) {
+  const m = String(model || '').trim();
+  if (!m || !ACTIVE_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  if (EXCLUDED_RATE_CANDIDATE_MODELS.includes(m)) return false;
+  return /^gpt-/i.test(m);
+}
+
+/** Exclus du sélecteur Tokens même s’ils restent en base / features. */
+export const EXCLUDED_RATE_CANDIDATE_MODELS = [
+  'deepseek-chat',
+  'deepseek-reasoner',
+  'deepseek-v4-flash',
+  'deepseek-v4-flash-vision-exp',
+  'gpt-4o',
+  'gpt-4o-2024-08-06',
+  'gpt-4o-2024-11-20',
+  'gpt-4o-mini',
+  'gpt-4o-mini-2024-07-18',
+  'gpt-4.1',
+  'gpt-4.1-2025-04-14',
+  'gpt-4.1-mini',
+  'gpt-4.1-mini-2025-04-14',
+];
+
+/**
+ * Liste Tokens = candidats actifs + features/rates, sans les exclus.
+ * @param {{ fromFeatures?: string[], fromRates?: string[] }} input
+ * @returns {string[]}
+ */
+export function buildRateCandidateModels(input = {}) {
+  const excluded = new Set(EXCLUDED_RATE_CANDIDATE_MODELS.map(String));
+  const merged = new Set([
+    ...ACTIVE_RATE_CANDIDATE_MODELS,
+    ...(input.fromFeatures || []).map(String),
+    ...(input.fromRates || []).map(String),
+  ]);
+  return [...merged]
+    .map((m) => String(m || '').trim())
+    .filter((m) => m && !excluded.has(m))
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 /** Tarifs indicatifs USD / 1M tokens (estimation journal ; pas une facture). Bootstrap seulement. */
 const CHAT_RATES_PER_M = {
+  'gpt-6-luna': { in: 0.1, out: 0.5 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
-  default: { in: 0.15, out: 0.6 },
+  'deepseek-flash': { in: 0.15, out: 0.6 },
+  'deepseek-v4-pro': { in: 0.66, out: 1.98 },
+  default: { in: 0.1, out: 0.5 },
 };
 
 /** Au-dessous : réponse model_pricing refusée (anti-invention type 0.0001). */
@@ -272,6 +335,21 @@ export async function runOpenAiChatCompletion(input) {
   const timeoutMs = Math.max(1, Number(input.timeoutMs) || 20000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const maxOut = Math.max(1, Number(input.maxOutputTokens) || 256);
+  const body = {
+    model,
+    response_format: { type: 'json_object' },
+    messages: Array.isArray(input.messages) ? input.messages : [],
+  };
+  if (/^gpt-6/i.test(model)) {
+    // gpt-6* : max_completion_tokens + effort none (JSON envie rapide).
+    body.max_completion_tokens = maxOut;
+    body.reasoning_effort = 'none';
+  } else {
+    body.temperature =
+      input.temperature == null ? 0.2 : Number(input.temperature);
+    body.max_tokens = maxOut;
+  }
 
   let resp;
   try {
@@ -282,13 +360,7 @@ export async function runOpenAiChatCompletion(input) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        temperature: input.temperature == null ? 0.2 : Number(input.temperature),
-        max_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
-        response_format: { type: 'json_object' },
-        messages: Array.isArray(input.messages) ? input.messages : [],
-      }),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     clearTimeout(timer);
@@ -441,6 +513,24 @@ export async function runOpenAiPricingLookup(input) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const lookupInput = buildPricingLookupInput(input.messages);
+  const body = {
+    model,
+    max_output_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
+    tools: [
+      {
+        type: 'web_search',
+        filters: { allowed_domains: [...MODEL_PRICING_SEARCH_DOMAINS] },
+      },
+    ],
+    tool_choice: 'auto',
+    input: lookupInput,
+  };
+  // gpt-6* : pas de temperature ; effort none pour un JSON tarif stable.
+  if (/^gpt-6/i.test(model)) {
+    body.reasoning = { effort: 'none' };
+  } else {
+    body.temperature = 0;
+  }
 
   let resp;
   try {
@@ -451,19 +541,7 @@ export async function runOpenAiPricingLookup(input) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        max_output_tokens: Math.max(1, Number(input.maxOutputTokens) || 256),
-        tools: [
-          {
-            type: 'web_search',
-            filters: { allowed_domains: [...MODEL_PRICING_SEARCH_DOMAINS] },
-          },
-        ],
-        tool_choice: 'auto',
-        input: lookupInput,
-      }),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     clearTimeout(timer);

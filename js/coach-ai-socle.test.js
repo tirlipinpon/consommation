@@ -18,6 +18,10 @@ import {
   runOpenAiChatCompletion,
   runOpenAiPricingLookup,
   extractResponsesOutputText,
+  buildRateCandidateModels,
+  ACTIVE_RATE_CANDIDATE_MODELS,
+  DEFAULT_PRODUCT_MODEL,
+  isOpenAiProductModel,
   shapeCallLogRow,
   shapeEmbeddingCallLog,
   sortModelRateRows,
@@ -396,6 +400,64 @@ test('extractResponsesOutputText: output_text ou message', () => {
   );
 });
 
+test('buildRateCandidateModels: catalogue vivant, exclus retirés', () => {
+  assert.deepEqual(ACTIVE_RATE_CANDIDATE_MODELS, [
+    'deepseek-flash',
+    'deepseek-v4-pro',
+    'gpt-6-luna',
+  ]);
+  assert.deepEqual(
+    buildRateCandidateModels({
+      fromFeatures: ['gpt-4o-mini', 'gpt-6-luna'],
+      fromRates: ['deepseek-reasoner', 'deepseek-flash'],
+    }),
+    ['deepseek-flash', 'deepseek-v4-pro', 'gpt-6-luna'],
+  );
+  assert.equal(
+    buildRateCandidateModels({ fromRates: ['deepseek-chat'] }).includes(
+      'deepseek-chat',
+    ),
+    false,
+  );
+});
+
+test('isOpenAiProductModel: défaut Envies = gpt vivant seulement', () => {
+  assert.equal(DEFAULT_PRODUCT_MODEL, 'gpt-6-luna');
+  assert.equal(isOpenAiProductModel('gpt-6-luna'), true);
+  assert.equal(isOpenAiProductModel('deepseek-flash'), false);
+  assert.equal(isOpenAiProductModel('gpt-4o-mini'), false);
+});
+
+test('runOpenAiChatCompletion: gpt-6 utilise max_completion_tokens + effort none', async () => {
+  const calls = [];
+  const result = await runOpenAiChatCompletion({
+    apiKey: 'sk-test',
+    model: 'gpt-6-luna',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 64,
+    timeoutMs: 1000,
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        async json() {
+          return {
+            choices: [{ message: { content: '{"ids":["walk_10"]}' } }],
+            usage: { prompt_tokens: 1, completion_tokens: 2 },
+          };
+        },
+        async text() {
+          return '';
+        },
+      };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(calls[0].reasoning_effort, 'none');
+  assert.equal(calls[0].max_completion_tokens, 64);
+  assert.equal(calls[0].max_tokens, undefined);
+});
+
 test('runOpenAiPricingLookup: Responses + web_search', async () => {
   const calls = [];
   const fetchImpl = async (url, init) => {
@@ -416,10 +478,10 @@ test('runOpenAiPricingLookup: Responses + web_search', async () => {
   };
   const result = await runOpenAiPricingLookup({
     apiKey: 'sk-test',
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     messages: [
       { role: 'system', content: 'verify' },
-      { role: 'user', content: 'prix gpt-4o-mini' },
+      { role: 'user', content: 'prix gpt-6-luna' },
     ],
     maxOutputTokens: 64,
     timeoutMs: 5000,
@@ -432,7 +494,8 @@ test('runOpenAiPricingLookup: Responses + web_search', async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, OPENAI_RESPONSES_URL);
   assert.equal(calls[0].body.tools[0].type, 'web_search');
-  assert.equal(calls[0].body.temperature, 0);
+  assert.equal(calls[0].body.reasoning.effort, 'none');
+  assert.equal(calls[0].body.temperature, undefined);
   assert.equal(calls[0].body.input.includes('verify'), true);
   assert.equal(calls[0].body.text, undefined);
 });
