@@ -2,8 +2,8 @@
 
 ## Statut
 
-En cours
-Dernière mise à jour — 2026-12-15 10:35
+Terminé
+Dernière mise à jour — 2026-12-15 10:40
 
 ## Étapes prévues
 
@@ -14,22 +14,22 @@ Dernière mise à jour — 2026-12-15 10:35
 - [x] STOP variante sauté avec le prototype
 - [x] /impeccable sauté avec le prototype
 - [x] implement-spec (CONSO-132)
-- [x] Revue (essai non inventé au verdict ; rappel de fin retient l’essai)
-- [ ] Merge vers develop (PR #68, CI)
-- [ ] Vérif browser sur develop
-- [ ] Proposer le prochain ticket
+- [x] Revue
+- [x] Merge develop (PR #68, CI smoke verte)
+- [x] Vérif browser sur develop
+- [x] Proposer le prochain ticket
 
 ## Étape actuelle
 
-Étape 9/11 — Attendre la CI smoke de la PR #68, puis merger vers develop.
+Terminé.
 
 ## Dernier résultat utile
 
-Sur la branche, 29 tests verts. Navigateur local : choisir « Boire un grand verre d’eau » enregistre l’essai (cigarette, jour, proposition, aucun retour) ; « Ça m’a aidé » attache un seul retour au même essai. Pas de sync (CONSO-86).
+Sur `develop` (`73a2c73`). Fermer avant le choix n’ajoute pas d’essai. Choisir une action enregistre l’essai (cigarette, jour, proposition) sans retour. « Ça m’a aidé » attache un seul retour. Une deuxième action reste inconnue. Jira CONSO-85 et CONSO-132 en Terminé. Données de vérif effacées du navigateur.
 
 ## Prochaine action
 
-CI verte → merge develop → rejouer le parcours sur develop.
+Aucune sur ce ticket. Prochain : CONSO-86 (sync de cette fiche).
 
 ## Blocages
 
